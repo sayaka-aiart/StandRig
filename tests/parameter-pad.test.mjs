@@ -2,13 +2,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
+import { executeModelingOperation } from '../packages/core/dist/modelingOps.js';
 import { modelingPoseValuesForRig } from '../packages/core/dist/modeling.js';
 import { DEFAULT_PARAMETERS, facePitchUpSign } from '../packages/core/dist/parameters.js';
 
-const source = await readFile(new URL('../apps/preview/src/parameterControls.ts', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
-  .replace("'@standrig/core/parameters'", JSON.stringify(new URL('../packages/core/dist/parameters.js', import.meta.url).href));
-const { padValue, padPatch, restorePads, mouthPadPoints } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+const transpile = async file => ts.transpileModule(
+  await readFile(new URL('../apps/preview/src/' + file, import.meta.url), 'utf8'),
+  { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }
+).outputText;
+const moduleUrl = js => 'data:text/javascript;base64,' + Buffer.from(js).toString('base64');
+const arkitModule = moduleUrl(await transpile('arkitParameters.ts'));
+const js = (await transpile('parameterControls.ts'))
+  .replace("'@standrig/core/parameters'", JSON.stringify(new URL('../packages/core/dist/parameters.js', import.meta.url).href))
+  .replace("'./arkitParameters'", JSON.stringify(arkitModule));
+const { padValue, padPatch, restorePads, mouthPadPoints } = await import(moduleUrl(js));
+const { arkitParameters, missingARKitOperations } = await import(arkitModule);
 const parameter = (id, min, max, step = 0.1) => ({ id, label: id, min, max, default: min, step });
 const definitions = [parameter('x', -30, 30, 1), parameter('y', 0, 1, 0.01), parameter('z', -10, 10), parameter('w', 2, 4)];
 
@@ -90,4 +98,20 @@ test('imported mouth-pad points use their selected axes and only the imported sh
   const custom = { mode: 'pose', presets: [{ id: 'A', values: { ParamA: 1, ParamMouthOpenY: 0.8 } }] };
   assert.deepEqual(mouthPadPoints([form, open], custom, true, true), []);
   assert.deepEqual(mouthPadPoints([vowel, open], custom, true, true)[0].values, custom.presets[0].values);
+});
+
+test('ARKit authoring prepares all 52 standard weights and preserves existing parameters', () => {
+  assert.equal(new Set(arkitParameters.map(p => p.id)).size, 52);
+  assert.ok(arkitParameters.every(p => p.min === 0 && p.max === 1 && p.default === 0));
+  const existing = { ...arkitParameters[0], label: 'Custom left eye label' };
+  const operations = missingARKitOperations([existing]);
+  assert.equal(operations.length, 51);
+  assert.ok(operations.every(op => op.action.parameter.id !== existing.id));
+  assert.deepEqual(missingARKitOperations(arkitParameters), []);
+  const model = { parameters: [existing] };
+  for (const operation of operations) executeModelingOperation(model, operation, { dryRun: true });
+  assert.deepEqual(model.parameters, [existing]);
+  for (const operation of operations) executeModelingOperation(model, operation, { dryRun: false });
+  assert.equal(model.parameters.length, 52);
+  assert.deepEqual(model.parameters[0], existing);
 });

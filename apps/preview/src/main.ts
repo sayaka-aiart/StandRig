@@ -1,5 +1,6 @@
 import { PoseInput } from './poseInput';
 import { createParameterControls } from './parameterControls';
+import { missingARKitOperations } from './arkitParameters';
 import { playbackEvents } from './playbackEvents.js';
 import { jsonRequest } from '@standrig/core/httpTransport';
 import { packModelBundle } from '@standrig/core/bundle';
@@ -245,7 +246,23 @@ const parameterControls = createParameterControls(document.querySelector<HTMLEle
   change: changePose,
   previewViseme,
   previewInitialViseme,
-  editViseme: facialPanel.editViseme
+  editViseme: facialPanel.editViseme,
+  canAddARKit: () => !!rig?.assets.length && missingARKitOperations(rig.parameters).length > 0,
+  addARKit: async () => {
+    const model = rig;
+    const operations = missingARKitOperations(model.parameters);
+    if (!operations.length) return;
+    const response = await fetch('/api/context', { cache: 'no-store' });
+    const { context } = await response.json();
+    if (!response.ok || !context?.revision || rig !== model || modelVersion !== latest?.modelVersion || sessionId !== latest?.sessionId)
+      throw Error('モデルの変更を検出しました。現在のモデルを確認してください。');
+    const transaction = { expectedRevision: context.revision, operations,
+      qa: { poses: ['neutral'], regions: ['full'], width: 240, height: 240, physics: false } };
+    await post('/api/modeling/transaction', { ...transaction, commit: false });
+    await post('/api/modeling/transaction', { ...transaction, commit: true });
+    await reload();
+  },
+  report
 });
 function parameters() {
   const visemes = activeVisemeBank(rig.facialPresets, rig);
