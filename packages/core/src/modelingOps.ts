@@ -889,7 +889,10 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
 }function validateOperation(operation: ModelingOperation) {
   if (!operation?.id?.trim() || !operation.name?.trim()) throw new Error("Modeling operation requires id and name");
   if(operation.action?.type==='facial-presets-set'){if(!operation.target||typeof operation.target!=='object'||Array.isArray(operation.target)||Object.keys(operation.target).length)throw Error('facial-presets-set is rig-wide; target must be empty');return;}
-  if (!operation.target?.roles?.length && !operation.target?.partIds?.length && !operation.target?.deformerIds?.length) throw new Error("Modeling operation requires a role, partId, or deformerId target");
+  const target = operation.target;
+  if (!target || (operation.action?.type !== "parameter-add" &&
+      !target.roles?.length && !target.partIds?.length && !target.deformerIds?.length))
+    throw new Error("Modeling operation requires a role, partId, or deformerId target");
   const action = operation.action;
   if (!action) throw new Error("Modeling operation requires an action");
   if(action.type==="blend-shape-set"||action.type==="deform-brush")return;

@@ -100,3 +100,12 @@ The mouth pad plots vowels on axes that their mappings include. The other vowels
 ## Scope
 
 The catalog travels in `.srig`. Updated StandRig Connect builds use the same controller to play expressions and the selected bank through their UI and authenticated GET/POST `/api/v1/facial` endpoints. Connect evaluates base/tracking/idle/motion → expressions → visemes → explicit numeric API overrides → physics. Numeric leases take priority and, on expiry, restore the current facial-composed input. Connect stores the catalog and saved profile selection in model slots. Preview strength and active fades are transient. StandRig handles registration, editing and Cubism file interchange. Connect provides microphone analysis, speaker calibration and mouth-delay controls. Manual viseme/all-clear commands suspend its automatic mouth application. Expression-only commands coexist. [Connect facial API](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md) [Connect audio usage](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/LIPSYNC.md)
+
+## ARKit 52項目の作成と確認
+
+1. モデルを開き、「姿勢・再生」の **ARKit 52項目を追加** を押します。左右の目・眉、顎、唇、頬、鼻、舌のパラメーターが追加されます。既存IDはそのまま使い、不足項目を追加します。
+2. 各パラメーターにキャラクター固有の変形を作ります。たとえば `ParamARKitEyeBlinkLeft` では0が中立、1がキャラクター本人の左目を閉じた状態です。同じパラメーターをまぶた・まつ毛など複数の部位に割り当てられます。
+3. 「ARKit 表情パラメーター」を開き、単独の0／0.5／1と、組み合わせた姿勢を確認します。「ARKitを中立に」で全項目を初期値へ戻せます。
+4. 画像込みモデル（.srig）を書き出します。Connectの **Perfect Sync** で `eyeBlinkLeft → ParamARKitEyeBlinkLeft` のように入力されます。
+
+変形の登録には既存のモデリングAPIを使います。ArtMeshでは `artmesh-blend-shape` または `deform-brush` の `blend-shape` 出力、パーツ・デフォーマーでは `blend-shape-set` で対象部位と `parameter` を指定します。52項目の初期値・中立は0、最大値は1です。パラメーターの追加は入力枠の作成で、見た目は各部位の変形で決まります。制作時は接続部の比較画像とQAも確認してください。[変形の指定方法](DEFORM.md) · [Apple ARKit係数一覧](https://developer.apple.com/documentation/arkit/arfaceanchor/blendshapelocation) · [Connectの設定](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md#perfect-syncのトラッキング)

@@ -1,6 +1,7 @@
 import type { ParameterDefinition, ParameterValues } from '@standrig/core/types';
 import type { VisemeBank, VisemeId } from '@standrig/core/facialTypes';
 import { CUBISM_VERTICAL_PARAMETERS } from '@standrig/core/parameters';
+import { arkitParameterIds } from './arkitParameters';
 
 export interface ParameterPad {
   name: string;
@@ -90,6 +91,9 @@ export function createParameterControls(container: HTMLElement, host: {
   previewViseme(id: VisemeId): void;
   previewInitialViseme(values: ParameterValues): void;
   editViseme(id?: VisemeId): void;
+  canAddARKit(): boolean;
+  addARKit(): Promise<void>;
+  report(error: unknown): void;
 }) {
   let definitions: ParameterDefinition[] = [];
   let pads: ParameterPad[] = [];
@@ -107,7 +111,10 @@ export function createParameterControls(container: HTMLElement, host: {
   addMouth.type = 'button'; addMouth.textContent = '口のXYパッドを追加'; addMouth.hidden = true;
   const actions = document.createElement('div');
   actions.className = 'pad-actions';
-  actions.append(add, addMouth);
+  const addARKit = document.createElement('button');
+  addARKit.type = 'button'; addARKit.textContent = 'ARKit 52項目を追加';
+  let addingARKit = false;
+  actions.append(add, addMouth, addARKit);
   const list = document.createElement('div');
   const dialog = document.createElement('dialog');
   dialog.className = 'parameter-pad-dialog';
@@ -298,10 +305,24 @@ export function createParameterControls(container: HTMLElement, host: {
     return card;
   }
   function rebuild() {
+    const arkitWasOpen = list.querySelector('details.arkit-parameters[open]') !== null;
     sliders.length = 0; padViews.length = 0; list.replaceChildren();
     const grouped = new Set(pads.flatMap(p => p.parameters));
     for (const pad of pads) list.append(padCard(pad));
-    for (const p of definitions) if (!grouped.has(p.id)) list.append(slider(p));
+    const available = definitions.filter(p => !grouped.has(p.id));
+    for (const p of available) if (!arkitParameterIds.has(p.id)) list.append(slider(p));
+    const arkit = available.filter(p => arkitParameterIds.has(p.id));
+    if (arkit.length) {
+      const details = document.createElement('details');
+      details.className = 'arkit-parameters'; details.open = arkitWasOpen || addingARKit;
+      const summary = document.createElement('summary'); summary.textContent = 'ARKit 表情パラメーター';
+      const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = 'ARKitを中立に';
+      reset.onclick = () => change(Object.fromEntries(definitions.filter(p => arkitParameterIds.has(p.id)).map(p => [p.id, p.default])));
+      details.append(summary, reset, ...arkit.map(slider));
+      list.append(details);
+    }
+    addARKit.hidden = !host.canAddARKit();
+    addARKit.disabled = addingARKit;
     const help = document.createElement('p'); help.id = 'pad-keyboard-help'; help.className = 'pad-help';
     help.textContent = 'パッドはドラッグ・矢印キーで操作。Shiftで10刻み、Homeで表示中の2軸を初期値に戻します。';
     if (pads.length) list.append(help);
@@ -359,6 +380,12 @@ export function createParameterControls(container: HTMLElement, host: {
       surface.setAttribute('aria-label', pad.name + ' XYパッド、' + x.label + ' ' + (values[x.id] ?? x.default) + '、' + y.label + ' ' + (values[y.id] ?? y.default));
     }
   }
+  addARKit.onclick = async () => {
+    addingARKit = true; addARKit.disabled = true;
+    try { await host.addARKit(); }
+    catch (error) { host.report(error); }
+    finally { addingARKit = false; addARKit.disabled = false; }
+  };
   add.onclick = () => configure();
   addMouth.onclick = () => {
     if (!mouth || addMouth.hidden) return;
