@@ -335,8 +335,8 @@
     {
       "path": "apps/service/src/routes/modelingRoutes.ts",
       "normalization": "lf",
-      "bytes": 76966,
-      "sha256": "d5ffae283c4932ffbc473474adf52c5686f96868c381b9e6e953d71d901b85cb"
+      "bytes": 77146,
+      "sha256": "2094ff4959b3a565e12a6b63be1840672d86f632a79153434d3b78cc5b7fa311"
     },
     {
       "path": "apps/service/src/routes/rigRoutes.ts",
@@ -833,14 +833,14 @@
     {
       "path": "packages/contracts/src/geometry.d.ts",
       "normalization": "lf",
-      "bytes": 569,
-      "sha256": "42ad41ee5b78953e68dbdda3a346384dbbde0e7e1b51124e29b3b89fc2a6796a"
+      "bytes": 649,
+      "sha256": "14a071a3c8adca13bd02b1feccacf88eb4fb460e3e6ef374fda3fec7e00eb065"
     },
     {
       "path": "packages/contracts/src/geometry.mjs",
       "normalization": "lf",
-      "bytes": 1487,
-      "sha256": "ec1e934181abf98498b2db0a5f3bbfdbd1fae2a08ea9494c6652019c0ce6bf64"
+      "bytes": 1830,
+      "sha256": "d421d1c0bc36e71259db8701be8cb44a8ff982ee259820a64363375fcfd736cf"
     },
     {
       "path": "packages/contracts/src/index.d.ts",
@@ -1025,8 +1025,8 @@
     {
       "path": "packages/core/src/depthProjection.ts",
       "normalization": "lf",
-      "bytes": 11878,
-      "sha256": "ebda107e4e71c2a142af5c38f662e2e8e15d2173330d7625a9d15210b5321bd4"
+      "bytes": 11899,
+      "sha256": "1829d281bdbb9d1e42840d5f7b2dc6b7e94f04d208588e09a7f2e9d4e1d4c8f6"
     },
     {
       "path": "packages/core/src/detailRegions.ts",
@@ -1177,6 +1177,12 @@
       "normalization": "lf",
       "bytes": 9572,
       "sha256": "95929c6133778f891b0f88869bdae726f3db430530fb15c723daa8a92f62984d"
+    },
+    {
+      "path": "packages/core/src/joinCandidates.ts",
+      "normalization": "lf",
+      "bytes": 7274,
+      "sha256": "f369ec7d68e03180f18e4985138cf0aa99c8a8236843c1b6134ff29a44d4fcc3"
     },
     {
       "path": "packages/core/src/joinQa.ts",
@@ -1427,8 +1433,8 @@
     {
       "path": "packages/core/src/serverRenderer.ts",
       "normalization": "lf",
-      "bytes": 46838,
-      "sha256": "88d800e75fda93d628df46539bcc64f79fb49326933eabe14fa20b0c6504758c"
+      "bytes": 47011,
+      "sha256": "48d318d9c59f20a61e0c4d08a13bd4480f73650555ad1fcc084bf6e967840ada"
     },
     {
       "path": "packages/core/src/shadowSeparation.ts",
@@ -1553,8 +1559,8 @@
     {
       "path": "packages/mcp/src/server.mjs",
       "normalization": "lf",
-      "bytes": 12813,
-      "sha256": "66619dbde54c4da8bb3c4a059b6cc33d98c3591f845d2f9a33943f7d0109b55e"
+      "bytes": 12833,
+      "sha256": "438f441b08c5038350b1cc6d8932fe9c76801a109eeb449794a449851085397a"
     },
     {
       "path": "packages/runtime/package.json",
@@ -1845,10 +1851,16 @@
       "sha256": "4f3e3289285a487e8e316ea24684fcfc988ca38cb77472f616c943f8a89dafe5"
     },
     {
+      "path": "tests/geometry-joins.test.mjs",
+      "normalization": "lf",
+      "bytes": 2585,
+      "sha256": "a44dddaf171eca65f92c4bbf2e969b492d025c2a73e8802cfeab5393a0357b67"
+    },
+    {
       "path": "tests/geometry-service.test.mjs",
       "normalization": "lf",
-      "bytes": 5542,
-      "sha256": "fe277ba55df247e7cbb2a936bcec762ded7b0c8194d2f7455886d6f60a1ff1c5"
+      "bytes": 5842,
+      "sha256": "32c1e6df5afd6619426dcbf0644e5906637f5165560121de813029410afbfb3f"
     },
     {
       "path": "tests/integration.test.mjs",

@@ -26,7 +26,7 @@ export interface ProjectionRequest {
   depthOffsets?: Record<string, number>;
 }
 
-function frameAt(rig: RigDocument, values: ParameterValues) {
+export function frameAt(rig: RigDocument, values: ParameterValues) {
   return resolveRigFrame(rig, values, identityMatrix(), {physics:false});
 }
 function sizeOf(rig: RigDocument, part: RigPart) {
@@ -53,7 +53,7 @@ function referenceBounds(rig: RigDocument, request: ProjectionRequest, neutral: 
 }
 
 /** The same sequence as the renderer before stitch corrections. Stitched vertices are fixed. */
-function projector(rig: RigDocument, part: RigPart, frame: ReturnType<typeof frameAt>) {
+export function projector(rig: RigDocument, part: RigPart, frame: ReturnType<typeof frameAt>) {
   const size = sizeOf(rig,part), state=frame.parts.get(part.id);
   if (!size || !state) throw Error("Missing geometry for " + part.id);
   const mesh = resolveArtMesh(part,size.width,size.height,frame.values);
@@ -67,7 +67,7 @@ function projector(rig: RigDocument, part: RigPart, frame: ReturnType<typeof fra
 }
 
 // Invert the actual posed transform with a local Jacobian. Fail on singular or folded fields.
-function inverseDelta(vertex: RigArtMeshVertex, project: (v:RigArtMeshVertex)=>Point, target:Point) {
+export function inverseDelta(vertex: RigArtMeshVertex, project: (v:RigArtMeshVertex)=>Point, target:Point) {
   const v={...vertex}, h=0.01;
   for(let step=0;step<8;step++) {
     const p=project(v), dx=target.x-p.x, dy=target.y-p.y;

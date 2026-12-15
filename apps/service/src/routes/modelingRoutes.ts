@@ -2,6 +2,7 @@ import { generateArtMeshKeyCandidates, modelingOperationsForArtMeshCandidates } 
 import { geometryRequestSchema } from "@standrig/contracts/geometry";
 import { geometryBackend } from "@standrig/core/nodeGeometry";
 import { handleCandidates } from "@standrig/core/geometryCandidates";
+import { joinCandidates } from "@standrig/core/joinCandidates";
 import { projectionCandidates } from "@standrig/core/depthProjection";
 import { occlusionCandidate } from "@standrig/core/occlusionCandidates";
 import { swayCandidates } from "@standrig/core/swayCandidates";
@@ -63,6 +64,7 @@ export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
             if (candidateId && !expectedRevision) return sendJson(res,400,{ok:false,error:"Request operations with expectedRevision"});
             if (expectedRevision && expectedRevision!==revision) return sendJson(res,409,{ok:false,error:"Stale geometry revision",revision});
             const report=proposal.mode==="handles" ? {candidates:handleCandidates(current,proposal,geometryBackend.measure)}
+                : proposal.mode==="join" ? await joinCandidates(current,publicDir,proposal,geometryBackend.measure)
                 : proposal.mode==="occlusion" ? {candidates:[occlusionCandidate(current,proposal)]}
                 : proposal.mode==="sway" ? swayCandidates(current,proposal,geometryBackend.measure)
                 : projectionCandidates(current,proposal,geometryBackend.measure);

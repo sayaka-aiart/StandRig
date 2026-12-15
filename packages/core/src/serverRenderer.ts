@@ -27,6 +27,8 @@ import { applyBlendColorsToRgba, blendColorsCacheKey, resolvePartBlendColors, ty
 import type { AssetDefinition, ParameterValues, RigDocument, RigPart, RigPartTint, RigSharedWarpField, Transform2D, RigBlendMode } from "./types.js";
 
 export interface ScreenshotOptions {
+  /** Stage-space crop for internal connection QA. Never accepted from a URL. */
+  stageRect?: { x: number; y: number; width: number; height: number };
   width: number;
   height: number;
   fitPadding: number;
@@ -293,7 +295,7 @@ function renderRigToImage(
   const availableWidth = Math.max(1, options.width - options.fitPadding * 2);
   const availableHeight = Math.max(1, options.height - options.fitPadding * 2);
   const detailRegion = detailRegionForRig(rig, options.detail);
-  const detailRect = detailRegion.rect;
+  const detailRect = options.stageRect ?? detailRegion.rect;
   const explicitPartIds = options.partIds.length ? new Set(options.partIds) : undefined;
   const focusedPartIds = !explicitPartIds && options.focusParts && detailRegion.partIds.length ? new Set(detailRegion.partIds) : undefined;
   const allowedPartIds = explicitPartIds ?? focusedPartIds;

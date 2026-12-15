@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { TriangleKernel } from "./artMeshDistortion.js";
+import { frameAt, inverseDelta, projector } from "./depthProjection.js";
+import { geometryPart, previewGeometry, rankGeometry } from "./geometryCandidates.js";
+import type { ModelingOperation } from "./modelingOps.js";
+import { defaultParameterValues, parameterDefinitionsForRig } from "./parameters.js";
+import { loadRenderAssets, renderRigPixels } from "./serverRenderer.js";
+import type { RigDocument } from "./types.js";
+
+export interface JoinRequest {
+  mode: "join";
+  region: "jaw-neck" | "neck-collar";
+  partId: string;
+  referencePartId: string;
+  parameter: string;
+  edge?: "top" | "bottom";
+  center?: number;
+  span?: number;
+  minOverlap?: number;
+  maxCorrection?: number;
+}
+
+const resolution=256;
+
+// Ignore disconnected specks and transparent padding. A silhouette's bounding box
+// alone cannot distinguish a real join from a gap between two alpha islands.
+function longestRun(opaque:(n:number)=>boolean) {
+  let best=0, start=0, end=0, first=0;
+  for(let i=0;i<resolution;i++){
+    if (!opaque(i)) { first=i+1; continue; }
+    if (i+1-first>best) { start=first; end=i+1; best=end-start; }
+  }
+  return best>=2 ? {start,end} : undefined;
+}
+
+/** Measure the rendered alpha at the joint in a fixed stage-space crop at each
+ * pose. Corrections are additive, leave rest unchanged and never invent artwork. */
+export async function joinCandidates(rig:RigDocument, publicDir:string, request:JoinRequest, kernel?:TriangleKernel) {
+  const {partId,referencePartId,parameter,region,center=0.5,span=0.32}=request;
+  const edge=request.edge ?? (region==="jaw-neck"?"top":"bottom");
+  const sign=edge==="top"?-1:1;
+  const {part,mesh,fixed}=geometryPart(rig,partId);
+  const reference=rig.parts.find(p=>p.id===referencePartId);
+  if (!reference?.assetId || reference===part || !part.assetId) throw Error("Choose two distinct textured parts");
+  if (!(span>0 && center-span/2>=0 && center+span/2<=1)) throw Error("Join band must fit on the moving part");
+  if (mesh.blendShapes?.some(b=>b.additive===false)) throw Error("Review non-additive shapes before joining");
+  const defaults=defaultParameterValues(rig), neutral=defaults[parameter];
+  const def=parameterDefinitionsForRig(rig).find(p=>p.id===parameter);
+  if (!def || !Number.isFinite(neutral) || def.min>=def.max) throw Error("Unknown or static join parameter");
+  const extremes=[def.min,def.max].filter(v=>v!==neutral);
+  const inputs=[neutral,...extremes.flatMap(v=>[(neutral+v)/2,v])];
+  const poses=inputs.map(v=>({...defaults,[parameter]:v}));
+  const assets=await loadRenderAssets(rig,publicDir);
+  const frames=poses.map(values=>{
+    const posed=projector(rig,part,frameAt(rig,values));
+    const points=posed.vertices.map(posed.project);
+    const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+    const x=Math.min(...xs), y=Math.min(...ys), width=Math.max(...xs)-x, height=Math.max(...ys)-y;
+    if (!(Math.min(width,height)>0 && Number.isFinite(width+height))) throw Error("Collapsed connection mesh");
+    const size=1.8*Math.max(width,height);
+    const stageRect={x:x+(width-size)/2,y:y+(height-size)/2,width:size,height:size};
+    return {values,posed,points,stageRect,x,y,width,height,pixel:size/resolution};
+  });
+  const minOverlap=request.minOverlap ?? Math.max(frames[0].pixel,frames[0].height*0.025);
+  const limit=Math.min(request.maxCorrection ?? frames[0].height*0.18,frames[0].height*0.35);
+  if (!(minOverlap>0 && limit>0 && Number.isFinite(minOverlap+limit))) throw Error("Invalid overlap limits");
+  async function measure(model:RigDocument,frame:typeof frames[number]){
+    const {values,stageRect,x,width,pixel}=frame;
+    const draw=async(id:string)=>(await renderRigPixels(model,publicDir,{
+      width:resolution,height:resolution,fitPadding:0,transparent:true,set:"single",stageRect,
+      detail:"full",focusParts:false,partIds:[id],forceParts:false,values,physics:false,physicsTime:0,physicsSteps:0
+    },assets)).image.data;
+    const moving=await draw(partId), other=await draw(referencePartId);
+    const samples=Math.floor(width*span/pixel);
+    if(samples<3) throw Error("Join band too narrow to sample reliably");
+    let overlap=Infinity, missing=0;
+    for(let i=0;i<samples;i++){
+      const column=Math.floor((x+width*(center-span/2+span*(i+0.5)/samples)-stageRect.x)/pixel);
+      const run=(data:typeof moving)=>longestRun(j=>{
+        const row=sign>0?j:resolution-1-j;
+        return data[(row*resolution+column)*4+3]>=128;
+      });
+      const a=run(moving), b=run(other);
+      if (!a || !b || a.start>=b.end) { missing++; continue; }
+      overlap=Math.min(overlap,(Math.min(a.end,b.end)-Math.max(a.start,b.start))*pixel);
+    }
+    return {input:values[parameter],overlap:missing?null:overlap,missing,samples};
+  }
+  const scan=async(model:RigDocument)=>{
+    const out=[];
+    for(const frame of frames)out.push(await measure(model,frame));
+    return out;
+  };
+  const before=await scan(rig);
+  const corrections=before.map(({overlap},i)=>overlap===null ? Infinity :
+    overlap>=minOverlap ? 0 : minOverlap-overlap+frames[i].pixel);
+  const base={region,partId,referencePartId,edge,minOverlap,maxCorrection:limit,protectedCount:fixed.size,before};
+  if (corrections[0]>0 || corrections.some(n=>n>limit))
+    return {...base,status:"review-coverage",needsArtworkReview:true,candidates:[]};
+  if (corrections.every(n=>n===0)) return {...base,status:"covered",needsArtworkReview:false,candidates:[]};
+  const sets=[0.4,0.65,1].map(falloff=>{
+    const operations:ModelingOperation[]=[];
+    for (const input of extremes) {
+      const i=inputs.indexOf(input), {posed,points,y,height}=frames[i];
+      const distance=Math.max(corrections[i],2*corrections[i-1]);
+      if (!distance || distance>limit) continue;
+      const id=["join",partId,referencePartId,parameter,edge,input].join("-");
+      if(mesh.blendShapes?.some(b=>b.id===id)) throw Error("Existing join shape is protected: "+id);
+      const offsets=posed.vertices.flatMap((v,j)=>{
+        if(fixed.has(v.id))return [];
+        const p=points[j], fromTop=(p.y-y)/height;
+        const t=Math.max(0,1-(sign<0?fromTop:1-fromTop)/falloff);
+        if(!t)return [];
+        const delta=sign*distance*t*t*(3-2*t);
+        return [inverseDelta(v,posed.project,{x:p.x,y:p.y+delta})];
+      });
+      if(offsets.length)operations.push({id,name:"Maintain "+region+" contact",target:{partIds:[partId]},
+        action:{type:"artmesh-blend-shape",id,parameter,neutralInput:neutral,targetInput:input,offsets,additive:true,interpolation:"linear"}});
+    }
+    return {id:"join-"+falloff,operations,targetError:0};
+  });
+  const candidates=[];
+  for(const result of rankGeometry(rig,sets,poses,kernel)){
+    const after=await scan(previewGeometry(rig,result.operations));
+    const coveragePass=after.every(sample=>sample.overlap!==null && sample.overlap>=minOverlap);
+    candidates.push({...result,pass:result.pass && coveragePass,coveragePass,after});
+  }
+  candidates.sort((a,b)=>Number(b.pass)-Number(a.pass)||a.score-b.score);
+  const ok=candidates.some(c=>c.pass);
+  return {...base,status:ok?"correctable":"review-constraints",needsArtworkReview:!candidates.some(c=>c.coveragePass),candidates};
+}

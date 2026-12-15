@@ -56,7 +56,7 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
     }));
   }
   tool('standrig_context', 'Start here. Compact model revision, roles and capabilities; no embedded assets.', z.object({}), true, () => request('/api/context'));
-  tool('standrig_geometry_candidates', 'Rank non-writing mesh, head/body depth, occlusion or anchored sway proposals. Request a candidateId with expectedRevision to fetch its operations for a separate transaction dry run.', geometryRequestSchema, true, input => request('/api/modeling/geometry-candidates', 'POST', input));
+  tool('standrig_geometry_candidates', 'Rank non-writing mesh, head/body depth, alpha-tested joins, occlusion or anchored sway proposals. Request a candidateId with expectedRevision to fetch its operations for a separate transaction dry run.', geometryRequestSchema, true, input => request('/api/modeling/geometry-candidates', 'POST', input));
   tool('standrig_geometry_transaction', 'Recompute one passing geometry candidate at the specified revision and submit it through the ordinary QA transaction. Avoids echoing vertex arrays. Dry run by default. Follow the visual-reference contract before committing.', geometryRequestSchema.required().extend({
     qa: transactionSchema.shape.qa, commit: transactionSchema.shape.commit
   }), false, async ({qa,commit,...selection}) => {
