@@ -191,6 +191,149 @@
                             },
                             "additionalProperties": false
                           },
+                          "calibrate": {
+                            "type": "object",
+                            "properties": {
+                              "stageRect": {
+                                "type": "object",
+                                "properties": {
+                                  "x": {
+                                    "type": "number"
+                                  },
+                                  "y": {
+                                    "type": "number"
+                                  },
+                                  "width": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  },
+                                  "height": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "x",
+                                  "y",
+                                  "width",
+                                  "height"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "views": {
+                                "minItems": 2,
+                                "maxItems": 8,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inputs": {
+                                      "type": "array",
+                                      "prefixItems": [
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "number"
+                                        }
+                                      ]
+                                    },
+                                    "image": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "file": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 512
+                                            },
+                                            "sha256": {
+                                              "type": "string",
+                                              "pattern": "^[0-9a-f]{64}$"
+                                            }
+                                          },
+                                          "required": [
+                                            "file",
+                                            "sha256"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "png": {
+                                              "type": "string",
+                                              "maxLength": 5800000,
+                                              "pattern": "^data:image\\/png;base64,.*"
+                                            }
+                                          },
+                                          "required": [
+                                            "png"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "inputs",
+                                    "image"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "volume": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "temporal": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "previewSearch": {
+                                "type": "boolean"
+                              },
+                              "searchOnly": {
+                                "type": "boolean"
+                              },
+                              "preview": {
+                                "type": "boolean"
+                              },
+                              "seed": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "number",
+                                    "minimum": -0.45,
+                                    "maximum": 0.85
+                                  },
+                                  {
+                                    "type": "number",
+                                    "minimum": -0.11,
+                                    "maximum": 0.11
+                                  },
+                                  {
+                                    "type": "number",
+                                    "minimum": -0.11,
+                                    "maximum": 0.11
+                                  },
+                                  {
+                                    "type": "number",
+                                    "minimum": -0.11,
+                                    "maximum": 0.11
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "stageRect",
+                              "views"
+                            ],
+                            "additionalProperties": false
+                          },
                           "eyes": {
                             "minItems": 1,
                             "maxItems": 2,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {adjusted,rankProjections,type FitBatch} from "@standrig/core/softSilhouette";
 import {forward3,solveGoals3,skeleton,type Bone3,type Goal3} from "@standrig/core/spatialRig";
 import {palette3,poseSkin3,type Camera3,type SkinPoint,type Dual} from "@standrig/core/spatialSkin";
 
@@ -154,4 +155,20 @@ export function createSpatialProjector(input:SpatialBatch,useGpu=true){
     },
     dispose(){release();disposed=true;}
   };
+}
+
+/** Project all proposed depth profiles for all views in one draw. Reuse the
+ * best parameters as the seed of a server-side fit, never as a write. */
+export function searchDepthProfiles(batch:FitBatch,useGpu=true){
+  const {choices,points,views,bones,camera,basis}=batch;
+  if(!choices.length||!points.length||points.length*choices.length>12000 ||
+    !views.length || views.length>8 || points.length!==basis.length ||
+    choices.some(c=>c.length!==4 || !c.every(Number.isFinite)))throw Error("Invalid depth search");
+  const packed=choices.flatMap(c=>points.map((p,i)=>adjusted(p,basis[i],c)));
+  const projector=createSpatialProjector({bones,camera,points:packed},useGpu);
+  try{
+    const {backend,xyz}=projector.project(views.map(v=>v.view));
+    const ranking=rankProjections(batch,xyz);
+    return {backend,ranking,seed:ranking[0].params};
+  }finally{projector.dispose();}
 }

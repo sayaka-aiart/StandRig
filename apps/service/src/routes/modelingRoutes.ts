@@ -1,4 +1,5 @@
-import { spatialCandidates } from "@standrig/core/spatialCandidates";
+import { prepareCalibration } from "@standrig/core/fitDepth";
+import { spatialCandidates, spatialScene } from "@standrig/core/spatialCandidates";
 import { generateArtMeshKeyCandidates, modelingOperationsForArtMeshCandidates } from "@standrig/core/artMeshCandidates";
 import { geometryRequestSchema } from "@standrig/contracts/geometry";
 import { geometryBackend } from "@standrig/core/nodeGeometry";
@@ -68,6 +69,12 @@ export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
             const current=await readRigFile(rigPath), revision=fullRigRevision(current);
             if (candidateId && !expectedRevision) return sendJson(res,400,{ok:false,error:"Request operations with expectedRevision"});
             if (expectedRevision && expectedRevision!==revision) return sendJson(res,409,{ok:false,error:"Stale geometry revision",revision});
+            if (proposal.mode==="spatial" && proposal.calibrate?.searchOnly) {
+                if(candidateId)throw Error("Search returns projections only");
+                const scene=await spatialScene(current,publicDir,proposal);
+                const {batch}=await prepareCalibration(scene,proposal,publicDir);
+                return sendJson(res,200,{ok:true,readOnly:true,revision,search:batch,candidates:[]});
+            }
             const report=proposal.mode==="handles" ? {candidates:handleCandidates(current,proposal,geometryBackend.measure)}
                 : proposal.mode==="spatial" ? await spatialCandidates(current,publicDir,proposal,geometryBackend.measure)
                 : proposal.mode==="reference" ? await referenceCandidates(current,publicDir,proposal,geometryBackend)

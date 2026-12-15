@@ -11,4 +11,4 @@ export type { MotionClip, MotionRequest, MotionState, MotionImporter, MotionImpo
 
 export { createReferenceComparator } from "./referenceComparator.js";
 
-export {createSpatialProjector,type SpatialBatch} from "./spatialBatch.js";
+export {createSpatialProjector,searchDepthProfiles,type SpatialBatch} from "./spatialBatch.js";

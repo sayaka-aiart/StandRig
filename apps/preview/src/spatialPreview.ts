@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {depthFit} from "./depthFit";
 import {createSpatialProjector,type SpatialBatch} from "@standrig/runtime";
 import type {RigDocument} from "@standrig/core/types";
 
@@ -22,6 +23,7 @@ export function spatialPreview(after:HTMLElement){
   const region=panel.querySelector<HTMLSelectElement>("[data-region]")!;
   const button=panel.querySelector("button")!,canvas=panel.querySelector("canvas")!;
   const label=panel.querySelector<HTMLElement>('[role="status"]')!;
+  const updateFit=depthFit(panel,select,region);
   const range=panel.querySelector<HTMLElement>("[data-range]")!;
   const slider=range.querySelector("input")!,amount=range.querySelector("output")!;
   let revision=0,model:RigDocument|undefined,release:(()=>void)|undefined;
@@ -35,8 +37,9 @@ export function spatialPreview(after:HTMLElement){
     reset();
     region.value=model?.parts.find(p=>p.id===select.value)?.role==="torso"?"body":"head";
   }
-  select.onchange=change;region.onchange=reset;
-  panel.ontoggle=()=>{if(!panel.open)reset();};
+  select.onchange=()=>{change();updateFit(model,true);};
+  region.onchange=()=>{reset();updateFit(model,true);};
+  panel.ontoggle=()=>{if(!panel.open){reset();updateFit(model);}};
   button.onclick=async()=>{
     reset();
     const version=revision;
@@ -93,6 +96,6 @@ export function spatialPreview(after:HTMLElement){
     model=rig;select.replaceChildren();
     for(const p of rig.parts)if(p.assetId && p.kind==="image" && p.visible && !p.locked)
       select.add(new Option(p.name,p.id,false,p.role==="face"));
-    change();
+    change();updateFit(model,true);
   };
 }

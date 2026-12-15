@@ -359,7 +359,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 61,
+      "line": 62,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -372,7 +372,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 62,
+      "line": 63,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -385,7 +385,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 88,
+      "line": 95,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -398,7 +398,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 114,
+      "line": 121,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -411,7 +411,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 167,
+      "line": 174,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -422,7 +422,7 @@
       "defaultMethods": [],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 202,
+      "line": 209,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -436,7 +436,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 268,
+      "line": 275,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -447,7 +447,7 @@
       "defaultMethods": [],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 346,
+      "line": 353,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -460,7 +460,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 508,
+      "line": 515,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -473,7 +473,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 672,
+      "line": 679,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -486,7 +486,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 715,
+      "line": 722,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -497,7 +497,7 @@
       "defaultMethods": [],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 733,
+      "line": 740,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -508,7 +508,7 @@
       "defaultMethods": [],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 785,
+      "line": 792,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -521,7 +521,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 852,
+      "line": 859,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -534,7 +534,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 882,
+      "line": 889,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -549,7 +549,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 928,
+      "line": 935,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -561,7 +561,7 @@
       "defaultMethods": [],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 1000,
+      "line": 1007,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -574,7 +574,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 1062,
+      "line": 1069,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -588,7 +588,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/modelingRoutes.ts",
-      "line": 1075,
+      "line": 1082,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {

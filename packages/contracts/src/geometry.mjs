@@ -42,7 +42,17 @@ const orbit=z.strictObject({iris:id,upper:id.optional(),lower:id.optional(),shin
 const corrective=z.strictObject({partId:id,axes:z.union([z.tuple([id,id]),z.tuple([id,id,id])]),
   samples:z.array(z.strictObject({inputs:z.array(num).min(2).max(3),x:coord,y:coord})).min(1).max(12),
   centre:z.strictObject({x:coord,y:coord}).optional(),radius:num.positive().optional(),spread:num.min(.1).max(2).optional()});
-const spatial=z.strictObject({mode:z.literal("spatial"),region:z.enum(["head","body"]),partIds:ids.max(10),face:face.optional(),
+const referenceImage=z.union([
+  z.strictObject({file:id,sha256:z.string().regex(/^[0-9a-f]{64}$/)}),
+  z.strictObject({png:z.string().startsWith("data:image/png;base64,").max(5800000)})
+]);
+const calibrate=z.strictObject({
+  stageRect:z.strictObject({x:num,y:num,width:num.positive(),height:num.positive()}),
+  views:z.array(z.strictObject({inputs:z.tuple([num,num]),image:referenceImage})).min(2).max(8),
+  volume:unit.optional(),temporal:unit.optional(),previewSearch:z.boolean().optional(),searchOnly:z.boolean().optional(),preview:z.boolean().optional(),
+  seed:z.tuple([num.min(-.45).max(.85),num.min(-.11).max(.11),num.min(-.11).max(.11),num.min(-.11).max(.11)]).optional()
+});
+const spatial=z.strictObject({mode:z.literal("spatial"),region:z.enum(["head","body"]),partIds:ids.max(10),face:face.optional(),calibrate:calibrate.optional(),
   eyes:z.array(orbit).min(1).max(2).optional(),correctives:z.array(corrective).min(1).max(6).optional(),
   referencePartId:id.optional(),axes:projection.axes,bones:z.array(bone).min(1).max(64).optional(),
   goals:z.array(z.strictObject({upper:id,lower:id,pole:xyz,horizontal:xyz.optional(),vertical:xyz.optional()})).max(8).optional(),
@@ -73,10 +83,6 @@ const constraints=z.strictObject({
   obstacles:z.array(z.strictObject({a:point,b:point,radius:num.min(.0001).max(2),
     motion:z.strictObject({parameter:id,dx:num.min(-2).max(2),dy:num.min(-2).max(2)}).optional()})).max(8)
 }).partial();
-const referenceImage=z.union([
-  z.strictObject({file:id,sha256:z.string().regex(/^[0-9a-f]{64}$/)}),
-  z.strictObject({png:z.string().startsWith("data:image/png;base64,").max(5800000)})
-]);
 export const geometryRequestSchema=z.strictObject({
   expectedRevision:id.optional(),candidateId:id.optional(),
   proposal:z.discriminatedUnion("mode",[

@@ -299,7 +299,34 @@ npm run build:geometry
 
 `previewBatch: true` で返る `batch` を `@standrig/runtime` の `createSpatialProjector(batch)` に渡す。`project([[0,0],[1,-1]])` は各軸 −1〜1、最大128姿勢を受け取り、姿勢順に XYZ を並べた `Float32Array` と `backend` を返す。FK・IK後のスキニングと投影は WebGL 2 のトランスフォームフィードバックを使い、利用できなければ CPU で計算する。同じ初期形状の間は再利用し、終了時に `dispose()` を呼ぶ。姿勢ごとに初期形状が変わる `drapes` とは併用できない。保存するキーの計算と検査は CPU 側で行う。
 
+### 複数の参考画像で奥行きを調整する
+
+「3D投影を確認」から「左右の参考画像で奥行きを調整」を開く。対象はまだ顔や胴体の2軸に動きがない単体パーツ。Xの最小と最大で描いた同じパーツの透過PNGを用意し、ステージでの切り出し位置と幅・高さを指定する。画像と範囲の縦横比を合わせ、四辺に透明な余白を残す。1枚あたり各辺32〜1024画素、4 MBまで。計算は現在接続中のStandRigサービスに画像を送って行い、モデルへの書き込みは行わない。
+
+比較画像の列は左から参考、初期値による投影、調整後の投影。輪郭の不一致率は各画素のアルファ値の差の絶対値の合計を、各画素の大きい方のアルファ値の合計で割った値。色や表情は採点していない。操作者が角度ごとに見た目を確認する。
+
+HTTP / MCP では `spatial` の `calibrate` に2〜8枚を指定する。以下の画像名とハッシュは例。実際には `references` フォルダーにある画像とそのSHA-256を使う。
+
+```json
+{"proposal":{"mode":"spatial","region":"head","partIds":["head"],"samples":5,"calibrate":{
+  "stageRect":{"x":66,"y":28,"width":188,"height":188},
+  "views":[
+    {"inputs":[-30,0],"image":{"file":"min.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},
+    {"inputs":[30,0],"image":{"file":"max.png","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}
+  ],
+  "volume":0.18,"temporal":0.18,"preview":true
+}}}
+```
+
+- 各軸の最小・既定・最大とその中間を組み合わせた25姿勢から、正面以外の異なる姿勢を選ぶ。基準画像は選択に含める。標準の自動骨格・5×5のキーを使う。既存の動きがある場合は `face.depthFit` や `reference` を利用する。
+- 正面のシルエットを32×32の格子で標本化し、投影点から滑らかなアルファ画像を生成する。この近似描画を微分し、全体の奥行き、左右差、上下差、横と縦の膨らみの差を調整する。単一視点で見えない裏面の復元はしない。
+- `volume` は正面の厚みの積分が元の値から大きく離れるのを抑える強さ。`temporal` は等間隔の姿勢での急な変形を中間キーで抑える強さ。いずれも0〜1。正面と3×3の基準姿勢は平滑化しない。任意の再生速度での滑らかさを保証する値ではない。
+- `calibration.before` と `after` は近似画像の目的関数。`original.mean` と `baked.mean` は実際のメッシュで描き直したときの平均不一致率。平均が改善せず、またはいずれかの姿勢で2パーセントポイントを超えて悪化した候補は保留する。通常のメッシュ検査も適用する。`preview: true` で比較画像を返す。
+- `searchOnly: true` は探索用データだけを返す。ブラウザーでは `searchDepthProfiles(search)` に渡し、11種類の奥行きを全視点でまとめて投影する。WebGL 2が使えない環境ではCPUで計算する。2回目のリクエストには `searchOnly` を外し、返された `seed` を `calibrate.seed`、最初のリビジョンを `expectedRevision` に指定する。初回から通常の処理を行う場合も `previewSearch: true` で探索データを取得できる。保存前にはCPUで最終調整と検査を行う。
+
 ## 合成モデルによる検証
+
+`verify-quality.mjs` は曲面追従・表情・局所陰影の組み合わせ、多点の揺れ、布、4方向による推定と未使用の斜め3方向を検査する。`reports/quality/` に `quality.json`、顔と揺れを組み合わせた `face-and-motion.srig`、布の `cloth.srig`、`face.png` と `depth.png` を作る。
 
 `verify-spatial.mjs` は `reports/spatial/` に画像 `poses.png`、検査結果 `checks.json`、再生用の `spatial.srig` を保存する。`benchmark-spatial.mjs` はブラウザーで CPU との誤差、WebGL 2 の初回処理時間、繰り返し時の中央値を出力する。最後の引数は胴体画像の枚数で1〜9を指定できる。
 
@@ -312,6 +339,7 @@ npm run build:geometry
 ```powershell
 npm test
 node scripts/verify-spatial.mjs
+node scripts/verify-quality.mjs
 node scripts/benchmark-spatial.mjs "<Chrome または Edge の実行ファイル>" 9
 node scripts/verify-projection.mjs
 node scripts/verify-joins.mjs

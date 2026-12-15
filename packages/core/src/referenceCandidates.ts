@@ -28,7 +28,7 @@ export interface ReferenceFitRequest {
   preview?:boolean;
 }
 
-async function readTarget(src:ReferenceImage,publicDir:string){
+export async function readTarget(src:ReferenceImage,publicDir:string){
   let bytes:Buffer;
   const limit=4*1024*1024;
   if("png" in src){
@@ -50,7 +50,7 @@ async function readTarget(src:ReferenceImage,publicDir:string){
   return image;
 }
 
-function comparisonSheet(rows:RgbaImage[][]){
+export function comparisonSheet(rows:RgbaImage[][]){
   const size=192,out=createBlankRgba(size*3,size*rows.length,[230,233,237,255]);
   for(const [j,row] of rows.entries())for(const [i,im] of row.entries()){
     const scale=Math.max(im.width,im.height)/(size-4);

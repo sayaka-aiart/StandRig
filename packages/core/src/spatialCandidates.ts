@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {calibrate,smoothTrajectories,type Calibration} from "./fitDepth.js";
 import {poseFields,type PoseField,type Orbit} from "./poseFields.js";
 import {bindFace,preserveContour,recoverRelief,type FaceBinding} from "./faceBinding.js";
 import {lightKeys,type SpatialLight} from "./spatialLight.js";
@@ -39,6 +40,7 @@ export interface SpatialRequest {
   face?:FaceBinding;
   eyes?:Orbit[];
   correctives?:PoseField[];
+  calibrate?:Calibration;
 }
 export async function spatialScene(source:RigDocument,publicDir:string,request:SpatialRequest){
   const head=request.region==="head",ids=request.partIds;
@@ -134,17 +136,28 @@ export async function spatialScene(source:RigDocument,publicDir:string,request:S
     }));
     entries.push({part,mesh,points,layerId,authored,drape:drapes.get(part.id),surface,image:assets.get(part.assetId!)!.image});
   }
-  return {rig,relief,bounds:b,referenceId:reference.id,bones,camera,entries,grid,axes,defaults,setup};
+  return {rig,assets,relief,bounds:b,referenceId:reference.id,bones,camera,entries,grid,axes,defaults,setup};
 }
 
 export type SpatialScene=Awaited<ReturnType<typeof spatialScene>>;
 export async function spatialCandidates(source:RigDocument,publicDir:string,request:SpatialRequest,kernel?:TriangleKernel){
+  if(!request.calibrate)return generateSpatial(source,publicDir,request,kernel);
+  if(request.calibrate.searchOnly)throw Error("Request candidate projections before fitting");
+  if(request.samples===3 || request.previewBatch)throw Error("Use five samples for calibration");
+  const adjusted={...request,samples:5 as const};
+  const initial=await generateSpatial(source,publicDir,{...adjusted,calibrate:undefined},kernel);
+  const before=previewGeometry(source,initial.candidates[0].operations);
+  return generateSpatial(source,publicDir,adjusted,kernel,before);
+}
+
+async function generateSpatial(source:RigDocument,publicDir:string,request:SpatialRequest,kernel?:TriangleKernel,before?:RigDocument){
   if(request.previewBatch && request.drapes?.length)throw Error("Batch preview requires a common rest mesh");
   if((request.eyes && request.region!=="head") || (request.previewBatch && (request.eyes || request.correctives)))throw Error("Use a baked head proposal for eye motion and a baked proposal for corrections");
   if(request.face && (request.region!=="head" || request.bones || request.previewBatch))
     throw Error("Face fitting requires the standard head skeleton and a baked proposal");
   const scene=await spatialScene(source,publicDir,request);
   const {rig,referenceId,bones,camera,entries,grid,axes,defaults,setup}=scene;
+  const fit=request.calibrate?await calibrate(scene,request,publicDir):undefined;
   const binding=request.face?bindFace(scene,request.face):undefined;
   if(binding)entries.sort((a,b)=>Number(b.part.id===referenceId)-Number(a.part.id===referenceId));
   const operations=setup.slice(),poses=[];
@@ -231,6 +244,7 @@ export async function spatialCandidates(source:RigDocument,publicDir:string,requ
   }
   // Test interpolation and use the actual baked XY for the depth and lighting
   // passes, including pinned vertices, inverse-projection error and smoothing.
+  const smooth=fit?smoothTrajectories(operations,request.calibrate?.temporal??.18):undefined;
   const fields=poseFields(scene,request.correctives??[],request.eyes??[],100-operations.length,request.compose);
   operations.push(...fields.operations);
   poses.push(...fields.poses);
@@ -255,9 +269,14 @@ export async function spatialCandidates(source:RigDocument,publicDir:string,requ
   if(operations.length>100)throw Error("Split spatial selections to stay within 100 operations");
   const candidates=rankGeometry(source,[{id:"spatial",operations,targetError:errors/Math.max(1,samples)}],poses,kernel);
   candidates[0].pass&&=peak>1e-5;
+  const calibration=fit&&before?{...fit.report,smooth,original:await fit.compare(before),baked:await fit.compare(baked)}:undefined;
+  // The soft proxy only guides optimization. Accept only when the actual
+  // re-rendered alpha masks improve, with no large regression in any view.
+  if(calibration)candidates[0].pass&&=calibration.baked.mean+1e-5<calibration.original.mean &&
+    calibration.baked.errors.every((e,i)=>e<=calibration.original.errors[i]+.02);
   const batch=request.previewBatch?{bones,camera,goals:request.goals,points:entries.flatMap(e=>e.points),
     meshes:entries.map(e=>({id:e.part.id,count:e.points.length,triangles:e.mesh.triangles}))}:undefined;
-  return {axes,referenceId,bones,camera,goals,batch,correctiveLayers:fields.layers,attachments:binding?.report,relief:scene.relief,peakDisplacement:peak,candidates,lighting:lighting?.reports,visibility:orders.reports,
+  return {axes,referenceId,bones,camera,goals,batch,calibration,previewDataUrl:fit?.preview(),correctiveLayers:fields.layers,attachments:binding?.report,relief:scene.relief,peakDisplacement:peak,candidates,lighting:lighting?.reports,visibility:orders.reports,
     surfaces:entries.map(({part,points,surface,authored})=>({partId:part.id,authoredAxes:axes.filter((_,i)=>authored[i]),shape:surface.shape,vertices:points.length,
       fixed:points.filter(p=>!p.weights.length).length}))};
 }
