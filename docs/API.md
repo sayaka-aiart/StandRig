@@ -23,6 +23,7 @@ The API runs with `npm start` after `npm run build`. `npm run dev` starts only t
 | GET | `/api/rig/validate` | `{ok,validation,...}` structural checks |
 | GET | `/api/rig/summary` | Compact rig summary |
 | GET | `/api/rig/inspect` | Rig inspection |
+| POST | `/api/modeling/geometry-candidates` | [Rank mesh, depth, draw order, mask and sway proposals](GEOMETRY.md) without writing |
 | POST | `/api/modeling/transaction` | Bounded operation list; detailed below |
 | POST | `/api/qa/check` | Numeric renders / triangle and optional motion QA |
 | POST | `/api/qa/failure-image` | Returned failure imageRequest → PNG comparison |
@@ -152,31 +153,15 @@ Read the exported JSON and check `format:"standrig-bundle"`. Extract `bundle.rig
 
 ## Native motion playback
 
-Use GET/POST `/api/playback/motion` or MCP `standrig_motion` to load and control a native clip. Playback supports seek, speed, loop and channel ownership. Embedded `StandRigPlayer` exposes the same transport. See [MOTION.md](MOTION.md) for the strict format, external-input arbitration, physics seek limitations and future Live2D importer contract. Actual motion3 import is not included.
+Use GET/POST `/api/playback/motion` or MCP `standrig_motion` to load and control a native clip. Playback supports seek, speed, loop and channel ownership. Embedded `StandRigPlayer` exposes the same transport. See [MOTION.md](MOTION.md) for the strict format, external-input arbitration, physics seek limitations and the motion importer interface.
 
 ## Optional Cubism connection
 
-See [CUBISM-BRIDGE.md](CUBISM-BRIDGE.md) for the separate HTTP adapter, connection status, read queries and transient pose tools.
+The optional [editor bridge](CUBISM-BRIDGE.md) exposes connection status at `/api/bridge/status`, read queries at `/api/bridge/read` and temporary pose overrides at `/api/bridge/pose`.
 
-## Optional Cubism connection
-
-See [CUBISM-BRIDGE.md](CUBISM-BRIDGE.md) for /api/bridge/status, /api/bridge/read and /api/bridge/pose.
-
-## Optional Cubism connection
-
-See [CUBISM-BRIDGE.md](CUBISM-BRIDGE.md) for /api/bridge/status, /api/bridge/read and /api/bridge/pose.
-
-## Optional Cubism connection
-
-See [CUBISM-BRIDGE.md](CUBISM-BRIDGE.md) for /api/bridge/status, /api/bridge/read and /api/bridge/pose.
-
-### Embedded-image file extension
+## Embedded-image file extension
 
 The preview exports the embedded `rig` from `/api/bundle` as `model.srig`. Small files contain ordinary RigDocument JSON; dense files may use the versioned `standrig-packed` envelope described in [PERFORMANCE.md](PERFORMANCE.md). Both forms and existing `.json` models import through the same validated transaction. `/api/bundle` retains its existing bundle format/version. Packed envelopes require a reader supporting this version; older model files remain readable.
-
-## Optional Cubism connection
-
-See [CUBISM-BRIDGE.md](CUBISM-BRIDGE.md) for /api/bridge/status, /api/bridge/read and /api/bridge/pose.
 
 ## Expressions and visemes
 

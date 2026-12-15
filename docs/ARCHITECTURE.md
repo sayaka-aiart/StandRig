@@ -14,7 +14,7 @@ flowchart TD
   Player --> Runtime[packages/runtime: browser playback]
   Runtime --> Core
   Player -->|Browser Source URL| OBS[External OBS]
-  Bridge[Future Live2D Bridge] -. independent adapter .-> Service
+  Bridge[External editor bridge] -. independent adapter .-> Service
 ```
 
 ## Modules and dependencies
@@ -67,9 +67,9 @@ Legacy writes are off by default; only GET and audited read-only POST handlers p
 - Implemented: model core, runtime, local service, stdio MCP, minimal UI, numeric input and transparent player.
 - External: face inference, camera access, smoothing/calibration, OBS configuration/control. No tracking model or OBS plugin is shipped.
 - Reserved: `TrackingAdapter` and `BridgeAdapter` contracts. The bridge interface is a discovery/disconnection skeleton only.
-- Not implemented: cmo3/moc3 conversion or playback, one-image automatic part separation, cloud hosting, production multi-user service.
+- Not implemented: one-image automatic part separation, cloud hosting, production multi-user service.
 
-The output format is StandRig JSON / `standrig-bundle`. The optional [Cubism Editor HTTP connection](CUBISM-BRIDGE.md), Cubism runtime adapter and model converter would be separate capabilities and must not be presented as equivalent.
+StandRig writes model data as StandRig JSON or a `standrig-bundle`. The optional [editor connection](CUBISM-BRIDGE.md) exposes read queries and transient parameter overrides.
 
 ## Operation contract generation
 

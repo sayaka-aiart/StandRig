@@ -1,4 +1,7 @@
 node_modules/
+native/geometry/target/
+native/geometry/*.node
+native/geometry/notices/
 dist/
 .vite/
 reports/

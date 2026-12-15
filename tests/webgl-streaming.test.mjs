@@ -24,8 +24,14 @@ test('WebGL streaming reuses capacity, uploads edits and rebuilds buffers after 
     const image = {}, vertices = [{x:0,y:0,u:0,v:0},{x:10,y:0,u:1,v:0},{x:0,y:10,u:0,v:1}];
     assert.equal(renderer.draw(target,image,vertices,[0,1,2],1),true);
     assert.equal(allocations.length,2);
+    const topology = [0,1,2];
+    vertices[0].x=4;
+    renderer.draw(target,image,vertices,topology,1);
+    assert.equal(uploads.length,3);
+    assert.equal(uploads.at(-1).values[0],4);
     vertices[0].x=5;
-    renderer.draw(target,image,vertices,[2,1,0],1);
+    topology.reverse();
+    renderer.draw(target,image,vertices,topology,1);
     assert.equal(allocations.length,2);
     assert.equal(uploads.at(-2).values[0],5);
     assert.deepEqual(uploads.at(-1).values,[2,1,0]);
@@ -37,7 +43,10 @@ test('WebGL streaming reuses capacity, uploads edits and rebuilds buffers after 
     events.webglcontextlost({preventDefault(){}});
     assert.equal(renderer.draw(target,image,vertices,[0,1,2],1),false);
     events.webglcontextrestored();
+    const before = uploads.length;
     assert.equal(renderer.draw(target,image,vertices,[0,1,2],1),true);
+    assert.equal(uploads.length,before+2);
+    assert.deepEqual(uploads.at(-1).values,[0,1,2]);
     assert.equal(allocations.length,6);
     renderer.dispose();
     assert.equal(renderer.draw(target,image,vertices,[0,1,2],1),false);

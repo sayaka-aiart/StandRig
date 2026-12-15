@@ -18,7 +18,7 @@ import { resolvePartClip, sameResolvedPartClip } from "./mask.js";
 import { modelingPosePresetsForRig } from "./modeling.js";
 import { isReferenceSheetSet, referenceSheetColumns, referenceSheetPresetsForRig, type ReferenceSheetSet } from "./reference.js";
 import { clampParameterValue, facePitchUpSign, normalizeParameterKey, parameterDefinitionsForRig, poseFromLegacyParameters, previewParameterValuesForRig } from "./parameters.js";
-import { createBlankRgba, decodePng, encodePng, type RgbaImage } from "./png.js";
+import { createBlankRgba, encodePng, type RgbaImage } from "./png.js";
 import { applyTintChannel, parseTintColor } from "./tint.js";
 import { applyContourShade } from "./contourShade.js";
 import { applyAlphaReveal } from "./alphaReveal.js";
@@ -126,16 +126,23 @@ export function screenshotOptionsFromUrl(rig: RigDocument, url: URL): Screenshot
 }
 
 export async function renderRigScreenshot(rig: RigDocument, publicDir: string, options: ScreenshotOptions): Promise<ScreenshotResult> {
+  const { image, ...metadata } = await renderRigPixels(rig, publicDir, options);
+  return { ...metadata, png: encodePng(image) };
+}
+
+type PixelResult = Omit<ScreenshotResult, "png"> & {image: RgbaImage};
+/** Numeric QA consumes RGBA directly. Only the screenshot boundary needs a PNG. */
+export async function renderRigPixels(rig: RigDocument, publicDir: string, options: ScreenshotOptions): Promise<PixelResult> {
   const supersample = clampInteger(options.supersample ?? 1, 1, 2);
   if (supersample > 1) {
     const highResolution = await renderRigScreenshotBase(rig, publicDir, { ...options, width: options.width * supersample, height: options.height * supersample, fitPadding: options.fitPadding * supersample, supersample: 1 });
-    const downsampled = downsampleRgbaImage(decodePng(highResolution.png), options.width, options.height);
-    return { ...highResolution, png: encodePng(downsampled), width: downsampled.width, height: downsampled.height, supersample };
+    const downsampled = downsampleRgbaImage(highResolution.image, options.width, options.height);
+    return { ...highResolution, image: downsampled, width: downsampled.width, height: downsampled.height, supersample };
   }
   return renderRigScreenshotBase(rig, publicDir, { ...options, supersample: 1 });
 }
 
-async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, options: ScreenshotOptions): Promise<ScreenshotResult> {
+async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, options: ScreenshotOptions): Promise<PixelResult> {
   prepareRigBindingOrder(rig);
   // Hidden costume/expression folders in large PSDs must not evict every live texture on each pose.
   // Opacity is intentionally not pruned: parameter keys and ignore-opacity masks can reveal it.
@@ -154,7 +161,7 @@ async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, opti
   if (options.set === "single") {
     const image = renderRigToImage(rig, assets, options.values, options);
     return {
-      png: encodePng(image),
+      image,
       width: image.width,
       height: image.height,
       parameters: options.values,
@@ -174,7 +181,7 @@ async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, opti
 
   const sheet = renderContactSheet(rig, assets, presets, options);
   return {
-    png: encodePng(sheet),
+    image: sheet,
     width: sheet.width,
     height: sheet.height,
     parameters: options.values,

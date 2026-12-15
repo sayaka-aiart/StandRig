@@ -11,6 +11,530 @@
     }
   ],
   "paths": {
+    "/api/modeling/geometry-candidates": {
+      "post": {
+        "summary": "Rank geometry proposals without writing. Select a passing candidate at a specific revision for its operations.",
+        "operationId": "post__api_modeling_geometry_candidates",
+        "responses": {
+          "200": {
+            "description": "JSON result. Inspect ok, errors and commit/QA fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request, revision, validation, or server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "candidateId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "proposal": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "handles"
+                          },
+                          "partId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "parameter": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "input": {
+                            "type": "number"
+                          },
+                          "maxOffset": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "handles": {
+                            "minItems": 1,
+                            "maxItems": 20000,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "vertexId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                },
+                                "x": {
+                                  "type": "number"
+                                },
+                                "y": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "vertexId",
+                                "x",
+                                "y"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "partId",
+                          "parameter",
+                          "input",
+                          "handles"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "head"
+                          },
+                          "partIds": {
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
+                          "referencePartId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "axes": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              }
+                            ]
+                          },
+                          "bounds": {
+                            "type": "object",
+                            "properties": {
+                              "left": {
+                                "type": "number"
+                              },
+                              "top": {
+                                "type": "number"
+                              },
+                              "width": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "height": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              }
+                            },
+                            "required": [
+                              "left",
+                              "top",
+                              "width",
+                              "height"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "yawDegrees": {
+                            "type": "number",
+                            "minimum": -75,
+                            "maximum": 75
+                          },
+                          "pitchDegrees": {
+                            "type": "number",
+                            "minimum": -75,
+                            "maximum": 75
+                          },
+                          "depth": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          "cameraDistance": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "combinedPartIds": {
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
+                          "depthOffsets": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "additionalProperties": {
+                              "type": "number",
+                              "minimum": -2,
+                              "maximum": 2
+                            }
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "partIds"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "body"
+                          },
+                          "partIds": {
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
+                          "referencePartId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "axes": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              }
+                            ]
+                          },
+                          "bounds": {
+                            "type": "object",
+                            "properties": {
+                              "left": {
+                                "type": "number"
+                              },
+                              "top": {
+                                "type": "number"
+                              },
+                              "width": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "height": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              }
+                            },
+                            "required": [
+                              "left",
+                              "top",
+                              "width",
+                              "height"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "yawDegrees": {
+                            "type": "number",
+                            "minimum": -75,
+                            "maximum": 75
+                          },
+                          "pitchDegrees": {
+                            "type": "number",
+                            "minimum": -75,
+                            "maximum": 75
+                          },
+                          "depth": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2
+                          },
+                          "cameraDistance": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "combinedPartIds": {
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
+                          "depthOffsets": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            },
+                            "additionalProperties": {
+                              "type": "number",
+                              "minimum": -2,
+                              "maximum": 2
+                            }
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "partIds"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "sway"
+                          },
+                          "partId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "chainId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "tipOffset": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "rootEdge": {
+                            "type": "string",
+                            "enum": [
+                              "top",
+                              "bottom",
+                              "left",
+                              "right"
+                            ]
+                          },
+                          "anchorFraction": {
+                            "type": "number",
+                            "minimum": 0,
+                            "exclusiveMaximum": 1
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "partId",
+                          "chainId",
+                          "tipOffset"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "occlusion"
+                          },
+                          "partId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "referencePartId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "parameter": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "frontAt": {
+                            "type": "string",
+                            "enum": [
+                              "min",
+                              "max"
+                            ]
+                          },
+                          "switchAt": {
+                            "type": "number"
+                          },
+                          "maskPartId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "partId",
+                          "referencePartId",
+                          "parameter",
+                          "frontAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "proposal"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "summary": "/api/health",
@@ -9427,6 +9951,86 @@
                   },
                   "drawOrder": {
                     "type": "number"
+                  },
+                  "binding": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "parameters": {
+                            "anyOf": [
+                              {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "keyforms": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "inputs": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number"
+                                  }
+                                },
+                                "value": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "inputs",
+                                "value"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "rounding": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": "none"
+                              },
+                              {
+                                "type": "string",
+                                "const": "truncate"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "parameters",
+                          "keyforms"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -11431,15 +12035,15 @@
                             "anyOf": [
                               {
                                 "type": "string",
+                                "const": "none"
+                              },
+                              {
+                                "type": "string",
                                 "const": "rigid"
                               },
                               {
                                 "type": "string",
                                 "const": "rigid-plus-warp"
-                              },
-                              {
-                                "type": "string",
-                                "const": "none"
                               }
                             ]
                           },
@@ -13320,15 +13924,15 @@
                         "anyOf": [
                           {
                             "type": "string",
+                            "const": "none"
+                          },
+                          {
+                            "type": "string",
                             "const": "rigid"
                           },
                           {
                             "type": "string",
                             "const": "rigid-plus-warp"
-                          },
-                          {
-                            "type": "string",
-                            "const": "none"
                           }
                         ]
                       },
@@ -15217,6 +15821,86 @@
                             },
                             "drawOrder": {
                               "type": "number"
+                            },
+                            "binding": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "parameters": {
+                                      "anyOf": [
+                                        {
+                                          "type": "array",
+                                          "prefixItems": [
+                                            {
+                                              "type": "string"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "array",
+                                          "prefixItems": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "string"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "keyforms": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "inputs": {
+                                            "type": "object",
+                                            "propertyNames": {
+                                              "type": "string"
+                                            },
+                                            "additionalProperties": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "value": {
+                                            "type": "number"
+                                          }
+                                        },
+                                        "required": [
+                                          "inputs",
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "rounding": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "const": "none"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "truncate"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "parameters",
+                                    "keyforms"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": [
@@ -17221,15 +17905,15 @@
                                       "anyOf": [
                                         {
                                           "type": "string",
+                                          "const": "none"
+                                        },
+                                        {
+                                          "type": "string",
                                           "const": "rigid"
                                         },
                                         {
                                           "type": "string",
                                           "const": "rigid-plus-warp"
-                                        },
-                                        {
-                                          "type": "string",
-                                          "const": "none"
                                         }
                                       ]
                                     },
@@ -19110,15 +19794,15 @@
                                   "anyOf": [
                                     {
                                       "type": "string",
+                                      "const": "none"
+                                    },
+                                    {
+                                      "type": "string",
                                       "const": "rigid"
                                     },
                                     {
                                       "type": "string",
                                       "const": "rigid-plus-warp"
-                                    },
-                                    {
-                                      "type": "string",
-                                      "const": "none"
                                     }
                                   ]
                                 },

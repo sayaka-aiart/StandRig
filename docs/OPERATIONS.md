@@ -39,7 +39,7 @@ Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional.
 ## part-draw-order
 
 ```ts
-{ type: "part-draw-order"; drawOrder: number }
+{ type: "part-draw-order"; drawOrder: number; binding?: RigDrawOrderBinding | null }
 ```
 
 ## part-blend-mode

@@ -1,6 +1,6 @@
 # Motion files and playback
 
-Native motion v1 is implemented. Live2D `.motion3.json` import is not implemented or bundled. No Cubism SDK is required. This is separate from the planned rig [runtime compatibility policy](RUNTIME_COMPATIBILITY.md); adding motion v1 does not implement that policy.
+StandRig supports native motion v1. See the [runtime compatibility policy](RUNTIME_COMPATIBILITY.md) for rig compatibility.
 
 ## Native format
 
@@ -68,10 +68,10 @@ player.clearMotion();
 
 `MotionController` provides the same transport using an injected monotonic millisecond clock for hosts without a browser. `parseMotion`, `sampleMotion`, `importMotionWith` and the motion types are exported from `@standrig/runtime`; `validateMotionParameters` is available from `@standrig/core/motion`. Sampling expects a validated clip. Resetting an embedded player releases motion ownership; its render loop may continue advancing physics.
 
-## Future Live2D adapter boundary
+## Motion importer interface
 
 `MotionImporter.convert(source, {parameterMap})` returns `{clip, issues}`. `importMotionWith` clones its inputs, rejects any reported issue, validates the canonical clip and validates its IDs/ranges against the current model. Install adapters as trusted application code; uploaded JSON never selects executable code. Explicit source-to-model parameter mapping belongs in the adapter. Missing mappings, duplicate destinations and unsupported or lossy features must produce issues or rejection. There is no implicit matching or best-effort discard contract.
 
-The [official motion3 specification](https://github.com/Live2D/CubismSpecs/blob/master/FileFormats/motion3.json.md) includes parameter/model/part-opacity curves, four segment kinds, fades and timed user data. Native segment types leave room for a future parameter-curve converter. Model opacity, part opacity, EyeBlink/LipSync effects, fade timing and user-data events currently have no equivalent here and must be rejected by a future adapter until explicitly supported. A converter must also account for loop metadata and any curve not representable under the monotone-time/range rules. This interface is not a claim of Cubism-equivalent evaluation.
+The player evaluates parameter tracks. Importers must report unsupported features such as opacity tracks, automatic blink or lip-sync effects, fades and timed events. Check loop metadata and reject curves that do not fit the monotone-time and range rules.
 
-No timeline editor, audio synchronization, multi-clip blending, motion3 exporter or model-format converter is included.
+The player handles one clip at a time. Timeline editing, audio synchronization and multi-clip blending are not implemented.

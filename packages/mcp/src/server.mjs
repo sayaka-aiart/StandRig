@@ -1,4 +1,5 @@
 import { bridgeReadSchema, bridgePoseSchema } from '@standrig/contracts/bridge';
+import { geometryRequestSchema } from '@standrig/contracts/geometry';
 import { transactionSchema, motionRequestSchema, facialRequestSchema } from '@standrig/contracts';
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
@@ -7,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 const repository = new URL('../../../', import.meta.url);
 const documents = {
   contract: 'AGENTS.md', guide: 'AI_OPERATING_GUIDE.md', operations: 'docs/OPERATIONS.md', deform: 'docs/DEFORM.md', motion: 'docs/MOTION.md', facial: 'docs/FACIAL.md',
-  architecture: 'docs/ARCHITECTURE.md', adapters: 'docs/ADAPTERS.md', api: 'docs/API.md'
+  architecture: 'docs/ARCHITECTURE.md', adapters: 'docs/ADAPTERS.md', api: 'docs/API.md', geometry: 'docs/GEOMETRY.md'
 };
 const values = z.record(z.string(), z.number().finite());
 const qa = z.looseObject({
@@ -55,6 +56,19 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
     }));
   }
   tool('standrig_context', 'Start here. Compact model revision, roles and capabilities; no embedded assets.', z.object({}), true, () => request('/api/context'));
+  tool('standrig_geometry_candidates', 'Rank non-writing mesh, head/body depth, occlusion or anchored sway proposals. Request a candidateId with expectedRevision to fetch its operations for a separate transaction dry run.', geometryRequestSchema, true, input => request('/api/modeling/geometry-candidates', 'POST', input));
+  tool('standrig_geometry_transaction', 'Recompute one passing geometry candidate at the specified revision and submit it through the ordinary QA transaction. Avoids echoing vertex arrays. Dry run by default. Follow the visual-reference contract before committing.', geometryRequestSchema.required().extend({
+    qa: transactionSchema.shape.qa, commit: transactionSchema.shape.commit
+  }), false, async ({qa,commit,...selection}) => {
+    const generated=await request('/api/modeling/geometry-candidates','POST',selection);
+    if (generated.isError) return generated;
+    const operations=generated.structuredContent.operations;
+    if (!operations?.length) throw Error('The selected candidate did not pass geometry checks');
+    const input=transactionSchema.parse({operations,expectedRevision:selection.expectedRevision,qa,commit});
+    const result=await request('/api/modeling/transaction','POST',input);
+    if (input.commit) qaEvidence=undefined;
+    return result;
+  });
   tool('standrig_changes', 'Poll since the confirmed stored revision. Resync context only if requested.', z.object({ since: z.string().min(1) }), true, input => request(`/api/changes?since=${encodeURIComponent(input.since)}`));
   tool('standrig_inspect', 'Read compact model metadata or a confirmed part/deformer. Read standrig://docs/operations before editing.', z.object({
     kind: z.enum(['summary','parts','deformers','audit','parameters','validation','poses','techniques','roles','reference']), id: z.string().min(1).optional()
@@ -102,13 +116,13 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
     ({ action }) => request('/api/checkpoints', action === 'create' ? 'POST' : 'GET', action === 'create' ? {} : undefined));
   tool('standrig_restore', 'Restore a checkpoint against the expected current revision. Saves the current model as another checkpoint first.', z.object({ id: z.string().uuid(), expectedRevision: z.string().min(1) }), false,
     input => { qaEvidence = undefined; return request('/api/checkpoints/restore', 'POST', input); });
-  tool('standrig_export', 'Write a self-contained StandRig bundle to the local exports directory and return its path. No Cubism conversion.', z.object({}), false, () => request('/api/exports/bundle', 'POST', {}));
+  tool('standrig_export', 'Write a self-contained StandRig bundle to the local exports directory and return its path.', z.object({}), false, () => request('/api/exports/bundle', 'POST', {}));
   tool('standrig_playback_state', 'Read transient playback state and connected outputs. An open output connection does not prove successful rendering or OBS capture.', z.object({}), true, () => request('/api/playback'));
   tool('standrig_playback_parameters', 'Set a pose/expression without modifying the model file. External trackers stream directly to the runtime/input API, outside MCP.', z.object({ values }), false,
     input => request('/api/playback/parameters', 'POST', { source, sequence: ++sequence, values: input.values }));
   tool('standrig_playback_control', 'Play, pause, reset or reload. demo-start runs Showcase Fast & Wide or Mouse + Expressions; demo-stop restores the starting pose. demo-pointer supplies normalized mouse x/y. Manual parameter input stops the demo. View in preview or /player.', z.object({ command: z.enum(['play','pause','reset','reload','demo-start','demo-stop','demo-pointer']), mode: z.enum(['showcase-active','mouse-expression']).optional(), x: z.number().min(-1).max(1).optional(), y: z.number().min(-1).max(1).optional() }), false,
     (input) => request(input.command === 'reload' ? '/api/playback/reload' : '/api/playback/control', 'POST', input));
-  tool('standrig_motion', 'Load a standrig-motion v1 clip, play/pause/stop, seek in seconds, configure speed/loop, or clear. Transient only. Live2D motion3 import is not installed. See standrig://docs/motion.', motionRequestSchema, false, input=>request('/api/playback/motion','POST',input));
+  tool('standrig_motion', 'Load a standrig-motion v1 clip, play/pause/stop, seek in seconds, configure speed/loop, or clear. Transient only. See standrig://docs/motion.', motionRequestSchema, false, input=>request('/api/playback/motion','POST',input));
   tool('standrig_facial_catalog', 'Read registered expression and viseme IDs/poses. Author via facial-presets-set in a modeling transaction; see standrig://docs/facial.', z.strictObject({}), true,()=>request('/api/playback/facial'));
   tool('standrig_facial', 'Select a registered expression (stack: true layers it over the active ones; strength 0 with stack removes it), select/mix visemes, or clear a facial layer with fades. Transient only; combines with live motion/tracking before physics.', facialRequestSchema, false,input=>request('/api/playback/facial','POST',input));
   tool('standrig_bridge_status', 'Check the optional external Cubism Bridge. Credentials are configured only on the service.', z.strictObject({}), true, () => request('/api/bridge/status'));

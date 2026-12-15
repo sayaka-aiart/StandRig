@@ -53,7 +53,7 @@
 | StandRigからの一時操作 | Cubismのパラメータ値を一時設定・解除 |
 | Bridge単独のAPI | Bridge自身のHTTP / Python APIも利用可能。StandRigの接続機能とは提供範囲が異なる |
 
-StandRig経由のBridge接続は、永続編集・自動同期・モデル変換を提供しません。StandRig本体はcmo3/moc3の作成・変換・再生に対応しません。[Bridge接続の範囲と設定](docs/CUBISM-BRIDGE.md)
+StandRigから操作できるのは情報の取得とパラメータの一時設定・解除です。[Bridge接続の範囲と設定](docs/CUBISM-BRIDGE.md)
 
 ## 最初に試す
 
@@ -148,7 +148,7 @@ MCPだけでは参照画像の新規作画や任意ファイルの保存はで�
 
 サンプルを読み込み、画面の「モーションJSONを選択」で `examples/sample.standrig-motion.json` を選び、「モーション再生」を押してください。一時停止・停止・再生位置・速度・ループ・JSON書き出しを操作できます。AIからは `standrig_motion` を使います。
 
-現在対応するのは独自のStandRigモーションJSONです。Live2Dの `.motion3.json` はまだ読み込めません。将来の変換器を接続するため、ファイル変換と共通の再生処理を分離しています。形式とAPIは [モーション仕様](docs/MOTION.md) を参照してください。
+再生するファイルはStandRigモーションJSON形式です。各項目とAPIの使い方は[モーション仕様](docs/MOTION.md)を参照してください。
 
 ## 保存・復元・受け渡し
 
@@ -221,7 +221,7 @@ npm start -- --bridge-session-file "$env:LOCALAPPDATA\StandRigCubismBridge\http-
 
 UIの「Cubism Bridge」で接続状態を確認できます。MCPには `standrig_bridge_status`、`standrig_bridge_read`、`standrig_bridge_pose` を追加しています。認証情報はサーバー内で扱い、セッションファイルは共有・コミットしないでください。Bridge再起動後はStandRigサービスも再起動してください。
 
-この接続はAPI 1.1.0のBridgeが待機中の場合に利用できます。StandRigからのCubism永続編集、自動同期、モデル変換、モーション読込は未対応です。[対応範囲とAPI例](docs/CUBISM-BRIDGE.md)を参照してください。
+この接続はAPI 1.1.0のBridgeが待機中の場合に利用できます。[対応範囲とAPI例](docs/CUBISM-BRIDGE.md)を参照してください。
 
 ## 困ったとき
 

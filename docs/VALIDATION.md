@@ -96,7 +96,7 @@ Added native StandRig motion v1, pure sampling/transport, HTTP/MCP control and b
 
 Local Windows / Node 24.14.0 build and 16 smoke checks passed. The Node suite now contains 47 passing tests (including the seven motion tests). An isolated browser sample verified file selection, play/pause/stop, looping, keyboard speed and seek controls, and the independent player. The owner-approved private character copy (140 parts, 149 assets) passed five motion-pose numeric QA checks; browser output visibly changed face/body direction, mouth and blink. Stop restored all starting parameters. One private ParamSleeve definition used defaultValue/name; only the test copy mapped these fields to default/label. Read-only PSD parsing produced 140 parts and 118 image assets. Original rig and PSD hashes remained unchanged; private models, PSDs and captures are excluded from distribution.
 
-This is a focused playback regression on the existing character, not a replacement for its already-completed production-character E2E or a new Model Freeze review. Live2D motion3 import and deterministic physics reconstruction on seek remain unsupported. See [MOTION.md](MOTION.md).
+This is a focused playback regression on the existing character, not a replacement for its already-completed production-character E2E or a new Model Freeze review. Seeking does not reconstruct the full physics history. See [MOTION.md](MOTION.md).
 
 ## Expressions and visemes — 2026-10-12
 

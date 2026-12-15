@@ -8,6 +8,10 @@
       "types": "./src/index.d.ts",
       "default": "./src/operations.mjs"
     },
+    "./geometry": {
+      "types": "./src/geometry.d.ts",
+      "default": "./src/geometry.mjs"
+    },
     "./bridge": {
       "types": "./src/bridge.d.ts",
       "default": "./src/bridge.mjs"

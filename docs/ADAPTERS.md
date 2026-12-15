@@ -43,19 +43,15 @@ The independent transparent page is `http://127.0.0.1:5180/player`. An external 
 
 The page uses a transparent HTML background and transparent canvas rendering. Normal browser screenshots may composite transparency over white; actual transparency/capture in the user's OBS configuration is a separate check. OBS integration has not been device-tested for this release.
 
-## Live2D bridge
+## Editor bridge
 
-`BridgeAdapter` reserves an adapter ID, capability discovery and disconnect. The optional service-side Cubism HTTP adapter is implemented; see [CUBISM-BRIDGE.md](CUBISM-BRIDGE.md). The runtime interface remains reserved. The external targets remain separate capabilities:
-
-- Cubism Editor command bridge: expose editor operations with its own authorization and version checks.
-- Cubism playback adapter: implement playback against the applicable runtime SDK.
-- Format conversion: independently specify which meshes, bindings and physics can be converted.
+The optional service-side HTTP adapter supports editor queries and temporary parameter overrides. See [connection requirements and permissions](CUBISM-BRIDGE.md). The runtime `BridgeAdapter` interface reserves an adapter ID, capability discovery and disconnect.
 
 Keep SDK credentials, proprietary runtime binaries, tracker model files and the implementation's licensing inside the corresponding external adapter. Do not add these dependencies to the numerical modeling core.
 
 ## Native motion playback
 
-Use GET/POST `/api/playback/motion` or MCP `standrig_motion` to load and control a native clip. Playback supports seek, speed, loop and channel ownership. Embedded `StandRigPlayer` exposes the same transport. See [MOTION.md](MOTION.md) for the strict format, external-input arbitration, physics seek limitations and future Live2D importer contract. Actual motion3 import is not included.
+Use GET/POST `/api/playback/motion` or MCP `standrig_motion` to load and control a native clip. Playback supports seek, speed, loop and channel ownership. Embedded `StandRigPlayer` exposes the same transport. See [MOTION.md](MOTION.md) for the strict format, external-input arbitration, physics seek limitations and the motion importer interface.
 
 ## Guarded external input
 

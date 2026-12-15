@@ -7,6 +7,8 @@ import { validateAlphaReveal } from "./alphaReveal.js";
 import { createAlphaContourArtMesh,createRectArtMesh } from "./artMesh.js";
 import type { ArtMeshAlphaSampler } from "./artMeshAsset.js";
 import { validateContourShade } from "./contourShade.js";
+import { drawOrderBindingIssues } from "./drawOrder.js";
+import { parameterDefinitionsForRig } from "./parameters.js";
 import type { ModelingOperationAction } from "./operationRegistry.js";
 import { validatePartTint } from "./tint.js";
 import type { ParameterCurve,ParameterInterpolation,RigArtMeshBinding,RigArtMeshVertexOffset,RigDocument,RigPartRole,RigSymmetryContract,RigSymmetryLink } from "./types.js";
@@ -189,6 +191,10 @@ function applyInterpolationOptions(binding: InterpolationOptions, options: Inter
 
 export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler> } = {}): ModelingOperationResult {
   validateOperation(operation);
+  if (operation.action.type === "part-draw-order" && operation.action.binding != null) {
+    const issues = drawOrderBindingIssues(operation.action.binding, new Set(parameterDefinitionsForRig(rig).map(p => p.id)));
+    if (issues.length) throw Error("Invalid draw-order track: " + issues.join(", "));
+  }
   const dryRun = options.dryRun === true;
 
   const result: ModelingOperationResult = { operationId: operation.id, dryRun, matchedPartIds: [], changes: [], skipped: [] };
@@ -247,6 +253,17 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
         part.roleConfidence = 1;
       }
     } else if (operation.action.type === "part-draw-order") {
+      if (operation.action.binding !== undefined) {
+        const before = part.drawOrderBinding;
+        const after = operation.action.binding ?? undefined;
+        if (JSON.stringify(before) !== JSON.stringify(after)) {
+          result.changes.push({partId:part.id,path:"drawOrderBinding",before,after});
+          if (!dryRun) {
+            if (after) part.drawOrderBinding = structuredClone(after);
+            else delete part.drawOrderBinding;
+          }
+        }
+      }
       const before = part.drawOrder;
       const after = operation.action.drawOrder;
       if (before === after) continue;

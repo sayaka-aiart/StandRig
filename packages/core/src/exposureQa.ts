@@ -1,8 +1,8 @@
-import { detailRegionForRig, isDetailRegionId, type DetailRegionId } from "./detailRegions.js";
+import { isDetailRegionId, type DetailRegionId } from "./detailRegions.js";
 import { modelingPoseValuesForRig } from "./modeling.js";
-import { decodePng, type RgbaImage } from "./png.js";
+import type { RgbaImage } from "./png.js";
 import { previewParameterValuesForRig } from "./parameters.js";
-import { renderRigScreenshot } from "./serverRenderer.js";
+import { renderRigPixels } from "./serverRenderer.js";
 import type { ParameterValues, RigDocument } from "./types.js";
 
 export interface ExposureSweepRequest {
@@ -118,41 +118,48 @@ export async function runExposureSweep(rig: RigDocument, publicDir: string, requ
 async function renderExposureImage(rig: RigDocument, publicDir: string, poseId: string, region: DetailRegionId, width: number, height: number, physics: boolean, physicsTime: number, physicsSteps: number, baseValues: ParameterValues): Promise<RgbaImage> {
   const values = modelingPoseValuesForRig(rig, poseId, baseValues);
   if (!values) throw new Error("unknown modeling pose: " + poseId);
-  const definition = detailRegionForRig(rig, region);
-  const result = await renderRigScreenshot(rig, publicDir, {
+  const result = await renderRigPixels(rig, publicDir, {
     width, height, fitPadding: 12, transparent: true, set: "single", detail: region,
     focusParts: false, partIds: [], forceParts: false,
     values, physics, physicsTime, physicsSteps, supersample: 1
   });
-  return decodePng(result.png);
+  return result.image;
 }
 
 function compareExposure(neutral: RgbaImage, pose: RgbaImage, poseId: string, region: DetailRegionId, alphaThreshold: number, minLostPixels: number, maxLostRatio: number, motionRadius: number): ExposureEntry {
-  const length = Math.min(neutral.width * neutral.height, pose.width * pose.height);
-  let neutralOpaquePixels = 0;
-  let poseOpaquePixels = 0;
-  let gainedPixels = 0;
-  const lostPoints: Array<{ x: number; y: number }> = [];
-  const gainedPoints: Array<{ x: number; y: number }> = [];
-  for (let index = 0; index < length; index += 1) {
-    const neutralOpaque = neutral.data[index * 4 + 3] >= alphaThreshold;
-    const poseOpaque = pose.data[index * 4 + 3] >= alphaThreshold;
-    if (neutralOpaque) neutralOpaquePixels += 1;
-    if (poseOpaque) poseOpaquePixels += 1;
-    const x = index % neutral.width;
-    const y = Math.floor(index / neutral.width);
-    if (neutralOpaque && !poseOpaque) lostPoints.push({ x, y });
-    else if (!neutralOpaque && poseOpaque) {
-      gainedPixels += 1;
-      gainedPoints.push({ x, y });
+  const {width,height}=neutral;
+  if (width!==pose.width || height!==pose.height) throw Error("Exposure frames must have the same dimensions");
+  const length=width*height, stride=width+1;
+  let neutralOpaquePixels=0,poseOpaquePixels=0,gainedPixels=0;
+  // A summed-area table answers an inclusive square-neighbourhood query in O(1).
+  const sums=motionRadius>0 ? new Uint32Array(stride*(height+1)) : undefined;
+  const lost:number[]=[];
+  for(let y=0;y<height;y++) {
+    let rowCount=0;
+    for(let x=0;x<width;x++) {
+      const i=y*width+x, alpha=i*4+3;
+      const was=neutral.data[alpha]>=alphaThreshold, now=pose.data[alpha]>=alphaThreshold;
+      if(was) neutralOpaquePixels++;
+      if(now) poseOpaquePixels++;
+      if(was && !now) lost.push(i);
+      if(!was && now) {gainedPixels++; rowCount++;}
+      if(sums) sums[(y+1)*stride+x+1]=sums[y*stride+x+1]+rowCount;
     }
   }
-  const gainedSet = new Set(gainedPoints.map((point) => point.x + ":" + point.y));
-  const exposedPoints = lostPoints.filter((point) => !hasNearbyPoint(gainedSet, point, motionRadius));
-  const lostBBox = bbox(lostPoints);
-  const exposedBBox = bbox(exposedPoints);
-  const lostPixels = lostPoints.length;
-  const exposedPixels = exposedPoints.length;
+  const lostBounds=makeBounds(), exposedBounds=makeBounds();
+  let exposedPixels=0;
+  for(const i of lost) {
+    const x=i%width, y=Math.floor(i/width);
+    lostBounds.add(x,y);
+    if(sums && gainedPixels) {
+      const x0=Math.max(0,x-motionRadius),x1=Math.min(width,x+motionRadius+1);
+      const y0=Math.max(0,y-motionRadius)*stride,y1=Math.min(height,y+motionRadius+1)*stride;
+      if(sums[y1+x1]-sums[y0+x1]-sums[y1+x0]+sums[y0+x0]>0) continue;
+    }
+    exposedBounds.add(x,y);
+    exposedPixels++;
+  }
+  const lostBBox=lostBounds.value(), exposedBBox=exposedBounds.value(), lostPixels=lost.length;
   const lostRatio = lostPixels / Math.max(1, neutralOpaquePixels);
   const exposedRatio = exposedPixels / Math.max(1, neutralOpaquePixels);
   const lostAreaRatio = lostPixels / Math.max(1, length);
@@ -164,23 +171,17 @@ function compareExposure(neutral: RgbaImage, pose: RgbaImage, poseId: string, re
   };
 }
 
-function hasNearbyPoint(points: Set<string>, point: { x: number; y: number }, radius: number): boolean {
-  if (radius <= 0) return points.has(point.x + ":" + point.y);
-  for (let y = point.y - radius; y <= point.y + radius; y += 1) {
-    for (let x = point.x - radius; x <= point.x + radius; x += 1) {
-      if (points.has(x + ":" + y)) return true;
+function makeBounds() {
+  let left=Infinity, top=Infinity, right=-1, bottom=-1;
+  return {
+    add(x:number,y:number) {
+      left=Math.min(left,x); top=Math.min(top,y);
+      right=Math.max(right,x); bottom=Math.max(bottom,y);
+    },
+    value() {
+      return right<0 ? undefined : {left,top,width:right-left+1,height:bottom-top+1};
     }
-  }
-  return false;
-}
-
-function bbox(points: Array<{ x: number; y: number }>): { left: number; top: number; width: number; height: number } | undefined {
-  if (!points.length) return undefined;
-  const left = Math.min(...points.map((point) => point.x));
-  const top = Math.min(...points.map((point) => point.y));
-  const right = Math.max(...points.map((point) => point.x));
-  const bottom = Math.max(...points.map((point) => point.y));
-  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+  };
 }
 
 function countOpaque(image: RgbaImage, threshold: number): number {

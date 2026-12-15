@@ -1,4 +1,5 @@
 import { bridgeReadSchema, bridgePoseSchema } from '../packages/contracts/src/bridge.mjs';
+import { geometryRequestSchema } from '@standrig/contracts/geometry';
 import { toJSONSchema } from 'zod';
 import * as z from 'zod';
 import { operationSchema, transactionSchema, qaSchema, motionClipSchema, motionRequestSchema, facialRequestSchema, expressionDocumentSchema, READ_ONLY_BODY_ROUTES } from '@standrig/contracts';
@@ -49,6 +50,7 @@ function endpoint(path,method,summary,bodySchema,parameters) {
   paths[path][method]={summary,operationId:method+'_'+path.replace(/[^a-zA-Z0-9]+/g,'_'),responses:{200:jsonResponse,400:errorResponse,403:errorResponse,404:errorResponse,405:errorResponse,409:errorResponse,413:errorResponse,422:errorResponse,500:errorResponse},...(parameters?{parameters}:{}),...(bodySchema?{requestBody:{required:true,content:{'application/json':{schema:bodySchema}}}}:{})};
 }
 const query=(name,type='string')=>({name,in:'query',required:false,schema:{type}});
+endpoint('/api/modeling/geometry-candidates','post','Rank geometry proposals without writing. Select a passing candidate at a specific revision for its operations.',z.toJSONSchema(geometryRequestSchema));
 for(const route of ['/api/health','/api/context','/api/parts','/api/deformers','/api/params','/api/modeling','/api/modeling/audit','/api/modeling/techniques','/api/modeling/role-suggestions','/api/modeling/artmesh-presets','/api/rig/summary','/api/rig/validate','/api/rig/inspect','/api/reference','/api/qa/golden','/api/bundle','/api/schema']) endpoint(route,'get',route);
 endpoint('/api/changes','get','Poll stored revision and transaction journal',undefined,[query('since')]);
 for(const route of ['/api/parts/{id}','/api/deformers/{id}']) endpoint(route,'get','Read one detailed record',undefined,[{name:'id',in:'path',required:true,schema:{type:'string'}}]);

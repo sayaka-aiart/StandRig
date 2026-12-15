@@ -57,7 +57,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Temporary operations from StandRig | Set and clear transient Cubism parameter values |
 | Independent Bridge API | The Bridge also exposes its own HTTP / Python API; its scope differs from StandRig's adapter |
 
-StandRig's Bridge adapter does not provide persistent editing, automatic synchronization or model conversion. StandRig itself does not create, convert or play cmo3/moc3 files. See [Bridge scope and setup](docs/CUBISM-BRIDGE.md).
+StandRig can read editor information and set or clear temporary parameter overrides. See [Bridge scope and setup](docs/CUBISM-BRIDGE.md).
 
 ## Quick start
 
@@ -146,7 +146,7 @@ MCP alone cannot paint new reference images or save arbitrary files. Use the AI 
 
 Load the sample model, choose `examples/sample.standrig-motion.json` using **「モーションJSONを選択」**, then click **「モーション再生」**. The UI supports pause, stop, seek, speed, loop and JSON export. AI clients use `standrig_motion`.
 
-Only native StandRig motion JSON is supported today. Live2D `.motion3.json` import is **not implemented**. A separate importer interface allows a future converter to use the same playback engine. See [motion format and API](docs/MOTION.md).
+The player accepts StandRig motion JSON. See [motion format and API](docs/MOTION.md).
 
 ## Save, restore and share models
 
@@ -218,7 +218,7 @@ npm start -- --bridge-session-file "$env:LOCALAPPDATA\StandRigCubismBridge\http-
 
 Use the UI's **Cubism Bridge** button to check status, or MCP tools `standrig_bridge_status`, `standrig_bridge_read`, and `standrig_bridge_pose`. Credentials stay in the service; never share or commit the session file. Restart StandRig after restarting the Bridge to reload its new credentials.
 
-The connection requires an idle Bridge with API 1.1.0. Persistent Cubism editing through StandRig, automatic synchronization, model conversion and motion import are not implemented. See the [connection guide and API examples](docs/CUBISM-BRIDGE.md).
+The connection requires an idle Bridge with API 1.1.0. See the [connection guide and API examples](docs/CUBISM-BRIDGE.md).
 
 ## Troubleshooting
 

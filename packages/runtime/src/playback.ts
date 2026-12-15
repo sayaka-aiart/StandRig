@@ -19,7 +19,7 @@ export interface TrackingAdapter {
   start(emit: (frame: ParameterFrame) => void): Promise<void>;
   stop(): Promise<void>;
 }
-/** Capability discovery only. No Cubism implementation or format conversion is bundled. */
+/** Hosts can discover capabilities and disconnect through this interface. */
 export interface BridgeAdapter {
   readonly id: string;
   capabilities(): Promise<readonly string[]>;

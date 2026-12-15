@@ -7,6 +7,7 @@
     "node": "^22.12.0 || >=24.0.0"
   },
   "scripts": {
+    "build:geometry": "node scripts/build-geometry.mjs",
     "build": "npm run build --workspace=@standrig/core && npm run build --workspace=@standrig/runtime && npm run build --workspace=@standrig/service && npm run build --workspace=@standrig/preview",
     "start": "node apps/service/dist/cli.js",
     "mcp": "node packages/mcp/src/cli.mjs",

@@ -1,5 +1,6 @@
 import type { DeformBrush, ExtendedBlendShape } from './deformTypes.js';
 import type { FacialPresets } from './facialTypes.js';
+import type { RigDrawOrderBinding } from "./types.js";
 import type { BindingProperty,ParameterCurve,ParameterDefinition,ParameterInterpolation,RigAlphaReveal,RigArtMeshPreset,RigArtMeshQuality,RigArtMeshTopology,RigArtMeshVertexOffset,RigBlendMode,RigClip,RigContourShade,RigDeformer,RigPartRole,RigPartTint,RigRotationDeformerMetadata,RigSymmetryContract,RigSymmetryLink,TransformProperty,WarpPinBindingProperty } from "./types.js";
 
 /** Authoritative action definitions. Registry keys must equal their type literals. */
@@ -9,7 +10,7 @@ export interface ModelingActionRegistry {
   "deform-brush": { type: "deform-brush"; brush: DeformBrush };
   "transform": { type: "transform"; property: TransformProperty; operator: "add" | "set" | "multiply"; value: number };
   "part-visibility": { type: "part-visibility"; visible: boolean };
-  "part-draw-order": { type: "part-draw-order"; drawOrder: number };
+  "part-draw-order": { type: "part-draw-order"; drawOrder: number; binding?: RigDrawOrderBinding | null };
   "part-blend-mode": { type: "part-blend-mode"; mode: RigBlendMode };
   "part-tint": { type: "part-tint"; tint: RigPartTint | null };
   "part-contour-shade": { type: "part-contour-shade"; shade: RigContourShade | null };

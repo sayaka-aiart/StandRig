@@ -1,8 +1,9 @@
 import { auditRgbaImage, diffRgbaImages, type RgbaImageAudit } from "./imageAudit.js";
 import { isDetailRegionId, type DetailRegionId } from "./detailRegions.js";
 import { modelingPoseValuesForRig } from "./modeling.js";
-import { decodePng } from "./png.js";
-import { renderRigScreenshot, type ScreenshotOptions } from "./serverRenderer.js";
+import { renderRigPixels, type ScreenshotOptions } from "./serverRenderer.js";
+import { geometryBackend } from "./nodeGeometry.js";
+import { EvaluationCache, withEvaluationCache } from "./evaluationCache.js";
 import { previewParameterValuesForRig } from "./parameters.js";
 import { auditRigArtMeshDistortion, type ArtMeshDistortionAudit } from "./artMeshDistortion.js";
 import { auditMotionSweep, type MotionSweepAudit, type MotionSweepRequest } from "./motionSweep.js";
@@ -18,7 +19,7 @@ export interface QaCheckResult { ok: boolean; entries: QaCheckEntry[]; failed: Q
 const QA_CACHE = new Map<string, QaCheckResult>();
 
 export async function runQaCheck(rig: RigDocument, publicDir: string, request: QaCheckRequest = {}): Promise<QaCheckResult> {
-  const cacheKey = cacheHash(JSON.stringify({ rig, request }));
+  const cacheKey = cacheHash(JSON.stringify({ rig, request, publicDir }));
   const cached = QA_CACHE.get(cacheKey);
   if (cached) return { ...cached, cache: "hit" };
   const poses = unique(request.poses?.length ? request.poses : ["neutral"]);
@@ -38,6 +39,7 @@ export async function runQaCheck(rig: RigDocument, publicDir: string, request: Q
   const motionSweep = request.motionSweep ? auditMotionSweep(rig, typeof request.motionSweep === "object" ? request.motionSweep : {}) : undefined;
   const entries: QaCheckEntry[] = [];
   const artMeshDistortionByPose = new Map<string, ArtMeshDistortionAudit>();
+  const poseCache = new EvaluationCache();
   for (const region of regions.length ? regions : ["full" as DetailRegionId]) {
     const neutralSample = poseSamples.find((sample) => sample.poseId === "neutral") ?? { poseId: "neutral", values: previewParameterValuesForRig(rig) };
     const neutral = await renderImage(rig, publicDir, neutralSample.poseId, region, width, height, physics, physicsTime, physicsSteps, clamp(request.supersample ?? 1, 1, 2), neutralSample.values);
@@ -47,11 +49,11 @@ export async function runQaCheck(rig: RigDocument, publicDir: string, request: Q
       const poseValues = sample.values;
       let artMeshDistortion = artMeshDistortionByPose.get(poseId);
       if (request.checkTriangleDistortion !== false && !artMeshDistortion) {
-        artMeshDistortion = auditRigArtMeshDistortion(rig, poseValues, {
+        artMeshDistortion = withEvaluationCache(poseCache, () => auditRigArtMeshDistortion(rig, poseValues, {
           maxStretchRatio: request.maxTriangleStretchRatio,
           maxCompressionRatio: request.maxTriangleCompressionRatio,
           maxAnisotropy: request.maxTriangleAnisotropy
-        });
+        }, geometryBackend.measure));
         artMeshDistortionByPose.set(poseId, artMeshDistortion);
       }
       const audit = auditRgbaImage(image);
@@ -88,7 +90,7 @@ async function renderImage(rig: RigDocument, publicDir: string, poseId: string, 
   const values = sampleValues ?? modelingPoseValuesForRig(rig, poseId, previewParameterValuesForRig(rig));
   if (!values) throw new Error(`Unknown modeling pose: ${poseId}`);
   const options: ScreenshotOptions = { width, height, fitPadding: 12, transparent: true, set: "single", detail, focusParts: detail !== "full", partIds: [], forceParts: false, values, physics, physicsTime, physicsSteps, supersample };
-  return decodePng((await renderRigScreenshot(rig, publicDir, options)).png);
+  return (await renderRigPixels(rig, publicDir, options)).image;
 }
 function unique(values: string[]) { return [...new Set(values.filter((value) => typeof value === "string" && value.trim()))]; }
 function clamp(value: number, min: number, max: number) { const numeric = Number(value); return Number.isFinite(numeric) ? Math.max(min, Math.min(max, Math.round(numeric))) : min; }

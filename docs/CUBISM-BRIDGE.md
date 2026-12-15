@@ -35,7 +35,6 @@ HTTP equivalents: `GET /api/bridge/status`, `POST /api/bridge/read`, `POST /api/
 Calls require an idle compatible Bridge. Editing leases belonging to other clients are never borrowed.
 Failures are not automatically retried; after an uncertain write, inspect Cubism and Bridge before acting.
 
-This connection does not provide persistent Cubism editing, automatic parameter streaming,
-model conversion, file saving, or motion import. Those require separate explicit workflows.
+The connection supports read queries and temporary overrides. It leaves the editor document unsaved.
 The Bridge's own HTTP/Python editing API remains independent. Connection status alone does
 not demonstrate model appearance or successful parameter application.

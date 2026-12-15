@@ -32,7 +32,7 @@ stage tests under `triangleStageTests`. Invalid expressions, inverted triangles
 and excessive deformation within a surface stage still fail. These numeric
 checks do not establish visual quality or replace the required reference review.
 
-The feature has no Live2D SDK dependency. Reference sampling and character
+Reference sampling and character
 artwork are separate local authoring inputs and are not part of StandRig.
 
 ## Local affine projection
