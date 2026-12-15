@@ -818,6 +818,107 @@
                                   "minimum": 0,
                                   "maximum": 0.55
                                 },
+                                "cloth": {
+                                  "type": "object",
+                                  "properties": {
+                                    "columns": {
+                                      "type": "integer",
+                                      "minimum": 2,
+                                      "maximum": 9
+                                    },
+                                    "rows": {
+                                      "type": "integer",
+                                      "minimum": 2,
+                                      "maximum": 9
+                                    },
+                                    "shear": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "bend": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    },
+                                    "boxes": {
+                                      "maxItems": 6,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "center": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              },
+                                              "y": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              },
+                                              "z": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y",
+                                              "z"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "half": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              },
+                                              "y": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              },
+                                              "z": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y",
+                                              "z"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "round": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 2
+                                          }
+                                        },
+                                        "required": [
+                                          "center",
+                                          "half",
+                                          "round"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "selfCollision": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
                                 "anchorFraction": {
                                   "type": "number",
                                   "minimum": 0,
@@ -1291,6 +1392,171 @@
                                           "type": "number",
                                           "minimum": 0,
                                           "maximum": 0.55
+                                        },
+                                        "bend": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "twist": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "inertia": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        },
+                                        "boxes": {
+                                          "maxItems": 6,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "center": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "x": {
+                                                    "type": "number",
+                                                    "minimum": -4,
+                                                    "maximum": 4
+                                                  },
+                                                  "y": {
+                                                    "type": "number",
+                                                    "minimum": -4,
+                                                    "maximum": 4
+                                                  },
+                                                  "z": {
+                                                    "type": "number",
+                                                    "minimum": -4,
+                                                    "maximum": 4
+                                                  }
+                                                },
+                                                "required": [
+                                                  "x",
+                                                  "y",
+                                                  "z"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              "half": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "x": {
+                                                    "type": "number",
+                                                    "minimum": -4,
+                                                    "maximum": 4
+                                                  },
+                                                  "y": {
+                                                    "type": "number",
+                                                    "minimum": -4,
+                                                    "maximum": 4
+                                                  },
+                                                  "z": {
+                                                    "type": "number",
+                                                    "minimum": -4,
+                                                    "maximum": 4
+                                                  }
+                                                },
+                                                "required": [
+                                                  "x",
+                                                  "y",
+                                                  "z"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              "round": {
+                                                "type": "number",
+                                                "minimum": 0,
+                                                "maximum": 2
+                                              }
+                                            },
+                                            "required": [
+                                              "center",
+                                              "half",
+                                              "round"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "selfCollision": {
+                                          "type": "boolean"
+                                        },
+                                        "contactGroup": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 512
+                                            },
+                                            "origin": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "number",
+                                                  "minimum": -4,
+                                                  "maximum": 4
+                                                },
+                                                "y": {
+                                                  "type": "number",
+                                                  "minimum": -4,
+                                                  "maximum": 4
+                                                },
+                                                "z": {
+                                                  "type": "number",
+                                                  "minimum": -4,
+                                                  "maximum": 4
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y",
+                                                "z"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "origin"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        "outputs": {
+                                          "minItems": 1,
+                                          "maxItems": 4,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "parameter": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 512
+                                              },
+                                              "component": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "bend",
+                                                  "depth",
+                                                  "twist"
+                                                ]
+                                              },
+                                              "at": {
+                                                "type": "number",
+                                                "minimum": 0.15,
+                                                "maximum": 0.95
+                                              }
+                                            },
+                                            "required": [
+                                              "parameter",
+                                              "component",
+                                              "at"
+                                            ],
+                                            "additionalProperties": false
+                                          }
                                         },
                                         "depthInput": {
                                           "type": "object",
@@ -10382,6 +10648,153 @@
                           "spatial": {
                             "type": "object",
                             "properties": {
+                              "outputs": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "parameter": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "number"
+                                    },
+                                    "component": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "const": "bend"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "depth"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "twist"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "parameter",
+                                    "at",
+                                    "component"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "bend": {
+                                "type": "number"
+                              },
+                              "twist": {
+                                "type": "number"
+                              },
+                              "inertia": {
+                                "type": "number"
+                              },
+                              "boxes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "center": {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "number"
+                                        },
+                                        "y": {
+                                          "type": "number"
+                                        },
+                                        "z": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "z"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "half": {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "number"
+                                        },
+                                        "y": {
+                                          "type": "number"
+                                        },
+                                        "z": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y",
+                                        "z"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "round": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "center",
+                                    "half",
+                                    "round"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "selfCollision": {
+                                "anyOf": [
+                                  {
+                                    "type": "boolean",
+                                    "const": false
+                                  },
+                                  {
+                                    "type": "boolean",
+                                    "const": true
+                                  }
+                                ]
+                              },
+                              "contactGroup": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number"
+                                      },
+                                      "y": {
+                                        "type": "number"
+                                      },
+                                      "z": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y",
+                                      "z"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "origin"
+                                ],
+                                "additionalProperties": false
+                              },
                               "depthTravel": {
                                 "type": "number"
                               },
@@ -16751,6 +17164,153 @@
                                     "spatial": {
                                       "type": "object",
                                       "properties": {
+                                        "outputs": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "parameter": {
+                                                "type": "string"
+                                              },
+                                              "at": {
+                                                "type": "number"
+                                              },
+                                              "component": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "string",
+                                                    "const": "bend"
+                                                  },
+                                                  {
+                                                    "type": "string",
+                                                    "const": "depth"
+                                                  },
+                                                  {
+                                                    "type": "string",
+                                                    "const": "twist"
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "parameter",
+                                              "at",
+                                              "component"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "bend": {
+                                          "type": "number"
+                                        },
+                                        "twist": {
+                                          "type": "number"
+                                        },
+                                        "inertia": {
+                                          "type": "number"
+                                        },
+                                        "boxes": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "center": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "x": {
+                                                    "type": "number"
+                                                  },
+                                                  "y": {
+                                                    "type": "number"
+                                                  },
+                                                  "z": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "x",
+                                                  "y",
+                                                  "z"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              "half": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "x": {
+                                                    "type": "number"
+                                                  },
+                                                  "y": {
+                                                    "type": "number"
+                                                  },
+                                                  "z": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "x",
+                                                  "y",
+                                                  "z"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              "round": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "center",
+                                              "half",
+                                              "round"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "selfCollision": {
+                                          "anyOf": [
+                                            {
+                                              "type": "boolean",
+                                              "const": false
+                                            },
+                                            {
+                                              "type": "boolean",
+                                              "const": true
+                                            }
+                                          ]
+                                        },
+                                        "contactGroup": {
+                                          "type": "object",
+                                          "properties": {
+                                            "id": {
+                                              "type": "string"
+                                            },
+                                            "origin": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "number"
+                                                },
+                                                "y": {
+                                                  "type": "number"
+                                                },
+                                                "z": {
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y",
+                                                "z"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "origin"
+                                          ],
+                                          "additionalProperties": false
+                                        },
                                         "depthTravel": {
                                           "type": "number"
                                         },

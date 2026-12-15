@@ -1,4 +1,4 @@
-import { validStrandChain } from "./strandPhysics.js";
+import { independentSamples,validStrandChain } from "./strandPhysics.js";
 import { downstreamParameters, partUsesPhysicsParameter } from "./physicsTargets.js";
 import { pendulumPhysicsIssues } from "./pendulumPhysics.js";
 import { runPhysicsTemporalQa, type PhysicsTemporalQaResult } from "./physicsQa.js";
@@ -97,7 +97,7 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
 
   const invalid = rig.physics?.enabled ? pendulumPhysicsIssues(rig.physics.pendulum,new Set((rig.parameters??[]).map(p=>p.id))) : [];
   const known=new Set((rig.parameters??[]).map(p=>p.id));
-  const bad=new Set((rig.physics?.chains??[]).filter(c=>c.enabled && c.xpbd!==undefined && !validStrandChain(c,known)));
+  const bad=new Set((rig.physics?.chains??[]).filter(c=>c.enabled && c.xpbd!==undefined && (!validStrandChain(c,known)||!independentSamples(rig,c))));
   for(const c of bad)issues.push("Invalid XPBD constraints on "+c.id);
   issues.push(...invalid);
   function trace(parameter:string,start:number,targets:PhysicsSafetyTarget[],chainIssues:string[]) {
@@ -180,6 +180,7 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
       if (!chain.targetPartIds?.length && !chain.targetDeformerIds?.length) chainIssues.push("direct output has no target part or deformer");
     } else {
       trace(chain.parameterOutput.parameter,0,targets,chainIssues);
+      if(!bad.has(chain))for(const o of chain.xpbd?.spatial?.outputs??[])trace(o.parameter,0,targets,chainIssues);
     }
     report(chain.id,chain.enabled,outputMode,[...(chain.targetDeformerIds??[])],targets,chainIssues);
   }

@@ -260,8 +260,27 @@ npm run build:geometry
 ```
 
 - XYZ の距離・形状制約とカプセル接触を XPBD で解く。`travel` と `depthTravel` の合成振幅は0.6まで。独立した前後入力には `"depthInput":{"parameter":"ParamAngleY","scale":0.02}` を使う。カプセルの `attachment` に `parameter`、回転中心 `pivot`、入力1単位あたりの回転角 `degreesPerUnit` を指定できる。2Dの `obstacles` との併用はできない。
-- 再生時は先端を `viewYaw` と `cameraDistance` で投影して1つの揺れパラメーターに渡す。全粒子の3D位置がそのまま画面に出るわけではない。貫通の有無は再生画面でも確認する。
+- 既定では再生時に先端を `viewYaw` と `cameraDistance` で投影して1つの揺れパラメーターに渡す。全粒子の3D位置がそのまま画面に出るわけではない。貫通の有無は再生画面でも確認する。
 - 姿勢ごとに静止した形を作る場合は `spatial` の提案に `"drapes":[{"partId":"ribbon","travel":0.16,"depthTravel":0.12}]` を追加する。上端からの固定率とカプセルも指定できる。各姿勢で120ステップ計算し、収束した形をスキニング・深度判定に使う。時間変化を伴う揺れは追加されない。
+
+### 中間点の揺れと布
+
+`dynamics` の `constraints.spatial` に次の項目を指定できる。下は合成モデルのリボンを使った例。補助出力には既定値0、範囲 −1〜1 で他のパーツに使っていないパラメーターを用意する。
+
+```json
+{"proposal":{"mode":"dynamics","strands":[{"partId":"ribbon","chainId":"sway","constraints":{
+  "travel":0.4,
+  "spatial":{
+    "depthTravel":0.21,"viewYaw":20,"bend":0.48,"twist":0.65,"inertia":0.4,"selfCollision":true,
+    "boxes":[{"center":{"x":0.242,"y":0.91,"z":0.108},"half":{"x":0.04,"y":0.2,"z":0.044},"round":0.012}],
+    "outputs":[{"parameter":"ParamHairSide","at":0.52,"component":"bend"},{"parameter":"ParamHairBack","at":0.64,"component":"depth"},{"parameter":"ParamHairFront","at":0.83,"component":"twist"}]
+  }
+}}]}}
+```
+
+- `bend` は折れ曲がりへの抵抗、`twist` は節ごとのねじれ、`inertia` は入力の加速度に対する遅れ。いずれも0〜1。`outputs` は最大4本。根元を0、先端を1とした `at`（0.15〜0.95）で、先端の動きからの曲がりの差、前後移動、ねじれのいずれかを取り出す。ねじれは1軸の回転ばねで近似する。候補では中間の曲がり、幅、傾きの加算キーも作る。
+- `boxes` は角を丸めた箱の符号付き距離場。`half` は中心から各面までの距離、`round` は外側に加える丸み。同じ長さの単位と座標軸の毛束同士は `"contactGroup":{"id":"hair","origin":{"x":0.2,"y":0,"z":0}}` のように共通のグループと根元の位置を指定する。`selfCollision` は同じ毛束の隣接しない粒子間の接触判定。粒子より細い隙間や高速なすり抜けは再生で確認する。
+- `spatial` の `drapes` では各要素に `"cloth":{"columns":4,"rows":6,"shear":0.76,"bend":0.28,"selfCollision":true}` を加えると、上端を固定した布で各姿勢の静止形状を求める。2〜9分割の格子に縦横・斜め・曲げ・ねじれの制約を加え、メッシュに補間する。カプセルは `drapes[].colliders`、箱は `cloth.boxes` に指定する。正面での食い込みや収束しない候補は採用しない。
 
 ### 投影の一括計算
 

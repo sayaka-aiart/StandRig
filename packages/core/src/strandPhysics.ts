@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+import {advanceSpin,bendStep,boxContact,projectDrive,sampleStrand,separate,validBox} from "./strandMotion.js";
 import {vec,rotate3,angles,mul3,add3,sub3,type Vec3} from "./spatialRig.js";
-import type { ParameterValues, PhysicsChain, StrandCapsule, StrandConstraints,SpatialStrand } from "./types.js";
+import type { ParameterValues, PhysicsChain, StrandCapsule, StrandConstraints,SpatialStrand,RigDocument } from "./types.js";
 
 interface Particle extends Vec3 {vx:number;vy:number;vz:number;oldX:number;oldY:number;oldZ:number;inverseMass:number}
 export interface StrandState {
   signature:string;
+  drive?:number;rate?:number;spin?:number[];spinRate?:number[];
   reach:{min:number;max:number};
   particles:Particle[];
   contacts:number;
@@ -23,7 +25,15 @@ export function validStrand(s:StrandConstraints,known?:ReadonlySet<string>){
     const d=s.spatial;
     const point=(p:Vec3)=>validPoint(p)&&between(p.z,-4,4);
     const parameter=(id:string)=>typeof id==="string" && !!id && (!known||known.has(id));
-    if(!d || !!s.obstacles?.length || !between(d.depthTravel,0,.55) || Math.hypot(s.travel,d.depthTravel)>.6 ||
+    if(!d || [d.bend,d.twist,d.inertia].some(x=>x!==undefined&&!between(x,0,1)) ||
+      (d.selfCollision!==undefined && typeof d.selfCollision!=="boolean") ||
+      (d.contactGroup!==undefined && (!d.contactGroup || typeof d.contactGroup.id!=="string" || !d.contactGroup.id.trim() || !point(d.contactGroup.origin))) ||
+      (d.boxes!==undefined && (!Array.isArray(d.boxes) || d.boxes.length>6 || !d.boxes.every(validBox))) ||
+      (d.outputs!==undefined && (!Array.isArray(d.outputs) || !d.outputs.length || d.outputs.length>4 ||
+        !d.outputs.every(o=>o && parameter(o.parameter) && between(o.at,.15,.95) &&
+        (o.component==="bend" || o.component==="depth" && d.depthTravel>0 || o.component==="twist" && !!d.twist)) ||
+        new Set(d.outputs.map(o=>o.parameter)).size!==d.outputs.length)) ||
+      !!s.obstacles?.length || !between(d.depthTravel,0,.55) || Math.hypot(s.travel,d.depthTravel)>.6 ||
       !between(d.viewYaw??0,-85,85) || !between(d.cameraDistance??5,2,100) ||
       (d.depthInput!==undefined && (!d.depthInput || !parameter(d.depthInput.parameter)||!between(d.depthInput.scale,-10,10))) ||
       (d.colliders!==undefined && (!Array.isArray(d.colliders) || d.colliders.length>8 || !d.colliders.every(c=>{
@@ -48,8 +58,24 @@ export function validStrandChain(chain:PhysicsChain,known?:ReadonlySet<string>){
     chain.xpbd.spatial?.depthInput?.parameter!==chain.parameterOutput.parameter &&
     !chain.xpbd.spatial?.colliders?.some(c=>c.attachment?.parameter===chain.parameterOutput!.parameter) &&
     chain.parameterOutput.scale!==0 && Array.isArray(chain.sourceParameters) &&
+    !chain.xpbd.spatial?.outputs?.some(o=>o.parameter===chain.parameterOutput!.parameter ||
+      chain.sourceParameters.some(s=>s?.parameter===o.parameter) || chain.xpbd!.spatial?.depthInput?.parameter===o.parameter ||
+      chain.xpbd!.spatial?.colliders?.some(c=>c.attachment?.parameter===o.parameter)) &&
     chain.sourceParameters.every(s=>s && Number.isFinite(s.scale) && s.parameter!==chain.parameterOutput!.parameter &&
       (!known || known.has(s.parameter))) && (!known || known.has(chain.parameterOutput.parameter));
+}
+
+export function independentSamples(rig:RigDocument,chain:PhysicsChain){
+  const outputs=chain.xpbd?.spatial?.outputs;
+  if(!outputs)return true;
+  if(!Array.isArray(outputs))return false;
+  return outputs.every(o=>{
+    const id=o?.parameter,def=(rig.parameters??[]).find(p=>p.id===id);
+    return def?.default===0 && def.min===-1 && def.max===1 &&
+      !rig.physics?.chains.some(c=>c.enabled && (c.parameterOutput?.parameter===id ||
+        c.id!==chain.id && Array.isArray(c.xpbd?.spatial?.outputs) && c.xpbd.spatial.outputs.some(s=>s?.parameter===id))) &&
+      !rig.physics?.pendulum?.settings.some(s=>s.enabled!==false && s.outputs.some(u=>u.parameter===id&&u.weight>0));
+  });
 }
 
 function initial(chain:PhysicsChain,signature:string):StrandState{
@@ -64,7 +90,7 @@ function capsuleAt(o:StrandCapsule,values:ParameterValues) {
   return {x:o.a.x+x,y:o.a.y+y,z:0,u:o.b.x-o.a.x,v:o.b.y-o.a.y,w:0,r:o.radius};
 }
 type Capsule=ReturnType<typeof capsuleAt>;
-function attachedCapsules(s:SpatialStrand,values:ParameterValues):Capsule[]{
+export function attachedCapsules(s:SpatialStrand,values:ParameterValues):Capsule[]{
   return (s.colliders??[]).map(c=>{
     const t=c.attachment;
     const q=t && angles(mul3(t.degreesPerUnit,values[t.parameter]??0));
@@ -77,7 +103,7 @@ function attachedCapsules(s:SpatialStrand,values:ParameterValues):Capsule[]{
 // Closest points on two closed line segments, including point capsules.
 // Project the contact through the two barycentric weights of the strand edge.
 type NodePosition=Vec3 & {inverseMass:number};
-function contact(a:NodePosition,b:NodePosition,c:Capsule,radius:number,solve:boolean){
+export function contact(a:NodePosition,b:NodePosition,c:Capsule,radius:number,solve:boolean){
   const x=a.x-c.x,y=a.y-c.y,z=a.z-c.z,u=b.x-a.x,v=b.y-a.y,f=b.z-a.z;
   const aa=u*u+v*v+f*f,bb=u*c.u+v*c.v+f*c.w,cc=c.u*c.u+c.v*c.v+c.w*c.w;
   const dd=u*x+v*y+f*z,ee=c.u*x+c.v*y+c.w*z;
@@ -140,6 +166,8 @@ export function stepStrands(drivers:StrandDriver[],values:ParameterValues,dt:num
         const neighbours=(g.sum-points[n].x/s.travel)/(g.count-1);
         drive+=(neighbours-drive)*link.strength;
       }
+      if(s.spatial && (s.spatial.inertia||s.spatial.twist))
+        drive+=advanceSpin(state,s.spatial,Math.max(-1,Math.min(1,drive)),h);
       const input=s.spatial?.depthInput;
       const zDrive=input?(values[input.parameter]??0)*input.scale:drive;
       const shape=strandProfile(n,Math.max(-s.travel,Math.min(s.travel,drive*s.travel)),
@@ -161,6 +189,9 @@ export function stepStrands(drivers:StrandDriver[],values:ParameterValues,dt:num
           p.z+=z*p.inverseMass;lz[j]+=z;
           p.x+=x*p.inverseMass;p.y+=y*p.inverseMass;lx[j]+=x;ly[j]+=y;
         }
+        if(s.spatial?.bend)bendStep(points,s.spatial.bend);
+        if(s.spatial?.selfCollision)for(let i=0;i<n;i++)for(let j=i+2;j<=n;j++)
+          if(separate(points[i],points[j],vec(),2*s.radius)>1e-7)state.contacts++;
         for(let i=0;i<n;i++){
           const j=pass%2?n-1-i:i,a=points[j],b=points[j+1];
           const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,len=Math.hypot(dx,dy,dz);
@@ -173,24 +204,46 @@ export function stepStrands(drivers:StrandDriver[],values:ParameterValues,dt:num
         }
         for(const c of obstacles)for(let i=0;i<n;i++)
           if(contact(points[i],points[i+1],c,s.radius,true)>1e-7)state.contacts++;
+        for(const box of s.spatial?.boxes??[])for(let i=0;i<n;i++)
+          if(boxContact(points[i],points[i+1],box,s.radius,true)>1e-7)state.contacts++;
       }
+    }
+    for(const [k,a] of items.entries()){
+      const group=a.s.spatial?.contactGroup;
+      if(!group)continue;
+      for(let l=k+1;l<items.length;l++){
+        const b=items[l],other=b.s.spatial?.contactGroup;
+        if(other?.id!==group.id)continue;
+        const offset=sub3(group.origin,other.origin);
+        for(const p of a.state.particles)for(const q of b.state.particles){
+          if(separate(p,q,offset,a.s.radius+b.s.radius)>1e-7){
+            a.state.contacts++;b.state.contacts++;
+            const gap=separate(p,q,offset,a.s.radius+b.s.radius,false);
+            a.state.penetration=Math.max(a.state.penetration,gap);
+            b.state.penetration=Math.max(b.state.penetration,gap);
+          }
+        }
+      }
+    }
+    for(const {state,s,n,obstacles} of items){
+      const points=state.particles;
       for(let i=1;i<=n;i++){
         const a=points[i-1],p=points[i];
         p.vx=(p.x-p.oldX)/h;p.vy=(p.y-p.oldY)/h;p.vz=(p.z-p.oldZ)/h;
         state.maxStretch=Math.max(state.maxStretch,Math.abs(n*Math.hypot(p.x-a.x,p.y-a.y,p.z-a.z)-1));
+        for(const box of s.spatial?.boxes??[])state.penetration=Math.max(state.penetration,boxContact(a,p,box,s.radius,false));
+        if(s.spatial?.selfCollision)for(let j=0;j<i-1;j++)
+          state.penetration=Math.max(state.penetration,separate(points[j],p,vec(),2*s.radius,false));
         for(const c of obstacles)state.penetration=Math.max(state.penetration,contact(a,p,c,s.radius,false));
       }
     }
   }
   return items.map(({s,n,state,obstacles,sign})=>{
     if(s.spatial){
-      // The 3D solver keeps all particles. The rig consumes their projected tip
-      // through its existing scalar sway parameter and ordinary mesh keys.
-      const p=state.particles[n],d=s.spatial.cameraDistance??5;
-      const yaw=(s.spatial.viewYaw??0)*Math.PI/180,cs=Math.cos(yaw),sn=Math.sin(yaw);
-      const project=(x:number,z:number)=>Math.max(-1,Math.min(1,(cs*x+sn*z)*d/(Math.max(.1,d+sn*x-cs*z)*s.travel)));
+      const p=state.particles[n],project=(x:number,z:number)=>projectDrive(s,x,z);
       const value=project(p.x,p.z);
-      return {state,value:value*sign,velocity:sign*(value-project(p.oldX,p.oldZ))/h};
+      const outputs=sampleStrand(s,state,value);
+      return {state,outputs,value:value*sign,velocity:sign*(value-project(p.oldX,p.oldZ))/h};
     }
     const requested=Math.min(1,Math.max(-1,state.particles[n].x/s.travel));
     const bound=Math.max(state.reach.min,Math.min(state.reach.max,requested));
@@ -200,7 +253,7 @@ export function stepStrands(drivers:StrandDriver[],values:ParameterValues,dt:num
   });
 }
 
-// The player can express only one displacement parameter per strand.
+// Legacy 2D chains use one displacement parameter per strand.
 // Check the projected centreline as well as the simulated particles.
 function limitDrive(s:StrandConstraints,requested:number,obstacles:Capsule[],samples=1){
   if(!obstacles.length)return requested;

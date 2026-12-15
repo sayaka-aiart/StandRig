@@ -1,5 +1,5 @@
 import { blendColorIssues } from "./blendColors.js";
-import { validStrandChain } from "./strandPhysics.js";
+import { independentSamples,validStrandChain } from "./strandPhysics.js";
 import { prepareExtension, validateExtension, type SourceArtwork } from "./artworkExtension.js";
 import { MAX_CLIP_MASK_PARTS } from "./mask.js";
 import { matchesPartTarget as matchesTarget, type ModelingOperationTarget } from "./modelingTarget.js";
@@ -210,7 +210,7 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
     const {chainId,constraints}=operation.action;
     const chain=rig.physics?.chains.find(c=>c.id===chainId);
     if(!chain)throw Error("Unknown physics chain");
-    if(constraints!==null && !validStrandChain({...chain,xpbd:constraints},new Set(rig.parameters.map(p=>p.id))))
+    if(constraints!==null && (!validStrandChain({...chain,xpbd:constraints},new Set(rig.parameters.map(p=>p.id))) || !independentSamples(rig,{...chain,xpbd:constraints})))
       throw Error("Invalid strand configuration");
     result.matchedPartIds.push("rig");
     if(JSON.stringify(chain.xpbd)!==JSON.stringify(constraints??undefined)){

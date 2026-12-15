@@ -5,6 +5,7 @@ import { geometryPart, meshKey, previewGeometry, rankGeometry } from "./geometry
 import type { ModelingOperation } from "./modelingOps.js";
 import { defaultParameterValues, parameterDefinitionsForRig } from "./parameters.js";
 import { auditPhysicsSafety } from "./physicsSafety.js";
+import {partUsesPhysicsParameter} from "./physicsTargets.js";
 import { strandLimits, strandProfile, validStrandChain } from "./strandPhysics.js";
 import type { RigDocument, StrandConstraints } from "./types.js";
 
@@ -50,7 +51,7 @@ export function checkStrands(rig:RigDocument,ids:string[],fps=60){
       values[id]=depthDirection<0?p.min:p.max;
     }
     const state=new Map<string,PhysicsValue>();
-    const reports=chains.map(c=>({chainId:c.id,peak:0,tail:0,maxDepth:0,contactFrames:0,maxStretch:0,penetration:0}));
+    const reports=chains.map(c=>({chainId:c.id,peak:0,tail:0,samplePeak:0,sampleTail:0,maxDepth:0,contactFrames:0,maxStretch:0,penetration:0}));
     for(let i=0;i<fps*5;i++){
       const active=i<fps;
       const out=resolvePhysicsFrame(active?driven:rest,active?values:defaults,state,1/fps,i/fps);
@@ -58,6 +59,11 @@ export function checkStrands(rig:RigDocument,ids:string[],fps=60){
         const r=reports[j],value=Math.abs(out.parameterOffsets[c.parameterOutput!.parameter]);
         const strand=state.get(JSON.stringify(["xpbd",c.id]))!.strand!;
         r.peak=Math.max(r.peak,value);
+        for(const o of c.xpbd?.spatial?.outputs??[]){
+          const x=Math.abs(out.parameterOffsets[o.parameter]);
+          r.samplePeak=Math.max(r.samplePeak,x);
+          if(i>=fps*4.75)r.sampleTail=Math.max(r.sampleTail,x);
+        }
         for(const particle of strand.particles)r.maxDepth=Math.max(r.maxDepth,Math.abs(particle.z));
         if(i>=fps*4.75)r.tail=Math.max(r.tail,value);
         if(strand.contacts)r.contactFrames++;
@@ -68,7 +74,7 @@ export function checkStrands(rig:RigDocument,ids:string[],fps=60){
     trials.push({direction,depthDirection,reports});
   }
   const pass=trials.every(t=>t.reports.every(r=>(t.depthDirection!==0 || r.peak>.0001) && r.tail<=Math.max(.0005,r.peak*.03)
-    && r.maxStretch<=.1 && r.penetration<=.003 && Number.isFinite(r.peak+r.maxDepth)));
+    && r.sampleTail<=Math.max(.0005,r.samplePeak*.03) && r.maxStretch<=.1 && r.penetration<=.003 && Number.isFinite(r.peak+r.maxDepth)));
   return {fps,pass,trials};
 }
 
@@ -79,6 +85,7 @@ export function dynamicsCandidates(rig:RigDocument,request:DynamicsRequest,kerne
     throw Error("Select distinct enabled physics chains and meshes");
   const operations:ModelingOperation[]=[],defaults=defaultParameterValues(rig),defs=parameterDefinitionsForRig(rig);
   const poses=[defaults],reports=[];
+  const used=new Set<string>();
   const ids=strands.map(s=>s.chainId);
   if(rig.physics.chains.some(c=>ids.includes(c.id) && c.xpbd))throw Error("Protect existing constraints");
   const existing=auditPhysicsSafety(rig,{chainIds:ids,frames:1}).chains;
@@ -132,6 +139,30 @@ export function dynamicsCandidates(rig:RigDocument,request:DynamicsRequest,kerne
       operations.push(meshKey(part,id,input,offsets));
       poses.push({...defaults,[id]:input});
     }
+    const secondary=config.spatial?.outputs??[];
+    const across=mesh.vertices.map(v=>horizontal?v.y:v.x);
+    const center=(Math.min(...across)+Math.max(...across))/2;
+    for(const sample of secondary){
+      if(used.has(sample.parameter)||rig.parts.some(p=>partUsesPhysicsParameter(p,sample.parameter)))
+        throw Error("Use a distinct unused strand parameter "+sample.parameter);
+      used.add(sample.parameter);
+      for(const x of [-1,0,1]){
+        const offsets=mesh.vertices.flatMap((v,i)=>{
+          if(!t[i])return [];
+          const a=sample.at,q=t[i],f=q<a?q/a:(1-q)/(1-a);
+          const lateral=across[i]-center;
+          const cross=sample.component==="bend"?f*length*.08*x:
+            sample.component==="depth"?q*x*lateral*.1:-q*lateral*(1-Math.cos(.68*x));
+          const along=sample.component==="twist"?q*lateral*.18*x:0;
+          return [{vertexId:v.id,x:horizontal?along:cross,y:horizontal?cross:along}];
+        });
+        operations.push(meshKey(part,sample.parameter,x,offsets));
+      }
+    }
+    for(let mask=0;mask<(1<<secondary.length);mask++)for(const tip of [min,max]){
+      if(secondary.length)poses.push({...defaults,[id]:tip,...Object.fromEntries(secondary.map((s,j)=>[s.parameter,mask&(1<<j)?1:-1]))});
+    }
+    if(operations.length>100)throw Error("Split strand selections to stay within 100 operations");
     const drivers=new Set([...chain.sourceParameters.map(s=>s.parameter),...spatialInputs(config)]);
     for(const parameter of drivers){
       const source=defs.find(d=>d.id===parameter);

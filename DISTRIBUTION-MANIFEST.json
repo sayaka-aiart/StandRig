@@ -419,8 +419,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 36059,
-      "sha256": "46eb83dedad5ef3efd6537a6c0cf65b72d8c2fc0c0dd6d21488d505e19d043db"
+      "bytes": 38295,
+      "sha256": "25352c25d0a588b6a4a59b39947db343c3e0974abb76da1075e96779c61cfb26"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -503,8 +503,8 @@
     {
       "path": "docs/openapi.json",
       "normalization": "lf",
-      "bytes": 947766,
-      "sha256": "830040cd20a5981c15242b3a8122a6255dd89d0d3a6abb4595a7a4731b9a14d8"
+      "bytes": 977775,
+      "sha256": "9522e872196a7ba22e3938e86d7b791efc8fef82914355baa832beb0f3feb7cf"
     },
     {
       "path": "examples/agent-client.mjs",
@@ -857,8 +857,8 @@
     {
       "path": "packages/contracts/src/geometry.mjs",
       "normalization": "lf",
-      "bytes": 7320,
-      "sha256": "9511f597f0775c083f179e37449d1c8e9f1f3a453e7b6d65d447a2469fb676c1"
+      "bytes": 7984,
+      "sha256": "2f5c3295d82eed533afc19995f0d8ae9fbbc8c54120cce290dabe8ae27dd4dfa"
     },
     {
       "path": "packages/contracts/src/index.d.ts",
@@ -875,8 +875,8 @@
     {
       "path": "packages/contracts/src/operations.mjs",
       "normalization": "lf",
-      "bytes": 45515,
-      "sha256": "f7b300b5506d04ba14af8445ff93e5cf4910af9a397b24fd435fa9dcbf4e9668"
+      "bytes": 46385,
+      "sha256": "407f36117ddf96e84aa5c01679f2a68cfcb1307e3c5a63de613735878cd87bac"
     },
     {
       "path": "packages/core/package.json",
@@ -999,6 +999,12 @@
       "sha256": "5f1999413cba470d0f01b43c362f410dc77a2d715c9cd5b48390e8a8434271fc"
     },
     {
+      "path": "packages/core/src/clothSheet.ts",
+      "normalization": "lf",
+      "bytes": 5374,
+      "sha256": "ae4102cf042cd77b6c5e685a2c8455fcd3cc9036981029c79029e10733d12106"
+    },
+    {
       "path": "packages/core/src/compositing.ts",
       "normalization": "lf",
       "bytes": 6586,
@@ -1067,8 +1073,8 @@
     {
       "path": "packages/core/src/dynamicsCandidates.ts",
       "normalization": "lf",
-      "bytes": 9057,
-      "sha256": "928afb08fffc987270b187787a6488402527a9fd5d453f9c10d38ce5f5f76e48"
+      "bytes": 10827,
+      "sha256": "cafc18aa0880c728ef4a4a8d6e81a444a626bd2f268bb2d91ee767faf13dcaca"
     },
     {
       "path": "packages/core/src/evaluationCache.ts",
@@ -1079,8 +1085,8 @@
     {
       "path": "packages/core/src/evaluator.ts",
       "normalization": "lf",
-      "bytes": 24722,
-      "sha256": "ef01dfb032e6d7cf838bc904653b111692bd26891773f4d638068f67d955c6b1"
+      "bytes": 24836,
+      "sha256": "dfd46bf25ae84f25ffb0db3dc40dbf264966155aad59806ad9a5b403bda486dd"
     },
     {
       "path": "packages/core/src/exposureQa.ts",
@@ -1217,8 +1223,8 @@
     {
       "path": "packages/core/src/inspect.ts",
       "normalization": "lf",
-      "bytes": 62004,
-      "sha256": "9101e2860411c673ccfb3c1b682eacc1e0cf88004ae915290b809b9ca980d4ea"
+      "bytes": 62057,
+      "sha256": "bc5f3dacffad42dfed194dedd310c790a11c5d121c2f1b22db082c9a6614d214"
     },
     {
       "path": "packages/core/src/io.ts",
@@ -1295,8 +1301,8 @@
     {
       "path": "packages/core/src/modelingOps.ts",
       "normalization": "lf",
-      "bytes": 78881,
-      "sha256": "649e3c18a8af6573b2c68a205fbd84fcc471932883143a3b842ad9cf2c100518"
+      "bytes": 78958,
+      "sha256": "c260ead7a6d2afcf4c909ae22d3bb7899e7e08289759750866575e9ea239b09c"
     },
     {
       "path": "packages/core/src/modelingTarget.ts",
@@ -1427,8 +1433,8 @@
     {
       "path": "packages/core/src/physicsSafety.ts",
       "normalization": "lf",
-      "bytes": 12071,
-      "sha256": "f768b28132d6275d78f87ea22f64c7c8b428dd07e6c01bad13aa3b1f43176356"
+      "bytes": 12235,
+      "sha256": "06ce920a79d2ecfbf6f53999b9b62a6e3bfcc1740f6090382b13073c945e5e02"
     },
     {
       "path": "packages/core/src/physicsSettlingQa.ts",
@@ -1565,8 +1571,8 @@
     {
       "path": "packages/core/src/spatialDrape.ts",
       "normalization": "lf",
-      "bytes": 2175,
-      "sha256": "25bcbde3236e19d15f3d3d3eb610945ffc42ee16b7625d7682b3e3a71b09fbda"
+      "bytes": 2311,
+      "sha256": "27faff96dbfa1d7184359af5e81c9b53cef1eac513aa3ba98ad7c3f77748d4bf"
     },
     {
       "path": "packages/core/src/spatialLight.ts",
@@ -1587,10 +1593,16 @@
       "sha256": "d78e1e6e0b073155175d1746bc1830d7112d528c9ed87cf63c195133d13253b3"
     },
     {
+      "path": "packages/core/src/strandMotion.ts",
+      "normalization": "lf",
+      "bytes": 4884,
+      "sha256": "a7d0aed29fd6801b1e8684b828278618a8d64ef85a64794d203a2b5ef7631527"
+    },
+    {
       "path": "packages/core/src/strandPhysics.ts",
       "normalization": "lf",
-      "bytes": 12457,
-      "sha256": "8a8d0ce213c7dff779f22c935e90d37f65283bd7164c11c16d864e044424c330"
+      "bytes": 15799,
+      "sha256": "76ca2ba40ab3a68b618d31104dbd56c7d937ae7439548ea2d8e6869a9bd09f39"
     },
     {
       "path": "packages/core/src/surfaceFit.ts",
@@ -1649,8 +1661,8 @@
     {
       "path": "packages/core/src/types.ts",
       "normalization": "lf",
-      "bytes": 27880,
-      "sha256": "1f1437c15de964a79bf1fb3a62d467b1cd85ef035be883f209ae7e70fb8b6c74"
+      "bytes": 28254,
+      "sha256": "4edda91754992c620e17f7de5890d21fa278511d1512e3dfa5dca7f35aceb06f"
     },
     {
       "path": "packages/core/src/warp.ts",
@@ -2245,6 +2257,12 @@
       "normalization": "lf",
       "bytes": 4906,
       "sha256": "dba85d362dc9dae0f5136d2632cca15c269ff08f65dbae5938e94a8f3588b3b0"
+    },
+    {
+      "path": "tests/quality-motion.test.mjs",
+      "normalization": "lf",
+      "bytes": 4302,
+      "sha256": "8026ce23091a9a4a2a7d7f7dbf593681ffc9e26eb1a2fecea77b89c98c8bc44a"
     },
     {
       "path": "tests/reference-fit.test.mjs",

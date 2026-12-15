@@ -578,7 +578,24 @@ export interface StrandCapsule {
   motion?: {parameter:string; dx:number; dy:number};
 }
 export interface StrandPoint3 { x:number; y:number; z:number }
+export interface DistanceBox {
+  center:StrandPoint3;
+  half:StrandPoint3;
+  round:number;
+}
+export interface StrandSample {
+  parameter:string;
+  at:number;
+  component:"bend"|"depth"|"twist";
+}
 export interface SpatialStrand {
+  outputs?:StrandSample[];
+  bend?:number;
+  twist?:number;
+  inertia?:number;
+  boxes?:DistanceBox[];
+  selfCollision?:boolean;
+  contactGroup?:{id:string;origin:StrandPoint3};
   depthTravel:number;
   /** Optional second input, in normalized drive per parameter unit. */
   depthInput?:{parameter:string;scale:number};

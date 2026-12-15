@@ -455,6 +455,7 @@ export function resolvePhysicsFrame(
       state.set(driver.key,{strand,value,velocity});
       const amount=Math.max(o.min??-Infinity,Math.min(o.max??Infinity,value*o.scale));
       parameterOffsets[o.parameter]=(parameterOffsets[o.parameter]??0)+amount;
+      for(const [id,x] of Object.entries(result[i].outputs??{}))parameterOffsets[id]=(parameterOffsets[id]??0)+x;
     }
   }
 
