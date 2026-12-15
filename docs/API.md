@@ -23,7 +23,7 @@ The API runs with `npm start` after `npm run build`. `npm run dev` starts only t
 | GET | `/api/rig/validate` | `{ok,validation,...}` structural checks |
 | GET | `/api/rig/summary` | Compact rig summary |
 | GET | `/api/rig/inspect` | Rig inspection |
-| POST | `/api/modeling/geometry-candidates` | [Rank mesh, silhouette depth, occlusion, join, artwork extension and sway proposals](GEOMETRY.md) without writing |
+| POST | `/api/modeling/geometry-candidates` | [Rank mesh, silhouette depth, occlusion, join, artwork extension, reference-image fitting, sway and constrained dynamics proposals](GEOMETRY.md) without writing |
 | POST | `/api/modeling/transaction` | Bounded operation list; detailed below |
 | POST | `/api/qa/check` | Numeric renders / triangle and optional motion QA |
 | POST | `/api/qa/failure-image` | Returned failure imageRequest → PNG comparison |

@@ -8,3 +8,5 @@ export type { FacialPresets, FacialRequest, FacialState, ExpressionDocument, Reg
 export { MotionController } from './motion.js';
 export { parseMotion, sampleMotion, importMotionWith } from '@standrig/core/motion';
 export type { MotionClip, MotionRequest, MotionState, MotionImporter, MotionImportContext, MotionImportIssue } from '@standrig/core/motion';
+
+export { createReferenceComparator } from "./referenceComparator.js";

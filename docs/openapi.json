@@ -141,6 +141,425 @@
                         "properties": {
                           "mode": {
                             "type": "string",
+                            "const": "reference"
+                          },
+                          "partIds": {
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
+                          "axes": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              },
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512
+                              }
+                            ]
+                          },
+                          "stageRect": {
+                            "type": "object",
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "width": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "height": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              }
+                            },
+                            "required": [
+                              "x",
+                              "y",
+                              "width",
+                              "height"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "samples": {
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "inputs": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "image": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "file": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 512
+                                        },
+                                        "sha256": {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-f]{64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "file",
+                                        "sha256"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "png": {
+                                          "type": "string",
+                                          "maxLength": 5800000,
+                                          "pattern": "^data:image\\/png;base64,.*"
+                                        }
+                                      },
+                                      "required": [
+                                        "png"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "layers": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 512
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "file": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 512
+                                          },
+                                          "sha256": {
+                                            "type": "string",
+                                            "pattern": "^[0-9a-f]{64}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "file",
+                                          "sha256"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "png": {
+                                            "type": "string",
+                                            "maxLength": 5800000,
+                                            "pattern": "^data:image\\/png;base64,.*"
+                                          }
+                                        },
+                                        "required": [
+                                          "png"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "required": [
+                                "inputs",
+                                "image"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "contacts": {
+                            "maxItems": 4,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "a": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                },
+                                "b": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                },
+                                "minPixels": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "a",
+                                "b",
+                                "minPixels"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "renderPartIds": {
+                            "minItems": 1,
+                            "maxItems": 16,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
+                          "maxShift": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 48
+                          },
+                          "preview": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "partIds",
+                          "axes",
+                          "stageRect",
+                          "samples"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "dynamics"
+                          },
+                          "strands": {
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "partId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                },
+                                "chainId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                },
+                                "constraints": {
+                                  "type": "object",
+                                  "properties": {
+                                    "segments": {
+                                      "type": "integer",
+                                      "minimum": 2,
+                                      "maximum": 16
+                                    },
+                                    "travel": {
+                                      "type": "number",
+                                      "minimum": 0.01,
+                                      "maximum": 0.55
+                                    },
+                                    "compliance": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 0.001
+                                    },
+                                    "shapeCompliance": {
+                                      "type": "number",
+                                      "minimum": 0.001,
+                                      "maximum": 0.25
+                                    },
+                                    "tipMass": {
+                                      "type": "number",
+                                      "minimum": 0.1,
+                                      "maximum": 8
+                                    },
+                                    "radius": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 0.3
+                                    },
+                                    "coupling": {
+                                      "type": "object",
+                                      "properties": {
+                                        "group": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 128
+                                        },
+                                        "strength": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "group",
+                                        "strength"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "obstacles": {
+                                      "maxItems": 8,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "a": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              },
+                                              "y": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "b": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              },
+                                              "y": {
+                                                "type": "number",
+                                                "minimum": -4,
+                                                "maximum": 4
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "radius": {
+                                            "type": "number",
+                                            "minimum": 0.0001,
+                                            "maximum": 2
+                                          },
+                                          "motion": {
+                                            "type": "object",
+                                            "properties": {
+                                              "parameter": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 512
+                                              },
+                                              "dx": {
+                                                "type": "number",
+                                                "minimum": -2,
+                                                "maximum": 2
+                                              },
+                                              "dy": {
+                                                "type": "number",
+                                                "minimum": -2,
+                                                "maximum": 2
+                                              }
+                                            },
+                                            "required": [
+                                              "parameter",
+                                              "dx",
+                                              "dy"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": [
+                                          "a",
+                                          "b",
+                                          "radius"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                },
+                                "rootEdge": {
+                                  "type": "string",
+                                  "enum": [
+                                    "top",
+                                    "bottom",
+                                    "left",
+                                    "right"
+                                  ]
+                                },
+                                "anchorFraction": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "exclusiveMaximum": 1
+                                }
+                              },
+                              "required": [
+                                "partId",
+                                "chainId"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "strands"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
                             "const": "handles"
                           },
                           "partId": {
@@ -8866,6 +9285,148 @@
                 "properties": {
                   "type": {
                     "type": "string",
+                    "const": "strand-constraints"
+                  },
+                  "chainId": {
+                    "type": "string"
+                  },
+                  "constraints": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "segments": {
+                            "type": "number"
+                          },
+                          "travel": {
+                            "type": "number"
+                          },
+                          "compliance": {
+                            "type": "number"
+                          },
+                          "shapeCompliance": {
+                            "type": "number"
+                          },
+                          "tipMass": {
+                            "type": "number"
+                          },
+                          "radius": {
+                            "type": "number"
+                          },
+                          "obstacles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "a": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number"
+                                    },
+                                    "y": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "b": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number"
+                                    },
+                                    "y": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "radius": {
+                                  "type": "number"
+                                },
+                                "motion": {
+                                  "type": "object",
+                                  "properties": {
+                                    "parameter": {
+                                      "type": "string"
+                                    },
+                                    "dx": {
+                                      "type": "number"
+                                    },
+                                    "dy": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "parameter",
+                                    "dx",
+                                    "dy"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "a",
+                                "b",
+                                "radius"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "coupling": {
+                            "type": "object",
+                            "properties": {
+                              "group": {
+                                "type": "string"
+                              },
+                              "strength": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "group",
+                              "strength"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "segments",
+                          "travel",
+                          "compliance",
+                          "shapeCompliance",
+                          "tipMass",
+                          "radius"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "chainId",
+                  "constraints"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
                     "const": "artwork-extend"
                   },
                   "sourceAssetId": {
@@ -14813,6 +15374,148 @@
                     },
                     "action": {
                       "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "strand-constraints"
+                            },
+                            "chainId": {
+                              "type": "string"
+                            },
+                            "constraints": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "segments": {
+                                      "type": "number"
+                                    },
+                                    "travel": {
+                                      "type": "number"
+                                    },
+                                    "compliance": {
+                                      "type": "number"
+                                    },
+                                    "shapeCompliance": {
+                                      "type": "number"
+                                    },
+                                    "tipMass": {
+                                      "type": "number"
+                                    },
+                                    "radius": {
+                                      "type": "number"
+                                    },
+                                    "obstacles": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "a": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "b": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "number"
+                                              },
+                                              "y": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "radius": {
+                                            "type": "number"
+                                          },
+                                          "motion": {
+                                            "type": "object",
+                                            "properties": {
+                                              "parameter": {
+                                                "type": "string"
+                                              },
+                                              "dx": {
+                                                "type": "number"
+                                              },
+                                              "dy": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "parameter",
+                                              "dx",
+                                              "dy"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": [
+                                          "a",
+                                          "b",
+                                          "radius"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "coupling": {
+                                      "type": "object",
+                                      "properties": {
+                                        "group": {
+                                          "type": "string"
+                                        },
+                                        "strength": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "group",
+                                        "strength"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "segments",
+                                    "travel",
+                                    "compliance",
+                                    "shapeCompliance",
+                                    "tipMass",
+                                    "radius"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "chainId",
+                            "constraints"
+                          ],
+                          "additionalProperties": false
+                        },
                         {
                           "type": "object",
                           "properties": {

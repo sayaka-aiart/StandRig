@@ -20,6 +20,7 @@
 | --- | --- |
 | 素材の読み込み | パーツ分け済みPSDの画像レイヤー・位置・階層などを取り込む |
 | モデリング | MCP / HTTP APIから編集、試行、数値QA、確定、復元。AI操作には別途MCP対応クライアントが必要 |
+| 参照画像と揺れの調整 | [画像に合わせた変形キーの候補生成と髪・服のXPBD物理](docs/GEOMETRY.md)。Rustでの特徴点探索、プレビューでのWebGL 2画像比較に対応 |
 | 立体表現と描き足し支援 | [輪郭からの奥行き推定、遮蔽、接続部の不足範囲と補完候補](docs/GEOMETRY.md)をMCP / HTTP APIから検査。VRM不要 |
 | AI用変形 | smooth / relax / inflate / pinch / bend / contour-follow。ArtMesh以外のBlend Shapeにも対応（[APIと制限](docs/DEFORM.md)） |
 | 再生 | 透過再生ページ、スライダー・数値パラメータ入力、モーションJSON再生、ブラウザへのランタイム組み込み |

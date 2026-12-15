@@ -62,6 +62,8 @@ npm run build:geometry
 
 | mode | 主な入力 | 作るもの |
 |---|---|---|
+| `reference` | `axes`, `partIds`, `stageRect`, `samples` | 参照画像に合わせて2軸の補正キーを提案する |
+| `dynamics` | `strands` | 物理チェーンの距離・形状制約と接触範囲に合わせて揺れのキーを作る |
 | `handles` | `partId`, `parameter`, `input`, `handles: [{vertexId,x,y}]`, 任意の `maxOffset` | 指定点のローカル移動量を固定して隣接頂点への広がりを3通り比較する。ピン、ロック、有効な接着ペアは動かさない |
 | `head` | `partIds`, 任意の `referencePartId`, `combinedPartIds` | 顔の XY 投影。目、口、耳、前髪も同じ中心を使う。標準の回転幅は左右24度、上下18度 |
 | `body` | 顔と同じ。標準の基準パーツは torso | 胴体、腕、衣装等の XY 投影。標準の回転幅は左右16度、上下10度 |
@@ -125,7 +127,49 @@ npm run build:geometry
 - 描画順の切り替えは画像全体に作用する。中立時の前後を変える指定、別グループ、既存の描画順キー、マスクの循環は拒否する。`part-draw-order` の `binding` は省略で既存キーを保持、null で解除する。複数の境界を同時にまたぐ形にはパーツ分割や隠れ面の作画も必要になる。自動分割と画像の生成は行わない。
 - 揺れは静止形の検査後、確認済みの髪、衣装、アクセサリーから先端側のメッシュを選ぶ。専用パラメーターに出力する有効な単一のスプリングを使う。既存の物理設定は保持する。既定では上端から20%を固定する。根元は `top`、`bottom`、`left`、`right` から指定できる。物理の応答がない場合や停止後に収束しない場合は候補を不合格にする。
 
+## 参照画像から変形を調整する
+
+`reference` は既存の2軸のキーに加算する補正を提案する。参照は同じキャラクター、画角、縮尺の透過 PNG を用意する。モデルの `public` と同じ階層に `references` フォルダーを作り、ファイル名と SHA-256 の小文字64桁を指定する。下のハッシュは例なので実際の値に差し替える。小さな画像は `{"png":"data:image/png;base64,…"}` でも指定できる。
+
+```json
+{
+  "proposal": {
+    "mode": "reference",
+    "axes": ["ParamAngleX", "ParamAngleY"],
+    "partIds": ["left-eye", "right-eye", "mouth"],
+    "stageRect": {"x": 64, "y": 0, "width": 192, "height": 192},
+    "samples": [{
+      "inputs": [30, 30],
+      "image": {"file": "right-up.png", "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+    }],
+    "maxShift": 16,
+    "preview": true
+  }
+}
+```
+
+- `stageRect` はステージ座標の切り抜き範囲。全 PNG を同じサイズ、同じ縦横比でそろえる。各辺16〜1024 px、1枚4 MiBまで。1〜8パーツ、1〜8姿勢で積は24以内。計算量は幅×高さ×姿勢数×（パーツ数+1）で1200万以下にする。各軸の最小・既定・最大から正面を除いた異なる組み合わせを指定する。
+- `image` は合成した目標画像。`renderPartIds` で比較範囲をパーツ単位に絞れる。重なった目・口のように対応が難しい場合、各サンプルの `layers` にパーツ ID と同じ画角の単体透過画像の組を渡す。輪郭の重心、面積、幅の比を直接測定できる。`maxShift` は参照画像上の探索半径で1〜48 px。素材の違い、大きな形状変化、遮蔽で対応が不確かな場合は `review-reference` で保留する。見た目の同一性は人も確認する。
+- 局所的な画像の一致から移動量を求め、投影の逆変換と隣接頂点を考慮した最小二乗法でメッシュを調整する。前後の合成画像の色・輪郭・特徴点を比較し、補正量100%、75%、50%から選ぶ。`objective` と `targetError` は小さいほどよい複合スコア。遠近感は見かけの幅と面積で評価する。既存の加算キーと固定点を保持し、正面と未指定の格子点は補正ゼロにする。同じ参照補正がある場合は重ねない。
+- 検査対象の接続を `"contacts":[{"a":"head","b":"neck","minPixels":16}]` のように任意で指定する。少なくとも片方を補正対象に含める。指定範囲内で双方のアルファが128以上の重なりを5×5姿勢で検査する。狭い箇所の隙間は別途 `join` で調べる。`preview` を有効にした場合、合格候補があれば左から参照・現在・補正案の比較画像を返す。
+- HTTP の `referenceBackend` は探索、画像比較、メッシュの反復計算で使った実装を示す。Rust 拡張を使えないときは TypeScript で動く。プレビュー画面の「参照画像と比較」では、同じピクセル寸法の PNG または現在の表示を基準にできる。WebGL 2 が使えない場合は CPU に切り替わる。ここで選んだ画像はブラウザー内で比較し、モデルには保存しない。
+
+## 髪・衣服・アクセサリーの物理
+
+`dynamics` は役割を確認したパーツと有効な単段の物理チェーンを1対1で選ぶ。1回に最大8組。出力には両方向に動ける既定値0の独立したパラメーターを使う。既存の変形先を持つチェーンと設定済みの XPBD は保護する。
+
+```json
+{"proposal":{"mode":"dynamics","strands":[{"partId":"ribbon","chainId":"sway","rootEdge":"top","anchorFraction":0.2,"constraints":{"travel":0.4,"obstacles":[{"a":{"x":0.21,"y":0.72},"b":{"x":0.22,"y":1.2},"radius":0.07}]}}]}}
+```
+
+- 固定する端 `rootEdge` と根元の固定率 `anchorFraction`（既定は上端から20%）を決める。可動長を1として、根元を原点、毛先方向を y、横揺れ方向を x とする。上端固定なら x は右向き、y は下向き。`travel` は最大横移動量。`segments` は2〜16で、距離と形状の柔らかさを `compliance` と `shapeCompliance` で設定する。衣服は振幅を小さく、アクセサリーは `tipMass` を重くする初期値を持つ。
+- 肩などは線分 a〜b と半径で表す。障害物は手動で配置する。`motion` を付けると `parameter` 値に `dx`, `dy` を掛けて移動する。複数の毛束に `"coupling":{"group":"hair","strength":0.25}` を指定すると、同じグループのほかの毛束の前ステップの動きを取り込む。
+- 両方向に1秒駆動した後、風・重力を切って4秒の収束を検査する。残留振幅、伸び、接触、物理出力先と形状を確認する。標準の候補検査は60 fps。設定は `strand-constraints`、変形は通常の単軸キーとして記録する。設定単体を解除する操作は `constraints: null`。変形キーも戻す場合はトランザクションの復元を使う。
+- 固定した障害物に接触する位置を単軸キーにも反映する。動く障害物や毛束の連動は、対象のチェーンを同時に有効にして再生中の動きを確認する。
+
 ## 合成モデルによる検証
+
+`verify-automation.mjs` は合成モデルで参照補正と30 / 60 / 120 fps の物理を検査し、`reports/automation/` に比較画像、数値と再生確認用の `automated.srig` を出力する。`benchmark-reference.mjs` は同じ画素の処理結果を照合し、初回の GPU 比較と繰り返し時の中央値を分けて表示する。ブラウザーの指定を省けば Node だけを計測する。
 
 `verify-surfaces.mjs` は合成モデルを使い、`reports/geometry/` に投影・描き足し前後の `surfaces.png`、追加範囲の `added.png`、数値結果、再生確認用の `surfaces.srig`、`occlusion.srig`、`padded.srig` を出力する。遮蔽の確認では反転マスクと描画順、首の影では色と不透明度、描き足し後はUVと境界の位置を比較する。
 
@@ -136,6 +180,8 @@ npm test
 node scripts/verify-projection.mjs
 node scripts/verify-joins.mjs
 node scripts/verify-surfaces.mjs
+node scripts/verify-automation.mjs
+node scripts/benchmark-reference.mjs "<Chrome または Edge の実行ファイル>"
 node scripts/benchmark-geometry.mjs
 node scripts/benchmark-exposure.mjs reports/geometry/projected.standrig.json
 node scripts/benchmark-webgl.mjs "<Chrome または Edge の実行ファイル>"

@@ -10,6 +10,8 @@ import type { ModelingOperation } from '@standrig/core/modelingOps';
 import type { ModelingActionRegistry, ModelingOperationAction } from '@standrig/core/operationRegistry';
 import type { QaCheckRequest } from '@standrig/core/qaCheck';
 export type { ModelingActionRegistry, ModelingOperationAction };
+export type StrandConstraintsAction = ModelingActionRegistry["strand-constraints"];
+export const strandConstraintsSchema: ZodType<StrandConstraintsAction>;
 export type ArtworkExtendAction = ModelingActionRegistry["artwork-extend"];
 export const artworkExtendSchema: ZodType<ArtworkExtendAction>;
 export type FacialPresetsSetAction = ModelingActionRegistry["facial-presets-set"];

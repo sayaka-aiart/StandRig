@@ -1,3 +1,4 @@
+import { validStrandChain } from "./strandPhysics.js";
 import { downstreamParameters, partUsesPhysicsParameter } from "./physicsTargets.js";
 import { pendulumPhysicsIssues } from "./pendulumPhysics.js";
 import { runPhysicsTemporalQa, type PhysicsTemporalQaResult } from "./physicsQa.js";
@@ -95,6 +96,9 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
   const issues: string[] = [];
 
   const invalid = rig.physics?.enabled ? pendulumPhysicsIssues(rig.physics.pendulum,new Set((rig.parameters??[]).map(p=>p.id))) : [];
+  const known=new Set((rig.parameters??[]).map(p=>p.id));
+  const bad=new Set((rig.physics?.chains??[]).filter(c=>c.enabled && c.xpbd!==undefined && !validStrandChain(c,known)));
+  for(const c of bad)issues.push("Invalid XPBD constraints on "+c.id);
   issues.push(...invalid);
   function trace(parameter:string,start:number,targets:PhysicsSafetyTarget[],chainIssues:string[]) {
     const reached=downstreamParameters(settings,parameter,start);
@@ -188,7 +192,9 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
     report(setting.id,true,"parameter",[],targets,chainIssues);
   });
 
-  const temporal = runPhysicsTemporalQa(invalid.length ? {...rig,physics:{...rig.physics!,pendulum:undefined}} : rig, options.frames, options.dt);
+  const checked = invalid.length || bad.size ? {...rig,physics:{...rig.physics!,chains:(rig.physics?.chains??[]).filter(c=>!bad.has(c)),
+    pendulum:invalid.length?undefined:rig.physics?.pendulum}} : rig;
+  const temporal = runPhysicsTemporalQa(checked, options.frames, options.dt);
   if (temporal.structuralMotion > 0) issues.push(`temporal QA observed ${temporal.structuralMotion} structural motion sample(s)`);
   if (!temporal.finite) issues.push("temporal QA produced a non-finite output");
   for (const report of reports) for (const issue of report.issues) issues.push(`${report.chainId}: ${issue}`);

@@ -1,3 +1,4 @@
+import { stepStrands, type StrandState } from "./strandPhysics.js";
 import { evaluatePendulumPhysics, type PendulumState } from "./pendulumPhysics.js";
 import { applyTransformShapes, resolveSharedShape } from './extendedBlendShape.js';
 import { sampleBinding } from "./bindings.js";
@@ -19,6 +20,7 @@ export interface Matrix2D {
 }
 
 export interface PhysicsValue {
+  strand?: StrandState;
   value: number;
   velocity: number;
   target?: number;
@@ -407,11 +409,17 @@ export function resolvePhysicsFrame(
   if (!rig.physics?.enabled) return { partOffsets, deformerOffsets, parameterOffsets };
 
   const safeDt = Math.min(0.1, Math.max(0.0001, dt));
+  const strands=[];
   for (const chain of rig.physics.chains ?? []) {
     if (!chain.enabled) continue;
     const input = chain.sourceParameters.reduce((total, source) => total + (values[source.parameter] ?? 0) * source.scale, 0);
     const wind = chain.wind ? Math.sin(timeSeconds * 1.8) * chain.wind : 0;
     const target = input + chain.gravity + wind;
+    if(chain.xpbd){
+      const key=JSON.stringify(["xpbd",chain.id]);
+      strands.push({chain,target,key,state:state.get(key)?.strand});
+      continue;
+    }
 
     if (chain.parameterOutput) {
       const output = chain.parameterOutput;
@@ -437,6 +445,16 @@ export function resolvePhysicsFrame(
       const partOffset = partOffsets.get(partId) ?? {};
       partOffset[chain.output.property] = (partOffset[chain.output.property] ?? 0) + physicsValue * chain.output.scale;
       partOffsets.set(partId, partOffset);
+    }
+  }
+
+  if(strands.length){
+    const result=stepStrands(strands,values,safeDt);
+    for(const [i,driver] of strands.entries()){
+      const {state:strand,value,velocity}=result[i],o=driver.chain.parameterOutput!;
+      state.set(driver.key,{strand,value,velocity});
+      const amount=Math.max(o.min??-Infinity,Math.min(o.max??Infinity,value*o.scale));
+      parameterOffsets[o.parameter]=(parameterOffsets[o.parameter]??0)+amount;
     }
   }
 

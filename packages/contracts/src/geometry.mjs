@@ -23,9 +23,31 @@ const projection={
   depth:num.min(0).max(2).optional(),cameraDistance:num.positive().optional(),
   combinedPartIds:z.array(id).max(16).optional(),depthOffsets:z.record(id,num.min(-2).max(2)).optional()
 };
+const point=z.strictObject({x:num.min(-4).max(4),y:num.min(-4).max(4)});
+const constraints=z.strictObject({
+  segments:num.int().min(2).max(16),travel:num.min(.01).max(.55),
+  compliance:num.min(0).max(.001),shapeCompliance:num.min(.001).max(.25),
+  tipMass:num.min(.1).max(8),radius:num.min(0).max(.3),
+  coupling:z.strictObject({group:id.max(128),strength:num.min(0).max(1)}),
+  obstacles:z.array(z.strictObject({a:point,b:point,radius:num.min(.0001).max(2),
+    motion:z.strictObject({parameter:id,dx:num.min(-2).max(2),dy:num.min(-2).max(2)}).optional()})).max(8)
+}).partial();
+const referenceImage=z.union([
+  z.strictObject({file:id,sha256:z.string().regex(/^[0-9a-f]{64}$/)}),
+  z.strictObject({png:z.string().startsWith("data:image/png;base64,").max(5800000)})
+]);
 export const geometryRequestSchema=z.strictObject({
   expectedRevision:id.optional(),candidateId:id.optional(),
   proposal:z.discriminatedUnion("mode",[
+    z.strictObject({mode:z.literal("reference"),partIds:ids.max(8),axes:z.tuple([id,id]),
+      stageRect:z.strictObject({x:num,y:num,width:num.positive(),height:num.positive()}),
+      samples:z.array(z.strictObject({inputs:z.tuple([num,num]),image:referenceImage,
+        layers:z.record(id,referenceImage).optional()})).min(1).max(8),
+      contacts:z.array(z.strictObject({a:id,b:id,minPixels:num.int().min(1)})).max(4).optional(),
+      renderPartIds:ids.optional(),maxShift:num.int().min(1).max(48).optional(),preview:z.boolean().optional()}),
+    z.strictObject({mode:z.literal("dynamics"),strands:z.array(z.strictObject({partId:id,chainId:id,
+      constraints:constraints.optional(),rootEdge:z.enum(["top","bottom","left","right"]).optional(),
+      anchorFraction:num.min(0).lt(1).optional()})).min(1).max(8)}),
     z.strictObject({mode:z.literal("handles"),partId:id,parameter:id,input:num,maxOffset:num.positive().optional(),
       handles:z.array(z.strictObject({vertexId:id,x:num,y:num})).min(1).max(20000)}),
     z.strictObject({mode:z.literal("head"),...projection}),

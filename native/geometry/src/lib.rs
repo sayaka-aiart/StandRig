@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+mod images;
 mod pcg;
 mod triangles;
 use napi_derive::napi;

@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { ParameterValues, PhysicsChain, StrandCapsule, StrandConstraints } from "./types.js";
+
+interface Point {x:number;y:number}
+interface Particle extends Point {vx:number;vy:number;oldX:number;oldY:number;inverseMass:number}
+export interface StrandState {
+  signature:string;
+  reach:{min:number;max:number};
+  particles:Particle[];
+  contacts:number;
+  maxStretch:number;
+  penetration:number;
+}
+export interface StrandDriver {chain:PhysicsChain;target:number;state?:StrandState}
+
+const between=(v:number,l:number,h:number)=>Number.isFinite(v)&&l<=v&&v<=h;
+const validPoint=(p:Point)=>p && between(p.x,-4,4) && between(p.y,-4,4);
+export function validStrand(s:StrandConstraints,known?:ReadonlySet<string>){
+  if(!s || !Number.isInteger(s.segments) || !between(s.segments,2,16) || !between(s.travel,.01,.55)
+    || !between(s.compliance,0,.001) || !between(s.shapeCompliance,.001,.25)
+    || !between(s.radius,0,.3) || !between(s.tipMass,.1,8))return false;
+  if(s.coupling!==undefined && (!s.coupling || typeof s.coupling.group!=="string" ||
+    !s.coupling.group.trim() || s.coupling.group.length>128 || !between(s.coupling.strength,0,1)))return false;
+  if(s.obstacles!==undefined && (!Array.isArray(s.obstacles) || s.obstacles.length>8 ||
+    !s.obstacles.every(o=>o && validPoint(o.a) && validPoint(o.b) && between(o.radius,.0001,2) &&
+      (o.motion===undefined || !!o.motion && typeof o.motion.parameter==="string" && !!o.motion.parameter &&
+        (!known || known.has(o.motion.parameter)) && between(o.motion.dx,-2,2) && between(o.motion.dy,-2,2)))))return false;
+  return true;
+}
+export function validStrandChain(chain:PhysicsChain,known?:ReadonlySet<string>){
+  return !!chain.xpbd && validStrand(chain.xpbd,known) && !!chain.parameterOutput &&
+    !chain.segments?.length && !chain.targetPartIds?.length && !chain.targetDeformerIds?.length &&
+    between(chain.mass,.01,100) && between(chain.damping,.01,500) &&
+    Number.isFinite(chain.gravity) && Number.isFinite(chain.wind) && Number.isFinite(chain.parameterOutput.scale) &&
+    chain.parameterOutput.scale!==0 && Array.isArray(chain.sourceParameters) &&
+    chain.sourceParameters.every(s=>s && Number.isFinite(s.scale) && s.parameter!==chain.parameterOutput!.parameter &&
+      (!known || known.has(s.parameter))) && (!known || known.has(chain.parameterOutput.parameter));
+}
+
+function initial(chain:PhysicsChain,signature:string):StrandState{
+  const s=chain.xpbd!,n=s.segments;
+  const particles=Array.from({length:n+1},(_,i)=>({x:0,y:i/n,oldX:0,oldY:i/n,vx:0,vy:0,
+    inverseMass:i===0?0:1/(chain.mass*(1+(s.tipMass-1)*(i/n)**2))}));
+  return {particles,signature,reach:strandLimits(s),contacts:0,maxStretch:0,penetration:0};
+}
+function capsuleAt(o:StrandCapsule,values:ParameterValues) {
+  const v=o.motion?(values[o.motion.parameter]??0):0;
+  const x=v*(o.motion?.dx??0),y=v*(o.motion?.dy??0);
+  return {x:o.a.x+x,y:o.a.y+y,u:o.b.x-o.a.x,v:o.b.y-o.a.y,r:o.radius};
+}
+type Capsule=ReturnType<typeof capsuleAt>;
+
+// Closest points on two closed line segments, including point capsules.
+// Project the contact through the two barycentric weights of the strand edge.
+type NodePosition=Point & {inverseMass:number};
+function contact(a:NodePosition,b:NodePosition,c:Capsule,radius:number,solve:boolean){
+  const x=a.x-c.x,y=a.y-c.y,u=b.x-a.x,v=b.y-a.y;
+  const aa=u*u+v*v,bb=u*c.u+v*c.v,cc=c.u*c.u+c.v*c.v,dd=u*x+v*y,ee=c.u*x+c.v*y;
+  const cut=(t:number)=>Math.min(1,Math.max(0,t));
+  const det=aa*cc-bb*bb;
+  let t=det>1e-12?cut((bb*ee-cc*dd)/det):0;
+  const q=cc>1e-12?cut((bb*t+ee)/cc):0;
+  if(aa>1e-12)t=cut((bb*q-dd)/aa);
+  const dx=x+u*t-c.u*q,dy=y+v*t-c.v*q;
+  const distance=Math.hypot(dx,dy),gap=c.r+radius-distance;
+  if(gap<=0)return 0;
+  const w=a.inverseMass*(1-t)**2+b.inverseMass*t*t;
+  if(solve && w>1e-9){
+    const nx=distance>1e-9?dx/distance:(c.x>0?-1:1),ny=distance>1e-9?dy/distance:0;
+    const step=Math.min(gap/w,.25/Math.max(a.inverseMass,b.inverseMass));
+    const ka=step*(1-t)*a.inverseMass,kb=step*t*b.inverseMass;
+    a.x+=ka*nx;a.y+=ka*ny;b.x+=kb*nx;b.y+=kb*ny;
+  }
+  return gap;
+}
+
+// The same profile is used for the moving soft shape and for authoring
+// parameter keys. Rest lengths are exact before the dynamics solve.
+export function strandProfile(n:number,tip:number){
+  const points:Point[]=[{x:0,y:0}];
+  for(let i=1;i<=n;i++){
+    const t=i/n,x=tip*t*(.5+.5*t),prev=points[i-1];
+    points.push({x,y:prev.y+Math.sqrt(Math.max(0,1/n**2-(x-prev.x)**2))});
+  }
+  return points;
+}
+
+/** State belongs to the caller's playback instance. Simultaneous group
+ * coupling reads previous positions, independent of the chain evaluation order. */
+export function stepStrands(drivers:StrandDriver[],values:ParameterValues,dt:number) {
+  if(!(dt>0 && dt<=.1))throw Error("Invalid strand time step");
+  const steps=Math.ceil(dt*120),h=dt/steps;
+  const items=drivers.map(d=>{
+    if(!validStrandChain(d.chain) || !Number.isFinite(d.target))throw Error("Invalid XPBD chain "+d.chain.id);
+    const s=d.chain.xpbd!,signature=JSON.stringify([s,d.chain.mass]);
+    const state=d.state?.signature===signature?d.state:initial(d.chain,signature);
+    state.contacts=state.maxStretch=state.penetration=0;
+    const obstacles=(s.obstacles??[]).map(o=>capsuleAt(o,values));
+    const n=s.segments;
+    const sign=Math.sign(d.chain.parameterOutput!.scale);
+    return {s,state,target:d.target*sign,sign,n,obstacles,damping:d.chain.damping,
+      lengths:new Float64Array(n),lx:new Float64Array(n),ly:new Float64Array(n)};
+  });
+  for(let step=0;step<steps;step++){
+    const groups=new Map<string,{sum:number;count:number}>();
+    for(const {s,state,n} of items)if(s.coupling){
+      const key=s.coupling.group,group=groups.get(key)??{sum:0,count:0};
+      group.sum+=state.particles[n].x/s.travel;group.count++;
+      groups.set(key,group);
+    }
+    for(const {s,state,n,target,obstacles,damping,lengths,lx,ly} of items){
+      const points=state.particles,link=s.coupling,g=link&&groups.get(link.group);
+      let drive=target;
+      if(link && g && g.count>1){
+        const neighbours=(g.sum-points[n].x/s.travel)/(g.count-1);
+        drive+=(neighbours-drive)*link.strength;
+      }
+      const shape=strandProfile(n,Math.max(-s.travel,Math.min(s.travel,drive*s.travel)));
+      lengths.fill(0);lx.fill(0);ly.fill(0);
+      const alpha=s.compliance/(h*h),beta=s.shapeCompliance/(h*h);
+      for(let i=1;i<=n;i++){
+        const p=points[i],decay=Math.exp(-damping*p.inverseMass*h);
+        p.oldX=p.x;p.oldY=p.y;
+        p.x+=p.vx*h*decay;p.y+=p.vy*h*decay;
+      }
+      // XPBD multipliers persist through the iterations of one substep.
+      for(let pass=0;pass<10;pass++){
+        for(let i=1;i<=n;i++){
+          const p=points[i],j=i-1;
+          const x=(shape[i].x-p.x-beta*lx[j])/(p.inverseMass+beta);
+          const y=(shape[i].y-p.y-beta*ly[j])/(p.inverseMass+beta);
+          p.x+=x*p.inverseMass;p.y+=y*p.inverseMass;lx[j]+=x;ly[j]+=y;
+        }
+        for(let i=0;i<n;i++){
+          const j=pass%2?n-1-i:i,a=points[j],b=points[j+1];
+          const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+          if(len<1e-10)continue;
+          const change=(1/n-len-alpha*lengths[j])/(a.inverseMass+b.inverseMass+alpha);
+          lengths[j]+=change;
+          a.x-=dx/len*change*a.inverseMass;a.y-=dy/len*change*a.inverseMass;
+          b.x+=dx/len*change*b.inverseMass;b.y+=dy/len*change*b.inverseMass;
+        }
+        for(const c of obstacles)for(let i=0;i<n;i++)
+          if(contact(points[i],points[i+1],c,s.radius,true)>1e-7)state.contacts++;
+      }
+      for(let i=1;i<=n;i++){
+        const a=points[i-1],p=points[i];
+        p.vx=(p.x-p.oldX)/h;p.vy=(p.y-p.oldY)/h;
+        state.maxStretch=Math.max(state.maxStretch,Math.abs(n*Math.hypot(p.x-a.x,p.y-a.y)-1));
+        for(const c of obstacles)state.penetration=Math.max(state.penetration,contact(a,p,c,s.radius,false));
+      }
+    }
+  }
+  return items.map(({s,n,state,obstacles,sign})=>{
+    const requested=Math.min(1,Math.max(-1,state.particles[n].x/s.travel));
+    const bound=Math.max(state.reach.min,Math.min(state.reach.max,requested));
+    const value=limitDrive(s,bound,obstacles);
+    if(value!==requested)state.contacts++;
+    return {state,value:value*sign,velocity:sign*state.particles[n].vx/s.travel};
+  });
+}
+
+// The player can express only one displacement parameter per strand.
+// Check the projected centreline as well as the simulated particles.
+function limitDrive(s:StrandConstraints,requested:number,obstacles:Capsule[],samples=1){
+  if(!obstacles.length)return requested;
+  const clear=(drive:number)=>{
+    const curve=strandProfile(s.segments,drive*s.travel).map(p=>({...p,inverseMass:0}));
+    return obstacles.every(c=>curve.slice(1).every((p,j)=>contact(curve[j],p,c,s.radius,false)<1e-6));
+  };
+  // The far endpoint can clear a small obstacle after crossing it.
+  // Search for the first obstruction once when computing the static reach.
+  let lo=0,hi=requested;
+  for(let i=1;i<=samples;i++){
+    hi=requested*i/samples;
+    if(!clear(hi))break;
+    lo=hi;
+  }
+  if(lo===requested || !clear(0))return requested;
+  for(let i=0;i<12;i++){
+    const mid=(lo+hi)*.5;
+    if(clear(mid))lo=mid;else hi=mid;
+  }
+  return lo;
+}
+
+// Use the same static contact limits for the deformation keys and the simulated tip.
+export function strandLimits(s:StrandConstraints){
+  const obstacles=(s.obstacles??[]).filter(o=>!o.motion).map(o=>capsuleAt(o,{}));
+  return {min:limitDrive(s,-1,obstacles,64),max:limitDrive(s,1,obstacles,64)};
+}

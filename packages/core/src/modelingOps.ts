@@ -1,3 +1,4 @@
+import { validStrandChain } from "./strandPhysics.js";
 import { prepareExtension, validateExtension, type SourceArtwork } from "./artworkExtension.js";
 import { MAX_CLIP_MASK_PARTS } from "./mask.js";
 import { matchesPartTarget as matchesTarget, type ModelingOperationTarget } from "./modelingTarget.js";
@@ -200,6 +201,22 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
 
   const result: ModelingOperationResult = { operationId: operation.id, dryRun, matchedPartIds: [], changes: [], skipped: [] };
   if (operation.enabled === false) return result;
+  if(operation.action.type==="strand-constraints"){
+    const {chainId,constraints}=operation.action;
+    const chain=rig.physics?.chains.find(c=>c.id===chainId);
+    if(!chain)throw Error("Unknown physics chain");
+    if(constraints!==null && !validStrandChain({...chain,xpbd:constraints},new Set(rig.parameters.map(p=>p.id))))
+      throw Error("Invalid strand configuration");
+    result.matchedPartIds.push("rig");
+    if(JSON.stringify(chain.xpbd)!==JSON.stringify(constraints??undefined)){
+      result.changes.push({partId:"rig",path:"physics.chains."+chainId+".xpbd",before:chain.xpbd,after:constraints});
+      if(!dryRun){
+        if(constraints===null)delete chain.xpbd;
+        else chain.xpbd=structuredClone(constraints);
+      }
+    }
+    return result;
+  }
   if(operation.action.type==='facial-presets-set') {
     if(Object.values(operation.target).some(v=>Array.isArray(v)&&v.length))throw Error('facial-presets-set is rig-wide; target must be empty');
     const next=operation.action.presets===null?undefined:parseFacialPresets(operation.action.presets,rig);
@@ -920,6 +937,11 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
   }
 }function validateOperation(operation: ModelingOperation) {
   if (!operation?.id?.trim() || !operation.name?.trim()) throw new Error("Modeling operation requires id and name");
+  if(operation.action?.type==="strand-constraints"){
+    if(!operation.target || Object.keys(operation.target).length || !operation.action.chainId)
+      throw Error("Select one physics chain with an empty part target");
+    return;
+  }
   if(operation.action?.type==='facial-presets-set'){if(!operation.target||typeof operation.target!=='object'||Array.isArray(operation.target)||Object.keys(operation.target).length)throw Error('facial-presets-set is rig-wide; target must be empty');return;}
   const target = operation.target;
   if (!target || (operation.action?.type !== "parameter-add" &&

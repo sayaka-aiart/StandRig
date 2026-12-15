@@ -569,6 +569,24 @@ export interface PhysicsSegment {
   delay: number;
   damping: number;
 }
+/** Shoulder capsules are in local units (rest length = 1, tip down).
+ * A parameter may move a capsule in this frame with the upper body. */
+export interface StrandCapsule {
+  a: RigVector2;
+  b: RigVector2;
+  radius: number;
+  motion?: {parameter:string; dx:number; dy:number};
+}
+export interface StrandConstraints {
+  segments: number;
+  travel: number;
+  compliance: number;
+  shapeCompliance: number;
+  tipMass: number;
+  radius: number;
+  obstacles?: StrandCapsule[];
+  coupling?: {group:string; strength:number};
+}
 export interface PhysicsChain {
   id: string;
   name: string;
@@ -585,6 +603,7 @@ export interface PhysicsChain {
   targetDeformerIds?: string[];
   parameterOutput?: PhysicsParameterOutput;
   segments?: PhysicsSegment[];
+  xpbd?: StrandConstraints;
 }
 
 export interface RigPhysics {

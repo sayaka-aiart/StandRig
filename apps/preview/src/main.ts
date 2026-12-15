@@ -1,3 +1,4 @@
+import { referenceComparison } from './referenceComparison';
 import { PoseInput } from './poseInput';
 import { createParameterControls } from './parameterControls';
 import { missingARKitOperations } from './arkitParameters';
@@ -47,6 +48,7 @@ previewZoomControls.innerHTML = `
   </div>
 `;
 canvas.parentElement!.after(previewZoomControls);
+const resetComparison=referenceComparison(canvas,previewZoomControls);
 const previewZoomOut = document.querySelector<HTMLButtonElement>('#preview-zoom-out')!;
 const previewZoomReset = document.querySelector<HTMLButtonElement>('#preview-zoom-reset')!;
 const previewZoomIn = document.querySelector<HTMLButtonElement>('#preview-zoom-in')!;
@@ -301,6 +303,7 @@ function reload() {
     rig = await fetchRigDocument(); values = previewParameterValuesForRig(rig);
     endPreviewDrag();
     runtime?.dispose();
+    resetComparison();
     runtime = new StandRigPlayer(canvas, rig);
     applyPreviewView();
     applyRenderer();

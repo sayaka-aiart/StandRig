@@ -33,10 +33,12 @@ export function meshKey(part: RigPart, parameter: string, input: number, offsets
     target: { partIds: [part.id] }, action: { type: "artmesh-binding-key", parameter, input, offsets, additive: true, interpolation: "linear" } };
 }
 
-/** Apply proposals only to isolated part copies. All operations target a single part. */
+/** Isolate selected parts and any physics settings modified by a proposal. */
 export function previewGeometry(rig: RigDocument, operations: ModelingOperation[]) {
   const ids = new Set(operations.flatMap(op => op.target.partIds ?? []));
-  const copy = { ...rig, parts: rig.parts.map(p => ids.has(p.id) ? structuredClone(p) : p) };
+  const copy = { ...rig,
+    ...(operations.some(o=>o.action.type==="strand-constraints") ? {physics:structuredClone(rig.physics)} : {}),
+    parts: rig.parts.map(p => ids.has(p.id) ? structuredClone(p) : p) };
   for (const op of operations) {
     const result = executeModelingOperation(copy, op, { dryRun: false });
     if (result.skipped.length || result.matchedPartIds.length !== 1) throw Error("Candidate skipped: " + (result.skipped[0]?.reason ?? op.id));

@@ -44,7 +44,7 @@ for (const dir of [root, ...(lab ? [join(lab, "native")] : [])]) {
   if (!existsSync(dest)) copyFileSync(source, dest);
   if (createHash("sha256").update(readFileSync(dest)).digest("hex") !== sha256) throw Error("Damaged native module");
   const api = createRequire(import.meta.url)(dest);
-  if (api.geometryAbi() !== 1 || !api.iteratePcg || !api.measureTriangles) throw new Error("Invalid geometry module");
+  if (api.geometryAbi() !== 1 || !api.iteratePcg || !api.measureTriangles || !api.compareRgba || !api.patchCosts) throw new Error("Invalid geometry module");
   const manifest = join(dir, "notices", "dependencies.json");
   const temporary = manifest + "." + process.pid;
   writeFileSync(temporary, JSON.stringify({host, sha256, dependencies: notices}, null, 2));

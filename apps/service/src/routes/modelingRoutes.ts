@@ -1,6 +1,8 @@
 import { generateArtMeshKeyCandidates, modelingOperationsForArtMeshCandidates } from "@standrig/core/artMeshCandidates";
 import { geometryRequestSchema } from "@standrig/contracts/geometry";
 import { geometryBackend } from "@standrig/core/nodeGeometry";
+import { dynamicsCandidates } from "@standrig/core/dynamicsCandidates";
+import { referenceCandidates } from "@standrig/core/referenceCandidates";
 import { handleCandidates } from "@standrig/core/geometryCandidates";
 import { extensionCandidates } from "@standrig/core/extensionCandidates";
 import { joinCandidates } from "@standrig/core/joinCandidates";
@@ -66,6 +68,8 @@ export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
             if (candidateId && !expectedRevision) return sendJson(res,400,{ok:false,error:"Request operations with expectedRevision"});
             if (expectedRevision && expectedRevision!==revision) return sendJson(res,409,{ok:false,error:"Stale geometry revision",revision});
             const report=proposal.mode==="handles" ? {candidates:handleCandidates(current,proposal,geometryBackend.measure)}
+                : proposal.mode==="reference" ? await referenceCandidates(current,publicDir,proposal,geometryBackend)
+                : proposal.mode==="dynamics" ? dynamicsCandidates(current,proposal,geometryBackend.measure)
                 : proposal.mode==="extension" ? await extensionCandidates(current,publicDir,proposal,geometryBackend.measure)
                 : proposal.mode==="join" ? await joinCandidates(current,publicDir,proposal,geometryBackend.measure)
                 : proposal.mode==="occlusion" ? {candidates:[occlusionCandidate(current,proposal)]}
@@ -75,8 +79,8 @@ export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
             const selected=candidateId ? report.candidates.find(c=>c.id===candidateId) : undefined;
             if (candidateId && !selected) return sendJson(res,400,{ok:false,error:"Unknown geometry candidate"});
             const candidates=report.candidates.map(({operations,...item})=>({...item,operationCount:operations.length}));
-            sendJson(res,200,{ok:true,revision,readOnly:true,backend:geometryBackend.active,requiresVisualCheck:true,
-                ...report,candidates,...(selected?.pass ? {operations:selected.operations} : {})});
+            sendJson(res,200,{ok:true,revision,readOnly:true,requiresVisualCheck:true,
+                ...report,backend:geometryBackend.active,...("backend" in report ? {referenceBackend:report.backend} : {}),candidates,...(selected?.pass ? {operations:selected.operations} : {})});
         } catch (error) { sendJson(res,400,{ok:false,error:String(error)}); }
     });
     server.middlewares.use("/api/modeling/symmetry-artmesh-candidates", async (req, res) => {

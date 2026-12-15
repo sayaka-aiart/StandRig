@@ -56,7 +56,7 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
     }));
   }
   tool('standrig_context', 'Start here. Compact model revision, roles and capabilities; no embedded assets.', z.object({}), true, () => request('/api/context'));
-  tool('standrig_geometry_candidates', 'Rank mesh, head/body depth, silhouette-fitted surfaces, occlusion, joins, artwork extensions or sway without saving. Use surface.occlusion for depth effects. Extension preview is opt-in. Request a candidateId with expectedRevision to fetch its operations for a separate transaction dry run.', geometryRequestSchema, true, input => request('/api/modeling/geometry-candidates', 'POST', input));
+  tool('standrig_geometry_candidates', 'Rank mesh, head/body depth, silhouette-fitted surfaces, occlusion, joins, artwork extensions, sway, reference PNG alignment or constrained dynamics without saving. For reference use registered crops in references/ with SHA-256 or explicit PNG data. Use surface.occlusion for depth effects. Image previews are opt-in. Request a candidateId with expectedRevision to fetch its operations for a separate transaction dry run.', geometryRequestSchema, true, input => request('/api/modeling/geometry-candidates', 'POST', input));
   tool('standrig_geometry_transaction', 'Recompute one passing geometry candidate at the specified revision and submit it through the ordinary QA transaction. Avoids echoing vertex arrays. Dry run by default. Follow the visual-reference contract before committing.', geometryRequestSchema.required().extend({
     qa: transactionSchema.shape.qa, commit: transactionSchema.shape.commit
   }), false, async ({qa,commit,...selection}) => {

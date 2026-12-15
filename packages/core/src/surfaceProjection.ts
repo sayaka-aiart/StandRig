@@ -10,7 +10,8 @@ import { occlusionCandidate } from "./occlusionCandidates.js";
 import { defaultParameterValues, facePitchUpSign, parameterDefinitionsForRig } from "./parameters.js";
 import { loadRenderAssets, renderRigPixels } from "./serverRenderer.js";
 import { fitSurface, projectSurface, shapeFor, type Surface } from "./surfaceFit.js";
-import type { RigArtMeshVertex, RigArtMeshVertexOffset, RigDocument, RigPart } from "./types.js";
+import { relaxCorrection } from "./meshFit.js";
+import type { RigDocument, RigPart } from "./types.js";
 
 type Axes=[string,string];
 const radians=Math.PI/180;
@@ -86,38 +87,6 @@ function visibility(rig:RigDocument,request:ProjectionRequest,surfaces:Surface[]
     }catch(error){notes.push(id+": "+String(error));}
   }
   return {operations,notes};
-}
-
-// A compressed keyform may have very little room for another deformation.
-// Bound the local gradient of the additional displacement in the *posed*
-// triangle. Preserve its mean motion when free and zero at fixed vertices.
-// Shared vertices couple triangles, so verify the resulting grid separately.
-function relaxCorrection(vertices:RigArtMeshVertex[],triangles:number[],offsets:RigArtMeshVertexOffset[]) {
-  const limit=.05;
-  const movable=new Map(offsets.map(o=>[o.vertexId,o]));
-  const zero={x:0,y:0};
-  const deltas=vertices.map(v=>movable.get(v.id)??zero);
-  for(let sweep=0;sweep<48;sweep++){
-    let changed=false;
-    for(let i=0;i<triangles.length;i+=3){
-      const a=triangles[i],b=triangles[i+1],c=triangles[i+2];
-      const u=vertices[b].x-vertices[a].x,v=vertices[b].y-vertices[a].y;
-      const w=vertices[c].x-vertices[a].x,h=vertices[c].y-vertices[a].y;
-      const det=Math.abs(u*h-v*w);
-      if(det<1e-9)continue;
-      const p=deltas[a],q=deltas[b],r=deltas[c];
-      const dx=q.x-p.x,dy=q.y-p.y,ex=r.x-p.x,ey=r.y-p.y;
-      const norm=Math.hypot(dx*h-ex*v,ex*u-dx*w,dy*h-ey*v,ey*u-dy*w)/det;
-      if(norm<=limit)continue;
-      const fixed=p===zero || q===zero || r===zero;
-      const x=fixed?0:(p.x+q.x+r.x)/3,y=fixed?0:(p.y+q.y+r.y)/3;
-      for(const d of [p,q,r])if(d!==zero){
-        d.x=x+(d.x-x)*limit/norm; d.y=y+(d.y-y)*limit/norm;
-      }
-      changed=true;
-    }
-    if(!changed)break;
-  }
 }
 
 export async function surfaceProjectionCandidates(rig:RigDocument,publicDir:string,request:ProjectionRequest,kernel?:TriangleKernel) {

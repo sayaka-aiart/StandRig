@@ -6,6 +6,12 @@ TypeScript action types and Zod schemas are derived from the same registry. HTTP
 
 Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional. Target is `{partIds?: string[], roles?: RigPartRole[], deformerIds?: string[]}`. Confirm IDs from this model. Some actions require matching target and action IDs. `facial-presets-set` is rig-wide and requires `target:{}`; see docs/FACIAL.md for the catalog type.
 
+## strand-constraints
+
+```ts
+{ type: "strand-constraints"; chainId: string; constraints: StrandConstraints | null }
+```
+
 ## artwork-extend
 
 ```ts
