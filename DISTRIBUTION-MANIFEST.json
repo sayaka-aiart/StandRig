@@ -407,8 +407,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 10111,
-      "sha256": "599e3e3de80f5cce99a39db30643d53141289be4619bd8ec835228f14cb90c68"
+      "bytes": 10967,
+      "sha256": "5e9ee9862ffee1fd8dc82280b9a9e4ee507dc031d1a8e8b43594087de7d68315"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -839,8 +839,8 @@
     {
       "path": "packages/contracts/src/geometry.mjs",
       "normalization": "lf",
-      "bytes": 1936,
-      "sha256": "ab8a59095efec1d16d43cc7bd84891af93b67aa5f133f703a9c09d0f134c5155"
+      "bytes": 2198,
+      "sha256": "d1f18646bd6f20549d5609a1f426ea2aab6fda95e53bbca53470531fb633e1c4"
     },
     {
       "path": "packages/contracts/src/index.d.ts",
@@ -1025,8 +1025,8 @@
     {
       "path": "packages/core/src/depthProjection.ts",
       "normalization": "lf",
-      "bytes": 11899,
-      "sha256": "1829d281bdbb9d1e42840d5f7b2dc6b7e94f04d208588e09a7f2e9d4e1d4c8f6"
+      "bytes": 14429,
+      "sha256": "8a1e88f77327563dafb1c410ca9d247058bc7fea4cce0cf7fc64f4aaa089c6bd"
     },
     {
       "path": "packages/core/src/detailRegions.ts",
@@ -1739,8 +1739,8 @@
     {
       "path": "scripts/verify-projection.mjs",
       "normalization": "lf",
-      "bytes": 4629,
-      "sha256": "36f11df5b8662377a4c8be51d8b9b3cd8f0c47297ceeb39e1198d5a659826009"
+      "bytes": 4879,
+      "sha256": "cc9869efdf98548ec1cc37a706ddaf4bfa87f9bf16c23934e0d5acc00ed410bd"
     },
     {
       "path": "scripts/visual-check.mjs",
@@ -2005,6 +2005,12 @@
       "normalization": "lf",
       "bytes": 1353,
       "sha256": "c43600c79182a470a479806d044070065addd57c50db8052aa521139860c514e"
+    },
+    {
+      "path": "tests/projection-appearance.test.mjs",
+      "normalization": "lf",
+      "bytes": 2202,
+      "sha256": "c7b0865bc15991623fe03ef60cc160d08c36cf580f3ffa5acfebea619c80a209"
     },
     {
       "path": "tests/psd.test.mjs",

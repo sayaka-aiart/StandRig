@@ -25,7 +25,11 @@ function apply(stage,{operations,...result}){
   rig=previewGeometry(rig,operations);
 }
 const torso={...bodyRequest,partIds:["body","ribbon"],combinedPartIds:["body","ribbon"]};
-for(const request of [headRequest,torso]){
+const appearance={shadePartIds:["head"],reveals:[
+  {partId:"left-eye",parameter:"ParamEyeLOpen",closed:0,open:1,anchor:0.65,exponent:1.3},
+  {partId:"right-eye",parameter:"ParamEyeROpen",closed:0,open:1,anchor:0.65,exponent:1.3}
+]};
+for(const request of [{...headRequest,appearance},torso]){
   const projection=projectionCandidates(rig,request,geometryBackend.measure);
   apply(request.mode,projection.candidates.find(c=>c.id==="depth-1"));
 }

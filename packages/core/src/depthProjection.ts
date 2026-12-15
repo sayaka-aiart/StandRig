@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { validateAlphaReveal } from "./alphaReveal.js";
 import { resolveArtMesh } from "./artMesh.js";
 import type { TriangleKernel } from "./artMeshDistortion.js";
 import { identityMatrix, resolveRigFrame, transformMatrixPoint } from "./evaluator.js";
@@ -9,7 +10,7 @@ import { fitHeadProxy, type HeadProxyBounds } from "./headProxy.js";
 import type { ModelingOperation } from "./modelingOps.js";
 import { defaultParameterValues, facePitchUpSign, parameterDefinitionsForRig } from "./parameters.js";
 import { applySkinningToVertex } from "./skinning.js";
-import type { ParameterValues, RigArtMeshVertex, RigDocument, RigPart } from "./types.js";
+import type { ParameterValues, RigAlphaReveal, RigArtMeshVertex, RigDocument, RigPart } from "./types.js";
 
 type Point = {x:number; y:number};
 export interface ProjectionRequest {
@@ -24,6 +25,10 @@ export interface ProjectionRequest {
   cameraDistance?: number;
   combinedPartIds?: string[];
   depthOffsets?: Record<string, number>;
+  appearance?: {
+    shadePartIds?: string[];
+    reveals?: (RigAlphaReveal & {partId:string})[];
+  };
 }
 
 export function frameAt(rig: RigDocument, values: ParameterValues) {
@@ -111,6 +116,41 @@ export function projectDepth(p:Point, part:RigPart, bounds:HeadProxyBounds, requ
   return {x:cx+rx*scale,y:cy+ry*scale};
 }
 
+/** Appearance is opt-in. Compute shading for each depth alternative and keep
+ * aperture parameters explicit: an eyelid, iris or mask can have different axes. */
+function appearanceKeys(rig: RigDocument, request: ProjectionRequest, axes:[string,string],
+    xs:number[], ys:number[], depthScale:number, yaw:number, pitch:number) {
+  const {shadePartIds=[],reveals=[]}=request.appearance ?? {};
+  const operations:ModelingOperation[]=[];
+  const used=new Set<string>();
+  const target=(id:string,channel:"contourShade"|"alphaReveal")=>{
+    const part=rig.parts.find(p=>p.id===id);
+    if (!part?.assetId || !request.partIds.includes(id)) throw Error("Appearance needs a projected image: "+id);
+    if (part[channel] || used.has(channel+":"+id)) throw Error("Existing or duplicate "+channel+" is protected: "+id);
+    used.add(channel+":"+id);
+    return {partIds:[id]};
+  };
+  for (const id of shadePartIds) {
+    if (xs[1]!==0 || ys[1]!==0 || yaw<=0 || pitch<0) throw Error("Contour shading requires zero-centered axes and positive yaw");
+    const head=request.mode==="head", depth=depthScale*(request.depth??(head?0.34:0.22));
+    const strength=Math.min(0.85,depth*Math.sin(yaw*Math.PI/180)*2.8);
+    operations.push({id:"shade-"+id,name:"Projected contour",target:target(id,"contourShade"),
+      action:{type:"part-contour-shade",shade:{
+        color:"#af8191",width:Math.min(0.24,0.05+0.16*depth),strength,axisStrength:pitch?0.85:1,
+        yawParameter:axes[0],pitchParameter:axes[1],maxYaw:Math.max(-xs[0],xs[2]),maxPitch:Math.max(-ys[0],ys[2]),
+        ...(head && pitch>0 ? {profile:"cheek",upShadowStrength:Math.min(0.45,depth*Math.sin(pitch*Math.PI/180))} : {})
+      }}});
+  }
+  for(const {partId,...reveal} of reveals) {
+    const def=parameterDefinitionsForRig(rig).find(p=>p.id===reveal.parameter);
+    if (!def || !validateAlphaReveal(reveal) || reveal.closed<def.min || reveal.open>def.max)
+      throw Error("Invalid aperture range or parameter: "+partId);
+    operations.push({id:"reveal-"+partId,name:"Projected aperture",target:target(partId,"alphaReveal"),
+      action:{type:"part-alpha-reveal",reveal}});
+  }
+  return operations;
+}
+
 export function projectionCandidates(rig: RigDocument, request: ProjectionRequest, kernel?: TriangleKernel) {
   const head=request.mode==="head";
   if (!head && request.mode!=="body") throw Error("Expected head or body mode");
@@ -122,7 +162,7 @@ export function projectionCandidates(rig: RigDocument, request: ProjectionReques
   if (selected.reduce((n,p)=>n+p.mesh.vertices.length,0)>12000) throw Error("Split the projection into smaller selections");
   const axes: [string,string]=request.axes ?? (head?["ParamAngleX","ParamAngleY"]:["ParamBodyAngleX","ParamBodyAngleY"]);
   if (!Array.isArray(axes) || axes.length!==2 || axes[0]===axes[1]) throw Error("Two distinct projection axes required");
-  const operationCount=selected.reduce((sum,{part,mesh})=>sum+(combined.has(part.id)?9:0)+
+  const operationCount=(request.appearance?.shadePartIds?.length??0)+(request.appearance?.reveals?.length??0)+selected.reduce((sum,{part,mesh})=>sum+(combined.has(part.id)?9:0)+
     3*axes.filter(id=>!mesh.bindings?.some(b=>b.parameter===id)).length,0);
   if (operationCount>100) throw Error("More than 100 operations. Split this part selection using the same reference bounds");
   const definitions=parameterDefinitionsForRig(rig), defaults=defaultParameterValues(rig);
@@ -183,6 +223,7 @@ export function projectionCandidates(rig: RigDocument, request: ProjectionReques
       }
     }
     if (!operations.length) throw Error("Both axes are authored. Select a part for diagonal correction");
+    if(request.appearance)operations.push(...appearanceKeys(rig,request,axes,xs,ys,depthScale,yaw,pitch));
     const candidate=previewGeometry(rig,operations);
     for (const xi of [0,1,2]) for (const yi of [0,1,2]) {
       const frame=frameAt(candidate,values(xs[xi],ys[yi]));

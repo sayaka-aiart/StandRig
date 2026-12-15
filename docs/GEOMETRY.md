@@ -105,3 +105,13 @@ Rust のソースと Cargo.lock を同梱する。ビルド時に対象プラッ
 - center と span は可動側の幅に対する接続帯の中心と幅。横に接続するときは高さに対する割合。minOverlap と maxCorrection はステージ単位。過伸展防止のため移動上限は正面の可動側の長さの35%以内。
 - 正面・両端・各中間で2枚のアルファを個別に描画し、帯の各断面で最長の連続した不透明部分を測る。before / after の overlap が負のときは隙間、null は測定不能。covered は修正不要。review-coverage は元絵、表示、位置や接続帯の要確認。review-constraints は固定点や変形量も確認する。必要な描き足しを済ませてから再実行する。
 - correctable の候補は局所的な加算ブレンドシェイプ。固定点、既存キー、正面を保持する。合格後も他軸と組み合わせた最大姿勢の見た目を確認する。複数の離れた接触点はそれぞれ別に診断する。
+
+## 投影時の陰影と開閉範囲
+
+head / body の proposal に任意の appearance を付ける。対象は partIds に含めた画像のみ。既存の Contour Shade や Alpha Reveal は保護する。
+
+```json
+{"mode":"head","partIds":["head","left-eye"],"appearance":{"shadePartIds":["head"],"reveals":[{"partId":"left-eye","parameter":"ParamEyeLOpen","closed":0,"open":1,"exponent":1.3,"anchor":0.65}]}}
+```
+
+陰影は奥行きと投影角度に応じて候補ごとに計算する。正面がゼロの水平・垂直軸を使う。開閉は指定したパラメーターの closed から open までを使い、anchor は上端0から下端1。既にまぶたを変形で閉じている場合は二重に閉じないよう、目の中身やマスクなどに限定する。投影後は正面・斜め・瞬きの組み合わせを確認する。

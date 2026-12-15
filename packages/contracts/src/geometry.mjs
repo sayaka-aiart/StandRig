@@ -3,6 +3,11 @@ const id=z.string().min(1).max(512);
 const num=z.number().finite();
 const ids=z.array(id).min(1).max(16);
 const projection={
+  appearance:z.strictObject({
+    shadePartIds:ids.optional(),
+    reveals:z.array(z.strictObject({partId:id,parameter:id,closed:num,open:num,
+      exponent:num.positive().max(4),anchor:num.min(0).max(1).optional()})).min(1).max(16).optional()
+  }).optional(),
   partIds:ids, referencePartId:id.optional(), axes:z.tuple([id,id]).optional(),
   bounds:z.strictObject({left:num,top:num,width:num.positive(),height:num.positive()}).optional(),
   yawDegrees:num.min(-75).max(75).optional(),pitchDegrees:num.min(-75).max(75).optional(),
