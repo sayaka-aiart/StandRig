@@ -9,11 +9,11 @@ import type { RigDocument } from "./types.js";
 
 export interface JoinRequest {
   mode: "join";
-  region: "jaw-neck" | "neck-collar";
+  region: "jaw-neck" | "neck-collar" | "hair-root" | "back-hair" | "shoulder" | "arm" | "sleeve" | "wrist" | "garment" | "waist" | "thigh" | "knee";
   partId: string;
   referencePartId: string;
   parameter: string;
-  edge?: "top" | "bottom";
+  edge?: "top" | "bottom" | "left" | "right";
   center?: number;
   span?: number;
   minOverlap?: number;
@@ -37,8 +37,11 @@ function longestRun(opaque:(n:number)=>boolean) {
  * pose. Corrections are additive, leave rest unchanged and never invent artwork. */
 export async function joinCandidates(rig:RigDocument, publicDir:string, request:JoinRequest, kernel?:TriangleKernel) {
   const {partId,referencePartId,parameter,region,center=0.5,span=0.32}=request;
-  const edge=request.edge ?? (region==="jaw-neck"?"top":"bottom");
-  const sign=edge==="top"?-1:1;
+  const edge=request.edge ?? (region==="neck-collar"?"bottom":"top");
+  const horizontal=edge==="left" || edge==="right";
+  const sign=edge==="top" || edge==="left"?-1:1;
+  const normal=(p:{x:number;y:number})=>horizontal?p.x:p.y;
+  const tangent=(p:{x:number;y:number})=>horizontal?p.y:p.x;
   const {part,mesh,fixed}=geometryPart(rig,partId);
   const reference=rig.parts.find(p=>p.id===referencePartId);
   if (!reference?.assetId || reference===part || !part.assetId) throw Error("Choose two distinct textured parts");
@@ -59,26 +62,28 @@ export async function joinCandidates(rig:RigDocument, publicDir:string, request:
     if (!(Math.min(width,height)>0 && Number.isFinite(width+height))) throw Error("Collapsed connection mesh");
     const size=1.8*Math.max(width,height);
     const stageRect={x:x+(width-size)/2,y:y+(height-size)/2,width:size,height:size};
-    return {values,posed,points,stageRect,x,y,width,height,pixel:size/resolution};
+    return {values,posed,points,stageRect,origin:normal({x,y}),length:horizontal?width:height,
+      across:tangent({x,y}),breadth:horizontal?height:width,pixel:size/resolution};
   });
-  const minOverlap=request.minOverlap ?? Math.max(frames[0].pixel,frames[0].height*0.025);
-  const limit=Math.min(request.maxCorrection ?? frames[0].height*0.18,frames[0].height*0.35);
+  const minOverlap=request.minOverlap ?? Math.max(frames[0].pixel,frames[0].length*0.025);
+  const limit=Math.min(request.maxCorrection ?? frames[0].length*0.18,frames[0].length*0.35);
   if (!(minOverlap>0 && limit>0 && Number.isFinite(minOverlap+limit))) throw Error("Invalid overlap limits");
   async function measure(model:RigDocument,frame:typeof frames[number]){
-    const {values,stageRect,x,width,pixel}=frame;
+    const {values,stageRect,across,breadth,pixel}=frame;
     const draw=async(id:string)=>(await renderRigPixels(model,publicDir,{
       width:resolution,height:resolution,fitPadding:0,transparent:true,set:"single",stageRect,
       detail:"full",focusParts:false,partIds:[id],forceParts:false,values,physics:false,physicsTime:0,physicsSteps:0
     },assets)).image.data;
     const moving=await draw(partId), other=await draw(referencePartId);
-    const samples=Math.floor(width*span/pixel);
+    const samples=Math.floor(breadth*span/pixel);
     if(samples<3) throw Error("Join band too narrow to sample reliably");
     let overlap=Infinity, missing=0;
     for(let i=0;i<samples;i++){
-      const column=Math.floor((x+width*(center-span/2+span*(i+0.5)/samples)-stageRect.x)/pixel);
+      const column=Math.floor((across+breadth*(center-span/2+span*(i+0.5)/samples)-tangent(stageRect))/pixel);
       const run=(data:typeof moving)=>longestRun(j=>{
         const row=sign>0?j:resolution-1-j;
-        return data[(row*resolution+column)*4+3]>=128;
+        const index=horizontal ? column*resolution+row : row*resolution+column;
+        return data[index*4+3]>=128;
       });
       const a=run(moving), b=run(other);
       if (!a || !b || a.start>=b.end) { missing++; continue; }
@@ -101,18 +106,23 @@ export async function joinCandidates(rig:RigDocument, publicDir:string, request:
   const sets=[0.4,0.65,1].map(falloff=>{
     const operations:ModelingOperation[]=[];
     for (const input of extremes) {
-      const i=inputs.indexOf(input), {posed,points,y,height}=frames[i];
+      const i=inputs.indexOf(input), {posed,points,origin,length,across,breadth}=frames[i];
       const distance=Math.max(corrections[i],2*corrections[i-1]);
       if (!distance || distance>limit) continue;
       const id=["join",partId,referencePartId,parameter,edge,input].join("-");
       if(mesh.blendShapes?.some(b=>b.id===id)) throw Error("Existing join shape is protected: "+id);
       const offsets=posed.vertices.flatMap((v,j)=>{
         if(fixed.has(v.id))return [];
-        const p=points[j], fromTop=(p.y-y)/height;
-        const t=Math.max(0,1-(sign<0?fromTop:1-fromTop)/falloff);
-        if(!t)return [];
-        const delta=sign*distance*t*t*(3-2*t);
-        return [inverseDelta(v,posed.project,{x:p.x,y:p.y+delta})];
+        const p=points[j], along=(normal(p)-origin)/length;
+        const t=Math.max(0,1-(sign<0?along:1-along)/falloff);
+        // Feather laterally outside the contact band. Leave distant shoulder,
+        // wrist or garment vertices unchanged even on a single wide mesh.
+        const outside=Math.abs((tangent(p)-across)/breadth-center)-span/2;
+        const w=Math.min(1,Math.max(0,1-(outside-0.1)/0.2));
+        if(!t || !w)return [];
+        const delta=sign*distance*t*t*(3-2*t)*w*w*(3-2*w);
+        const target=horizontal ? {x:p.x+delta,y:p.y} : {x:p.x,y:p.y+delta};
+        return [inverseDelta(v,posed.project,target)];
       });
       if(offsets.length)operations.push({id,name:"Maintain "+region+" contact",target:{partIds:[partId]},
         action:{type:"artmesh-blend-shape",id,parameter,neutralInput:neutral,targetInput:input,offsets,additive:true,interpolation:"linear"}});

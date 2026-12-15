@@ -92,3 +92,16 @@ node scripts/benchmark-webgl.mjs "<Chrome または Edge の実行ファイル>"
 ## 依存関係と配布
 
 Rust のソースと Cargo.lock を同梱する。ビルド時に対象プラットフォームの依存パッケージ、許諾表記、選択したライセンス、バイナリの SHA-256 を `native/geometry/notices/dependencies.json` に記録する。ソース配布にはローカルで作ったネイティブバイナリを含めない。バイナリを別途配布する場合は対応する表記を添付し、依存変更時に再確認する。このモジュールの幾何計算と画像比較は独自実装で、外部の3Dエンジンには依存しない。
+
+## 接続部の補正
+
+`standrig_geometry_candidates` に次のような proposal を渡す。例の ID は合成モデル用。対象モデルで数値とパーツの役割を確認し、動かす側を partId、つなぎ先を referencePartId にする。
+
+```json
+{"mode":"join","region":"jaw-neck","partId":"neck","referencePartId":"head","parameter":"ParamAngleY","edge":"top","center":0.5,"span":0.32}
+```
+
+- region は `jaw-neck`、`neck-collar`、`hair-root`、`back-hair`、`shoulder`、`arm`、`sleeve`、`wrist`、`garment`、`waist`、`thigh`、`knee`。edge はステージ上の接続方向で top / bottom / left / right。既定は首から襟が bottom、それ以外が top。左右の肩・袖などは接続方向を指定する。
+- center と span は可動側の幅に対する接続帯の中心と幅。横に接続するときは高さに対する割合。minOverlap と maxCorrection はステージ単位。過伸展防止のため移動上限は正面の可動側の長さの35%以内。
+- 正面・両端・各中間で2枚のアルファを個別に描画し、帯の各断面で最長の連続した不透明部分を測る。before / after の overlap が負のときは隙間、null は測定不能。covered は修正不要。review-coverage は元絵、表示、位置や接続帯の要確認。review-constraints は固定点や変形量も確認する。必要な描き足しを済ませてから再実行する。
+- correctable の候補は局所的な加算ブレンドシェイプ。固定点、既存キー、正面を保持する。合格後も他軸と組み合わせた最大姿勢の見た目を確認する。複数の離れた接触点はそれぞれ別に診断する。

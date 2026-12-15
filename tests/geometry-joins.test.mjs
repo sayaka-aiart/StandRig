@@ -47,3 +47,23 @@ test("no forced stretching over missing art, no replacement of locked points",as
   const missing=await joinCandidates(rig,".",jaw);
   assert.ok(missing.needsArtworkReview && !missing.candidates.length);
 });
+
+test("joins support either sleeve and preserve distant vertices on the same mesh",async()=>{
+  for (const sign of [-1,1]) {
+    const rig=geometryWithSway(), n=rig.parts.find(p=>p.id==="neck"), b=rig.parts.find(p=>p.id==="body");
+    b.transform={...n.transform,x:n.transform.x+sign*20};
+    b.bindings=[];
+    move(rig,"body","x",sign*8);
+    const proposal={...jaw,region:"sleeve",referencePartId:b.id,edge:sign>0?"right":"left"};
+    for (const region of ["hair-root","back-hair","shoulder","arm","sleeve","wrist","garment","waist","thigh","knee"]) {
+      geometryRequestSchema.parse({proposal:{...proposal,region}});
+    }
+    const result=await joinCandidates(rig,".",proposal);
+    const best=result.candidates[0];
+    assert.ok(best.pass && result.before.at(-1).overlap<0 && best.after.at(-1).overlap>0);
+    const moved=best.operations[0].action.offsets;
+    assert.ok(moved.every(o=>Math.abs(o.y)<1e-6 && o.x*sign>0));
+    const outside=new Set(n.artMesh.vertices.filter(v=>v.v===0||v.v===1).map(v=>v.id));
+    assert.ok(!moved.some(o=>outside.has(o.vertexId)));
+  }
+});
