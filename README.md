@@ -20,6 +20,7 @@
 | --- | --- |
 | 素材の読み込み | パーツ分け済みPSDの画像レイヤー・位置・階層などを取り込む |
 | モデリング | MCP / HTTP APIから編集、試行、数値QA、確定、復元。AI操作には別途MCP対応クライアントが必要 |
+| 立体表現と描き足し支援 | [輪郭からの奥行き推定、遮蔽、接続部の不足範囲と補完候補](docs/GEOMETRY.md)をMCP / HTTP APIから検査。VRM不要 |
 | AI用変形 | smooth / relax / inflate / pinch / bend / contour-follow。ArtMesh以外のBlend Shapeにも対応（[APIと制限](docs/DEFORM.md)） |
 | 再生 | 透過再生ページ、スライダー・数値パラメータ入力、モーションJSON再生、ブラウザへのランタイム組み込み |
 | 表情・母音 | 表情と「あ・い・う・え・お・無音」の口形を登録・プレビューし、.srigへ保存。Live2Dの表情 `.exp3.json` と口形 `.motionsync3.json` を読み込み・書き出し（[使い方と互換範囲](docs/FACIAL.md)） |

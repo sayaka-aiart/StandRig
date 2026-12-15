@@ -1,3 +1,4 @@
+import { prepareExtension, validateExtension, type SourceArtwork } from "./artworkExtension.js";
 import { MAX_CLIP_MASK_PARTS } from "./mask.js";
 import { matchesPartTarget as matchesTarget, type ModelingOperationTarget } from "./modelingTarget.js";
 export type { ModelingOperationTarget } from "./modelingTarget.js";
@@ -189,7 +190,7 @@ function applyInterpolationOptions(binding: InterpolationOptions, options: Inter
   }
 }
 
-export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler> } = {}): ModelingOperationResult {
+export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler>; artwork?: ReadonlyMap<string, SourceArtwork> } = {}): ModelingOperationResult {
   validateOperation(operation);
   if (operation.action.type === "part-draw-order" && operation.action.binding != null) {
     const issues = drawOrderBindingIssues(operation.action.binding, new Set(parameterDefinitionsForRig(rig).map(p => p.id)));
@@ -277,6 +278,14 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
       if (!dryRun) {
         if (after === "normal") delete part.blendMode;
         else part.blendMode = after;
+      }
+    } else if (operation.action.type === "artwork-extend") {
+      const action=operation.action;
+      const replacement=prepareExtension(rig,part,action,options.artwork?.get(action.sourceAssetId));
+      result.changes.push({partId:part.id,path:"assetId",before:part.assetId,after:replacement.asset.id});
+      if(!dryRun){
+        rig.assets.push(replacement.asset);
+        Object.assign(part,replacement.part);
       }
     } else if (operation.action.type === "part-visibility") {
       const before = part.visible !== false;
@@ -918,6 +927,11 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
     throw new Error("Modeling operation requires a role, partId, or deformerId target");
   const action = operation.action;
   if (!action) throw new Error("Modeling operation requires an action");
+  if(action.type==="artwork-extend"){
+    if(target.partIds?.length!==1 || target.roles?.length || target.deformerIds?.length)throw Error("Choose one artwork target");
+    validateExtension(action);
+    return;
+  }
   if(action.type==="blend-shape-set"||action.type==="deform-brush")return;
   if (action.type === "part-draw-order") {
     if (typeof action.drawOrder !== "number" || !Number.isFinite(action.drawOrder)) throw new Error("part-draw-order drawOrder must be finite");

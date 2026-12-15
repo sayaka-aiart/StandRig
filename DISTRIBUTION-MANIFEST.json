@@ -71,8 +71,8 @@
     {
       "path": "README.md",
       "normalization": "lf",
-      "bytes": 26310,
-      "sha256": "b48452b4a2d292d3942e0cc430cdc8b5677948ac464343c815e5d9e16fb559a1"
+      "bytes": 26493,
+      "sha256": "22f38ba2a8562304ad10121cd966bf85c174d875139c9b9db72e005230c3a751"
     },
     {
       "path": "SECURITY.md",
@@ -209,8 +209,8 @@
     {
       "path": "apps/service/src/application/modelingService.ts",
       "normalization": "lf",
-      "bytes": 11656,
-      "sha256": "880ce3e10b879693c26e14578d3a2e782e556de2f808a34966811cae9151b3d0"
+      "bytes": 12981,
+      "sha256": "0ba2aa53a4a969d476e5a361be68165d071cad40159224cb2a1d8394297a38a9"
     },
     {
       "path": "apps/service/src/application/modelingSupport.ts",
@@ -335,8 +335,8 @@
     {
       "path": "apps/service/src/routes/modelingRoutes.ts",
       "normalization": "lf",
-      "bytes": 77146,
-      "sha256": "2094ff4959b3a565e12a6b63be1840672d86f632a79153434d3b78cc5b7fa311"
+      "bytes": 77549,
+      "sha256": "d4826ba2f4383a6aadcd5e14acfff462f63546708d1b4b077ae7a3a84ee5501a"
     },
     {
       "path": "apps/service/src/routes/rigRoutes.ts",
@@ -371,8 +371,8 @@
     {
       "path": "docs/API.md",
       "normalization": "lf",
-      "bytes": 16396,
-      "sha256": "df484dea123bd72ee9721038d1011a3bc1f77523433be23cdab4705b882bcd72"
+      "bytes": 16425,
+      "sha256": "a218c79075ac41166fe148367b1f84f19aaeee7a15efbfcfc56d918b03dc883d"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -407,8 +407,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 13323,
-      "sha256": "ecd371a2247e8a5fa84ebb90955ec8b9e29d16f1885d9a960bb3a796b6d9884f"
+      "bytes": 19067,
+      "sha256": "0724ea91ab95454bb2083d4e2e7a01d0c5e4c69755096789de4cb93d82444f76"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -431,8 +431,8 @@
     {
       "path": "docs/OPERATIONS.md",
       "normalization": "lf",
-      "bytes": 5975,
-      "sha256": "f8af89efe01fde7f629f6780b0fc48015626e447a401ac5a6355526a9fe59211"
+      "bytes": 6151,
+      "sha256": "a262e807f8139d783aed54c0434d9e7c2aed8601742236e452b5bd4b81b0688c"
     },
     {
       "path": "docs/PERFORMANCE.md",
@@ -474,7 +474,7 @@
       "path": "docs/api-routes.json",
       "normalization": "lf",
       "bytes": 29700,
-      "sha256": "a4964d471b6ec42738c181c0bc4bc8d9ae457e52ab37512994fd52d2f41e0090"
+      "sha256": "ccb24f9e25bb11a466baef923977fc2b9e8ee68dadd5b2572d0d04a4a453d5f1"
     },
     {
       "path": "docs/images/NOTICE.md",
@@ -491,8 +491,8 @@
     {
       "path": "docs/openapi.json",
       "normalization": "lf",
-      "bytes": 824072,
-      "sha256": "66b92c47ec306238b2b26a926f1854280237d930aae33cb86313711b46362e03"
+      "bytes": 835644,
+      "sha256": "47a3cefb76ad7822dda0c1ca0f2fa74283c379028c264eb3f3e7e30ab499cf59"
     },
     {
       "path": "examples/agent-client.mjs",
@@ -833,20 +833,20 @@
     {
       "path": "packages/contracts/src/geometry.d.ts",
       "normalization": "lf",
-      "bytes": 649,
-      "sha256": "14a071a3c8adca13bd02b1feccacf88eb4fb460e3e6ef374fda3fec7e00eb065"
+      "bytes": 744,
+      "sha256": "dd9a0b8b13516f24b53e8da60f55e8290cdc5e711a32dc0c3e1f4c54a35386a3"
     },
     {
       "path": "packages/contracts/src/geometry.mjs",
       "normalization": "lf",
-      "bytes": 2263,
-      "sha256": "fecc684fa5a487f74381442e2408dd94c8379b31af7c1a0ce8daab2af75e2481"
+      "bytes": 2706,
+      "sha256": "17fad9551af917f8dc26cfa9fdbda170ee3c078d59ff055ce38fa05e6a2348e9"
     },
     {
       "path": "packages/contracts/src/index.d.ts",
       "normalization": "lf",
-      "bytes": 6582,
-      "sha256": "d81566d0e8e62c1bc139fff55effc0272669ef2fcc49b101ff9c876676b3844b"
+      "bytes": 6722,
+      "sha256": "9c2cd18f4459e041806c7103ac1f38add150cc731ebb9af4c5a5ba25c8375a00"
     },
     {
       "path": "packages/contracts/src/legacyPolicy.mjs",
@@ -857,8 +857,8 @@
     {
       "path": "packages/contracts/src/operations.mjs",
       "normalization": "lf",
-      "bytes": 42522,
-      "sha256": "333364ca86844d2ab2b6b7ba18350c5ddc909eae2491478db746b489ec870adf"
+      "bytes": 42906,
+      "sha256": "4a4c5b49585906272b302d3db1bd1ab1acc8a7fb0592d365da6f7860e4304c69"
     },
     {
       "path": "packages/core/package.json",
@@ -945,6 +945,12 @@
       "sha256": "550eaa22d3dee33943e65972e974b9369f274eb2bb660e1d55314da37eeae1b5"
     },
     {
+      "path": "packages/core/src/artworkExtension.ts",
+      "normalization": "lf",
+      "bytes": 8944,
+      "sha256": "29c66502fa969f4234ef07abdd2c922358265eb8cf632e24c096849a89fe3dac"
+    },
+    {
       "path": "packages/core/src/assetManifest.ts",
       "normalization": "lf",
       "bytes": 4368,
@@ -983,8 +989,8 @@
     {
       "path": "packages/core/src/contourShade.ts",
       "normalization": "lf",
-      "bytes": 12224,
-      "sha256": "84dd67442d29ebeee05a8bf02a609b721f97876b6c0854e7b54964151b13f163"
+      "bytes": 13094,
+      "sha256": "8c5e9df9a18a9e9636b874626cec601b194ce0e93117278fc31ffd8122c94c31"
     },
     {
       "path": "packages/core/src/correspondenceSolver.ts",
@@ -1025,8 +1031,8 @@
     {
       "path": "packages/core/src/depthProjection.ts",
       "normalization": "lf",
-      "bytes": 14443,
-      "sha256": "2582952b968cc9874c3b2be63f16164c0acf58d95c29d660deec513504d0df2d"
+      "bytes": 14616,
+      "sha256": "f2fadea3c1bd9e0ac55ad2e84ea558e54360ffa9951403f697e595c4bafd3725"
     },
     {
       "path": "packages/core/src/detailRegions.ts",
@@ -1063,6 +1069,12 @@
       "normalization": "lf",
       "bytes": 9644,
       "sha256": "9c62444b23377e053fc5c46404246fe952b99cbe88adda2d9c668d8d2cdaf0f9"
+    },
+    {
+      "path": "packages/core/src/extensionCandidates.ts",
+      "normalization": "lf",
+      "bytes": 9536,
+      "sha256": "a6e9f8da1eb2461248b1dbfedb13e16392736bea2ade6cbdd321062de9ee94b3"
     },
     {
       "path": "packages/core/src/facial.ts",
@@ -1181,8 +1193,8 @@
     {
       "path": "packages/core/src/joinCandidates.ts",
       "normalization": "lf",
-      "bytes": 10913,
-      "sha256": "fe9a62832e5ee879a488a16b5d2e65037439423450627de6c7ee8a18edd7ecaf"
+      "bytes": 12082,
+      "sha256": "c08646182f0f7b80fe7d649ca79429d491048e52a119b8ddae4e2b02866cd3a3"
     },
     {
       "path": "packages/core/src/joinQa.ts",
@@ -1241,8 +1253,8 @@
     {
       "path": "packages/core/src/modelingOps.ts",
       "normalization": "lf",
-      "bytes": 76189,
-      "sha256": "eac0b9ce329684b8b6ca3a02f931a56b94511b8847e26148322063956146fb47"
+      "bytes": 76971,
+      "sha256": "a25623a6e569f6672fdc0f5553821d977becba68866a20c3bbf57a9a1c0c435e"
     },
     {
       "path": "packages/core/src/modelingTarget.ts",
@@ -1301,8 +1313,8 @@
     {
       "path": "packages/core/src/operationRegistry.ts",
       "normalization": "lf",
-      "bytes": 5670,
-      "sha256": "ce96467ee4f4fef7d241f81d307b33b4577f7882dff8e108ea79faa9ececd2a2"
+      "bytes": 5837,
+      "sha256": "c4d1b848b4521fdac59f8932b12f5236dc3a0d2d74b521ff31750da765d51a60"
     },
     {
       "path": "packages/core/src/packedRig.ts",
@@ -1439,8 +1451,8 @@
     {
       "path": "packages/core/src/serverRenderer.ts",
       "normalization": "lf",
-      "bytes": 47011,
-      "sha256": "48d318d9c59f20a61e0c4d08a13bd4480f73650555ad1fcc084bf6e967840ada"
+      "bytes": 47178,
+      "sha256": "5fea0a4239eed8c8dc960aeed17f3d372cbd9ace296e8f92b3aba3833a7dcfb0"
     },
     {
       "path": "packages/core/src/shadowSeparation.ts",
@@ -1477,6 +1489,18 @@
       "normalization": "lf",
       "bytes": 6206,
       "sha256": "fe22ec06aeeac8402c48c58df2312ea152ece87317b817ae7852e983f242eacd"
+    },
+    {
+      "path": "packages/core/src/surfaceFit.ts",
+      "normalization": "lf",
+      "bytes": 9061,
+      "sha256": "b0ed48141ae106ea34fbc5c1d1372762ce61fc18999f00dd949676e9f3e2b7d0"
+    },
+    {
+      "path": "packages/core/src/surfaceProjection.ts",
+      "normalization": "lf",
+      "bytes": 17324,
+      "sha256": "d2936dc562d5f479924cd4656b394a8a9aa69d59988dfb0235efca27dfb4a28f"
     },
     {
       "path": "packages/core/src/swayCandidates.ts",
@@ -1523,8 +1547,8 @@
     {
       "path": "packages/core/src/types.ts",
       "normalization": "lf",
-      "bytes": 26855,
-      "sha256": "65b366990d4de6eb05681a0484fbe6292d1b55bc380e9ae87a71344cabe7f712"
+      "bytes": 26864,
+      "sha256": "3e4ed66174e815b5643d4dc5ec8aed27430610a560896f4d6fddacea65025117"
     },
     {
       "path": "packages/core/src/warp.ts",
@@ -1565,8 +1589,8 @@
     {
       "path": "packages/mcp/src/server.mjs",
       "normalization": "lf",
-      "bytes": 12833,
-      "sha256": "438f441b08c5038350b1cc6d8932fe9c76801a109eeb449794a449851085397a"
+      "bytes": 12922,
+      "sha256": "24ddd2661c3f99c15cbd8676883a952923e015564d2492962b198d5da036c0fe"
     },
     {
       "path": "packages/runtime/package.json",
@@ -1625,8 +1649,8 @@
     {
       "path": "packages/runtime/src/renderer.ts",
       "normalization": "lf",
-      "bytes": 91289,
-      "sha256": "280ec9f5b6a9ce0e88695f3137cbab59474ae36aa9355f07849c9192db63bc04"
+      "bytes": 92809,
+      "sha256": "9be5a92763c46ab2ce57652e181c9c4be89511eceeda00926674c2e00c9befa0"
     },
     {
       "path": "packages/runtime/src/webglFrame.ts",
@@ -1755,6 +1779,12 @@
       "sha256": "cc9869efdf98548ec1cc37a706ddaf4bfa87f9bf16c23934e0d5acc00ed410bd"
     },
     {
+      "path": "scripts/verify-surfaces.mjs",
+      "normalization": "lf",
+      "bytes": 5289,
+      "sha256": "a66ec90e97cfc1c2b860fa33b36f49c73376980284c31cd279fc5a0e6cd5ca22"
+    },
+    {
       "path": "scripts/visual-check.mjs",
       "normalization": "lf",
       "bytes": 1185,
@@ -1789,6 +1819,12 @@
       "normalization": "lf",
       "bytes": 6488,
       "sha256": "07d8092f9a9a8f790cbf681d854b334a428ae4f3e450df46bb3bc3f7ac1a8640"
+    },
+    {
+      "path": "tests/artwork-extension.test.mjs",
+      "normalization": "lf",
+      "bytes": 8294,
+      "sha256": "669343e36a2aac47a93a06813a92bf71934f3dc0cc5066ec299a224bd9ced642"
     },
     {
       "path": "tests/bridge.test.mjs",
@@ -1871,14 +1907,14 @@
     {
       "path": "tests/geometry-service.test.mjs",
       "normalization": "lf",
-      "bytes": 5893,
-      "sha256": "79775939adb7b59a9b19f1000eeeee3d39ef0a69ac71455c7f92380fbfe8d018"
+      "bytes": 6142,
+      "sha256": "09a680af1c8a9b9d31210d0dcc59b564c1da89d2641a5dc667baffeb8509e775"
     },
     {
       "path": "tests/integration.test.mjs",
       "normalization": "lf",
       "bytes": 18191,
-      "sha256": "2023b20a6347ed84dfe218fe74c301c638c06ba77bdf979b9c2912f84a01996b"
+      "sha256": "4d520f6ab648b66ef52b79a8de66e44150b766e1c70411eec7029d369c5cb26a"
     },
     {
       "path": "tests/large-model-ownership.test.mjs",
@@ -1967,8 +2003,8 @@
     {
       "path": "tests/part-appearance.test.mjs",
       "normalization": "lf",
-      "bytes": 8832,
-      "sha256": "38add58904a1fbb73a495afd9cbcefee99e004216975ef3decee1ef7a09b141d"
+      "bytes": 9481,
+      "sha256": "170f662fe82333cfe842b0790db13ce0b986fd8d6e786c819e07caf322be393a"
     },
     {
       "path": "tests/pendulum-physics.test.mjs",
@@ -2079,6 +2115,12 @@
       "sha256": "4ef259e14ce9a55ec6d60942b1685b8af5ff4b66a7974160e67045d652cb425d"
     },
     {
+      "path": "tests/surface-projection.test.mjs",
+      "normalization": "lf",
+      "bytes": 9288,
+      "sha256": "e16d64428e2fe10976eb17a4eb83227f64e2b5897a6d0e115ddc7950c59c7363"
+    },
+    {
       "path": "tests/target-constraints.test.mjs",
       "normalization": "lf",
       "bytes": 4009,
@@ -2118,7 +2160,7 @@
       "path": "tests/write-contract.test.mjs",
       "normalization": "lf",
       "bytes": 13727,
-      "sha256": "314aa57790c356c8be74b22a8dd8efb3529ac095f588667920aeb7fe888e0446"
+      "sha256": "d3cb69b1d40cc7cd99cc5637999aa0f124ba9973e7d7f0511fbc7f6f3332be6a"
     },
     {
       "path": "tsconfig.json",

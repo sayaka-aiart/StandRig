@@ -1,3 +1,5 @@
+import { loadRenderAssets } from '@standrig/core/serverRenderer';
+import type { SourceArtwork } from '@standrig/core/artworkExtension';
 import { qaSchema, transactionSchema } from '@standrig/contracts';
 import { summarizeRig, validateRig } from '@standrig/core/inspect';
 import { migrateRigDocument } from '@standrig/core/migration';
@@ -73,6 +75,8 @@ export class ModelingService {
         if (expectedRevision !== revisionBefore)
             throw new ApplicationError(409, 'revision mismatch', { revisionBefore, summary: summarizeRig(current) });
         let candidate: RigDocument;
+        const artwork = new Map<string,SourceArtwork>();
+        const extensionHashes = new Map<string,string>();
         const operationResults = [];
         const operationGateIssues: ReturnType<typeof modelingOperationGateIssues> = [];
         let artMeshSampler;
@@ -91,10 +95,22 @@ export class ModelingService {
             for (const operation of operations)
                 if (operation.action.type === 'role-confirm')
                     executeModelingOperation(samplerRig, operation, { dryRun: false });
+            const extensions=operations.flatMap(o=>o.action.type==="artwork-extend"?[o.action]:[]);
+            if(extensions.length){
+                const assets=await loadRenderAssets(current,this.context.publicDir);
+                for(const action of extensions){
+                    const source=assets.get(action.sourceAssetId);
+                    if(!source)throw new ApplicationError(400,"Missing extension source");
+                    const pixelHash=assetHash(new Uint8Array(source.image.data.buffer,source.image.data.byteOffset,source.image.data.byteLength));
+                    if(pixelHash!==action.pixelHash)throw new ApplicationError(409,"Artwork has changed");
+                    if(source.externalDigest)extensionHashes.set(action.sourceAssetId,source.externalDigest);
+                    artwork.set(action.sourceAssetId,{image:source.image,pixelHash});
+                }
+            }
             const loaded = await loadArtMeshAlphaSamplers(samplerRig, this.context.publicDir, operations);
             artMeshSampler = { requiredAssetIds: loaded.requiredAssetIds, loadedAssetIds: loaded.loadedAssetIds, skipped: loaded.skipped };
             for (const operation of operations)
-                operationResults.push(executeModelingOperation(candidate, operation, { dryRun: false, assetAlphaSamplers: loaded.samplers }));
+                operationResults.push(executeModelingOperation(candidate, operation, { dryRun: false, assetAlphaSamplers: loaded.samplers, artwork }));
             operationGateIssues.push(...modelingOperationGateIssues(operations, operationResults));
         }
         const validation = validateRig(candidate);
@@ -106,7 +122,7 @@ export class ModelingService {
                 try {
                     const bytes = await pngBytes(asset, this.context.publicDir);
                     if (kind !== "operations" || !asset.sha256) decodeTexturePng(bytes);
-                    if (!asset.src.startsWith('data:')) externalHashes.set(asset.id, assetHash(bytes));
+                    if (!asset.src.startsWith('data:')) externalHashes.set(asset.id, extensionHashes.get(asset.id) ?? assetHash(bytes));
                 } catch (error) {
                     validation.issues.push({ severity:'error', code:'invalid-png-asset', path:`assets[${index}].src`, message:`Asset ${asset.id}: ${String(error)}` });
                     validation.errorCount++;
@@ -121,7 +137,9 @@ export class ModelingService {
         // Restoring a known checkpoint may intentionally return to an empty/unrigged model.
         const passed = validation.ok && (kind === 'restore' || physicsSafety.pass) && (qa?.ok ?? true) && !(artMeshSampler?.skipped.length) && !operationGateIssues.length;
         // Prepare deterministic external references for both dry-run and commit; no files yet.
-        const importedAssets = (kind==='import'||kind==='restore') && passed ? await externalizeRigAssets(candidate,'/assets',{owned:true}) : undefined;
+        const importedAssets = (kind==='import'||kind==='restore'||artwork.size) && passed
+            ? await externalizeRigAssets(artwork.size ? {...candidate,assets:candidate.assets.slice(current.assets.length)} : candidate,'/assets',{owned:true})
+            : undefined;
         const evidence = { revisionBefore, operationResults, operationGateIssues, validation, physicsSafety, qa, artMeshSampler, summary: summarizeRig(candidate) };
         if (commit && !passed)
             throw new ApplicationError(422, 'transaction gate failed', { ...evidence, committed: false });

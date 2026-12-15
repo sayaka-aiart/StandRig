@@ -5,6 +5,7 @@ import type { BindingProperty,ParameterCurve,ParameterDefinition,ParameterInterp
 
 /** Authoritative action definitions. Registry keys must equal their type literals. */
 export interface ModelingActionRegistry {
+  "artwork-extend": { type: "artwork-extend"; sourceAssetId: string; pixelHash: string; edge: "top" | "bottom" | "left" | "right"; start: number; lengths: number[] };
   "facial-presets-set": { type: "facial-presets-set"; presets: FacialPresets | null };
   "blend-shape-set": { type: "blend-shape-set"; shape: ExtendedBlendShape };
   "deform-brush": { type: "deform-brush"; brush: DeformBrush };

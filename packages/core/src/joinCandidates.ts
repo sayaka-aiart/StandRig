@@ -23,6 +23,18 @@ export interface JoinRequest {
 
 const resolution=256;
 
+export interface JoinExposure {
+  points:{x:number;y:number}[];
+  edge:NonNullable<JoinRequest["edge"]>;
+  gaps:{x:number;y:number;dx:number;dy:number;pixel:number}[];
+}
+export interface JoinInspection {
+  onPose?:(pose:JoinExposure)=>void;
+  /** Reuse the exact measurement band and crop after padding has changed the mesh. */
+  measurementRig?:RigDocument;
+  assets?:Awaited<ReturnType<typeof loadRenderAssets>>;
+}
+
 // Ignore disconnected specks and transparent padding. A silhouette's bounding box
 // alone cannot distinguish a real join from a gap between two alpha islands.
 function longestRun(opaque:(n:number)=>boolean) {
@@ -36,7 +48,7 @@ function longestRun(opaque:(n:number)=>boolean) {
 
 /** Measure the rendered alpha at the joint in a fixed stage-space crop at each
  * pose. Corrections are additive, leave rest unchanged and never invent artwork. */
-export async function joinCandidates(rig:RigDocument, publicDir:string, request:JoinRequest, kernel?:TriangleKernel) {
+export async function joinCandidates(rig:RigDocument, publicDir:string, request:JoinRequest, kernel?:TriangleKernel, inspect?:JoinInspection) {
   const {partId,referencePartId,parameter,region,center=0.5}=request;
   const span=request.span ?? (region==="jaw-neck" || region==="neck-collar" ? 0.6 : 0.32);
   const edge=request.edge ?? (region==="neck-collar"?"bottom":"top");
@@ -64,11 +76,13 @@ export async function joinCandidates(rig:RigDocument, publicDir:string, request:
   const poses=samples.map(values=>({...defaults,...values}));
   const anchors=rows.flatMap((row,i)=>row.every((v,j)=>dimensions[j].indexOf(v)%2===0)?[i]:[]);
   const layerId=JSON.stringify(["join",partId,referencePartId,edge,...[...axes].sort()]);
-  if(axes.length>1 && mesh.multiBindings?.some(b=>b.layerId===layerId)) throw Error("Existing join grid is protected");
+  if(!inspect && axes.length>1 && mesh.multiBindings?.some(b=>b.layerId===layerId)) throw Error("Existing join grid is protected");
   if(poses.length*mesh.vertices.length>1200000)throw Error("Split this join into smaller axis selections");
-  const assets=await loadRenderAssets(rig,publicDir);
+  const assets=inspect?.assets??await loadRenderAssets(rig,publicDir);
+  const basis=inspect?.measurementRig??rig;
+  const measured=basis===rig?part:geometryPart(basis,partId).part;
   const frames=poses.map(values=>{
-    const posed=projector(rig,part,frameAt(rig,values));
+    const posed=projector(basis,measured,frameAt(basis,values));
     const points=posed.vertices.map(posed.project);
     const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
     const x=Math.min(...xs), y=Math.min(...ys), width=Math.max(...xs)-x, height=Math.max(...ys)-y;
@@ -94,6 +108,7 @@ export async function joinCandidates(rig:RigDocument, publicDir:string, request:
     for(let i=3;i<moving.length;i+=4) if(moving[i]>=128 && other[i]>=128) contactPixels++;
     const samples=Math.floor(breadth*span/pixel);
     if(samples<3) throw Error("Join band too narrow to sample reliably");
+    const gaps:JoinExposure["gaps"]=[];
     let overlap=Infinity, missing=0;
     for(let i=0;i<samples;i++){
       const column=Math.floor((across+breadth*(center-span/2+span*(i+0.5)/samples)-tangent(stageRect))/pixel);
@@ -104,8 +119,16 @@ export async function joinCandidates(rig:RigDocument, publicDir:string, request:
       });
       const a=run(moving), b=run(other);
       if (!a || !b || a.start>=b.end) { missing++; continue; }
-      overlap=Math.min(overlap,(Math.min(a.end,b.end)-Math.max(a.start,b.start))*pixel);
+      const width=(Math.min(a.end,b.end)-Math.max(a.start,b.start))*pixel;
+      overlap=Math.min(overlap,width);
+      if(inspect?.onPose && width<minOverlap){
+        const edgeAt=sign>0?a.end-.5:resolution-a.end+.5;
+        const amount=sign*(minOverlap-width+pixel);
+        gaps.push({x:stageRect.x+pixel*(horizontal?edgeAt:column+.5),y:stageRect.y+pixel*(horizontal?column+.5:edgeAt),
+          dx:horizontal?amount:0,dy:horizontal?0:amount,pixel});
+      }
     }
+    inspect?.onPose?.({points:frame.points,edge,gaps});
     return {input:values[parameter],...(axes.length>1?{inputs:Object.fromEntries(axes.map(id=>[id,values[id]]))}:{}),overlap:missing?null:overlap,missing,samples,contactPixels};
   }
   const scan=async(model:RigDocument)=>{
@@ -117,6 +140,7 @@ export async function joinCandidates(rig:RigDocument, publicDir:string, request:
   const corrections=before.map(({overlap},i)=>overlap===null ? Infinity :
     overlap>=minOverlap ? 0 : minOverlap-overlap+frames[i].pixel);
   const base={region,axes,partId,referencePartId,edge,minOverlap,maxCorrection:limit,protectedCount:fixed.size,before};
+  if(inspect)return {...base,status:"measured",needsArtworkReview:corrections.some(v=>v>0),candidates:[]};
   if (corrections[0]>0 || corrections.some(n=>n>limit))
     return {...base,status:"review-coverage",needsArtworkReview:true,candidates:[]};
   if (corrections.every(n=>n===0)) return {...base,status:"covered",needsArtworkReview:false,candidates:[]};

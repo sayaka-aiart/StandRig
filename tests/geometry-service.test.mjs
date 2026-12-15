@@ -73,7 +73,10 @@ test("geometry API returns bounded summaries, enforces revision and supports tra
     assert.equal((await propose({proposal:orderRequest,expectedRevision:"stale"})).status,409);
     assert.equal((await propose({proposal:orderRequest,candidateId:"occlusion"})).status,400);
     const join={mode:"join",region:"jaw-neck",partId:"neck",referencePartId:"head",parameter:"ParamAngleY"};
-    for(const proposal of [join,{...join,additionalParameters:["ParamBodyAngleX"]},orderRequest,swayRequest,bodyRequest,headRequest,{mode:"handles",partId:"head",parameter:"ParamAngleY",input:-30,handles:[{vertexId:"v-4-4",x:3,y:1}]}]) {
+    const surface={mode:"head",partIds:headRequest.partIds,surface:{occlusion:true}};
+    assert.equal((await propose({proposal:surface})).status,400); // The parent already turns on AngleY.
+    for(const proposal of [join,{...join,additionalParameters:["ParamBodyAngleX"]},orderRequest,swayRequest,bodyRequest,headRequest,
+      {...surface,surface:{occlusion:true,compose:true}},{mode:"handles",partId:"head",parameter:"ParamAngleY",input:-30,handles:[{vertexId:"v-4-4",x:3,y:1}]}]) {
       const request=geometryRequestSchema.parse({proposal,expectedRevision:revision});
       const result=await propose(request);
       assert.equal(result.status,200,JSON.stringify(result.data).slice(0,350));

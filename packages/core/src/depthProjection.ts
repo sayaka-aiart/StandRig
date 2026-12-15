@@ -16,6 +16,7 @@ type Point = {x:number; y:number};
 export interface ProjectionRequest {
   mode: "head" | "body";
   partIds: string[];
+  surface?: import("./surfaceFit.js").SurfaceOptions;
   bounds?: HeadProxyBounds;
   referencePartId?: string;
   axes?: [string, string];
@@ -118,7 +119,7 @@ export function projectDepth(p:Point, part:RigPart, bounds:HeadProxyBounds, requ
 
 /** Appearance is opt-in. Compute shading for each depth alternative and keep
  * aperture parameters explicit: an eyelid, iris or mask can have different axes. */
-function appearanceKeys(rig: RigDocument, request: ProjectionRequest, axes:[string,string],
+export function appearanceKeys(rig: RigDocument, request: ProjectionRequest, axes:[string,string],
     xs:number[], ys:number[], depthScale:number, yaw:number, pitch:number) {
   const {shadePartIds=[],reveals=[]}=request.appearance ?? {};
   const operations:ModelingOperation[]=[];
@@ -152,6 +153,7 @@ function appearanceKeys(rig: RigDocument, request: ProjectionRequest, axes:[stri
 }
 
 export function projectionCandidates(rig: RigDocument, request: ProjectionRequest, kernel?: TriangleKernel) {
+  if (request.surface) throw Error("Inferred surfaces require surfaceProjectionCandidates and source artwork");
   const head=request.mode==="head";
   if (!head && request.mode!=="body") throw Error("Expected head or body mode");
   const ids=request.partIds;

@@ -552,7 +552,9 @@ function drawArtMeshTriangle(
     [b, c] = [c, b];
     area = -area;
   }
-  const coverage = expandTriangleForCoverage([a, b, c]);
+  // A shared edge must contribute only once to a fading mesh. Pixel-centre
+  // rasterization already has an exact top-left ownership rule.
+  const coverage = opacity < 1 ? [a, b, c] : expandTriangleForCoverage([a, b, c]);
   const minX = clampInteger(Math.floor(Math.min(...coverage.map((point) => point.x))) - 1, 0, target.width);
   const maxX = clampInteger(Math.ceil(Math.max(...coverage.map((point) => point.x))) + 1, 0, target.width);
   const minY = clampInteger(Math.floor(Math.min(...coverage.map((point) => point.y))) - 1, 0, target.height);

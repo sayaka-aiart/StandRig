@@ -165,6 +165,7 @@ export class RigRuntime {
   private physicsState = new Map<string, PhysicsValue>();
   private lastFrameTime = performance.now();
   private previousPhysicsInputs?: ParameterValues;
+  private opacityLayer?: HTMLCanvasElement;
   private clippingLayers: Array<HTMLCanvasElement | undefined> = [undefined, undefined];
   private clippingLayerAllocations = 0;
   private compositeLayers: HTMLCanvasElement[] = [];
@@ -188,7 +189,7 @@ export class RigRuntime {
   resumeClock() { this.lastFrameTime = performance.now(); this.previousPhysicsInputs = undefined; }
   resetPhysics() { this.physicsState.clear(); this.resumeClock(); }
 
-  dispose() { this.webglMeshRenderer?.dispose(); this.webglMeshRenderer = undefined; this.webglFrameRenderer?.dispose(); this.webglFrameRenderer = undefined; this.evaluationCache = undefined; }
+  dispose() { this.opacityLayer = undefined; this.webglMeshRenderer?.dispose(); this.webglMeshRenderer = undefined; this.webglFrameRenderer?.dispose(); this.webglFrameRenderer = undefined; this.evaluationCache = undefined; }
 
   async setRig(rig: RigDocument) {
     this.dispose();
@@ -1018,7 +1019,8 @@ export class RigRuntime {
     const sourceImage = this.resolveRevealImage(part, coloredImage, size.width, size.height, params);
     const shape = this.resolvePartShape(part, partState, size, computed, params, baseMatrix, skinningTransforms, glueStitch);
     const { left, top, warp, mesh: artMesh, project, sharedGrid, stitchOffsets, hasSharedWarp } = shape;
-    const geometry=webglMeshRenderer||onBounds?buildWebGLPartGeometry(shape):undefined;
+    const flatten = ctx.globalAlpha < 1 && !!(artMesh || hasWarpEffect(warp) || hasSharedWarp);
+    const geometry=webglMeshRenderer||onBounds||flatten?buildWebGLPartGeometry(shape):undefined;
     if(onBounds&&geometry?.vertices.length){
       const xs=geometry.vertices.map(p=>p.x),ys=geometry.vertices.map(p=>p.y),x=Math.floor(Math.min(...xs))-2,y=Math.floor(Math.min(...ys))-2;
       onBounds({x,y,width:Math.ceil(Math.max(...xs))+2-x,height:Math.ceil(Math.max(...ys))+2-y});
@@ -1030,13 +1032,43 @@ export class RigRuntime {
         return;
       }
     }
-    if (artMesh) {
-      drawArtMesh(ctx, sourceImage as HTMLImageElement, left, top, size.width, size.height, artMesh, warp, project, stitchOffsets);
-    } else if (hasWarpEffect(warp) || hasSharedWarp) {
-      drawWarpedImage(ctx, sourceImage as HTMLImageElement, left, top, size.width, size.height, warp, project, sharedGrid);
-    } else {
-      ctx.drawImage(sourceImage, left, top, size.width, size.height);
-    }
+    const paint = (target: CanvasRenderingContext2D) => {
+      if (artMesh) {
+        drawArtMesh(target, sourceImage as HTMLImageElement, left, top, size.width, size.height, artMesh, warp, project, stitchOffsets);
+      } else if (hasWarpEffect(warp) || hasSharedWarp) {
+        drawWarpedImage(target, sourceImage as HTMLImageElement, left, top, size.width, size.height, warp, project, sharedGrid);
+      } else {
+        target.drawImage(sourceImage, left, top, size.width, size.height);
+      }
+    };
+    if (flatten && geometry) {
+      // Canvas clips overlap slightly to hide antialiasing seams. Blend the
+      // finished part once so its opacity doesn't build up along every edge.
+      let x=ctx.canvas.width,y=ctx.canvas.height,right=0,bottom=0;
+      for(const p of geometry.vertices){
+        x=Math.min(x,p.x); y=Math.min(y,p.y);
+        right=Math.max(right,p.x); bottom=Math.max(bottom,p.y);
+      }
+      x=Math.max(0,Math.floor(x)-2); y=Math.max(0,Math.floor(y)-2);
+      const w=Math.min(ctx.canvas.width,Math.ceil(right)+2)-x;
+      const h=Math.min(ctx.canvas.height,Math.ceil(bottom)+2)-y;
+      if(w>0 && h>0){
+        const layer=this.opacityLayer??=document.createElement("canvas");
+        if(layer.width<w)layer.width=w;
+        if(layer.height<h)layer.height=h;
+        const scratch=layer.getContext("2d")!;
+        scratch.setTransform(1,0,0,1,0,0);
+        scratch.clearRect(0,0,w,h);
+        const m=partState.matrix;
+        scratch.setTransform(m.a,m.b,m.c,m.d,m.e-x,m.f-y);
+        scratch.imageSmoothingEnabled=ctx.imageSmoothingEnabled;
+        paint(scratch);
+        ctx.save();
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.drawImage(layer,0,0,w,h,x,y,w,h);
+        ctx.restore();
+      }
+    }else paint(ctx);
     drawArtPathsCanvas(ctx, part, params, size.width, size.height, left, top, warp, project);
     ctx.restore();
   }

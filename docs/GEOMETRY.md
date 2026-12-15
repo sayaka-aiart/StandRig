@@ -65,11 +65,60 @@ npm run build:geometry
 | `handles` | `partId`, `parameter`, `input`, `handles: [{vertexId,x,y}]`, 任意の `maxOffset` | 指定点のローカル移動量を固定して隣接頂点への広がりを3通り比較する。ピン、ロック、有効な接着ペアは動かさない |
 | `head` | `partIds`, 任意の `referencePartId`, `combinedPartIds` | 顔の XY 投影。目、口、耳、前髪も同じ中心を使う。標準の回転幅は左右24度、上下18度 |
 | `body` | 顔と同じ。標準の基準パーツは torso | 胴体、腕、衣装等の XY 投影。標準の回転幅は左右16度、上下10度 |
+| `extension` | `join` と同じ測定条件に任意の `maxPixels`, `preview` | 隙間を元画像に投影し、描き足しの範囲と再検査済みの候補を返す |
 | `join` | `region`, `partId`, `referencePartId`, `parameter`, 任意の `additionalParameters`, `edge`, `center`, `span` | 接続部の重なりを測り、隙間を局所的に閉じる加算キーを比較する |
 | `occlusion` | `partId`, `referencePartId`, `parameter`, `frontAt` に `min` か `max`、任意の `switchAt`, `maskPartId` | 同一描画順グループ内で手前に来る方向と切り替え位置を指定する。必要なら既存画像のアルファマスクを追加する |
 | `sway` | `partId`, `chainId`, `tipOffset: {x,y}`, 任意の `rootEdge`, `anchorFraction` | 既存の物理出力を使い、根元を固定したまま領域内の揺れの分布を3通り比較する |
 
-### 投影と揺れの調整
+### 輪郭から立体形状と遮蔽を推定する
+
+`head` と `body` で `surface` を指定すると、正面で表示される画像のアルファから中心、主軸、最大9断面の幅を測る。役割と名前から形状を選び、すべての対象に同じ回転中心で3×3の加算キーを作る。指定を省くと従来の投影を使う。
+
+```json
+{
+  "proposal": {
+    "mode": "head",
+    "partIds": ["head", "left-eye", "right-eye", "nose", "fringe", "neck"],
+    "referencePartId": "head",
+    "surface": { "occlusion": true, "shapes": { "fringe": "fringe" } }
+  }
+}
+```
+
+- `referencePartId` は顔の肌または胴体。基準パーツは処理対象の外に置ける。返却値の `surfaces` にある `shape`、`sections`、`joint`、`authoredAxes` を確認する。断面と関節の座標は重心を原点にした主軸座標で、`y` が長手方向。形の推定には正面の情報だけを使うため、奥行きや関節位置は仮説として扱う。
+- `surface.shapes` はパーツIDごとに形を指定する。顔は `face`（額、頬、顎）、`eye`、`lid`、`nose`、`mouth`、`ear`。身体は `neck`（傾斜した円柱）、`torso`、`chest`、`limb`（関節を含む腕や脚）、`skirt`（円錐台）、`garment`。髪は `fringe`、`hair`、`back-hair`。基準面に沿う小物は `detail`。
+- カメラ距離の既定値は顔幅の4.5倍、胴幅の6倍。標準、奥行き85%、115%の各候補を中間角を含む25姿勢で検査する。投影は全対象に複合キーを使うため `combinedPartIds` は不要。メッシュのない対象には候補内で格子を作り、`newMeshes` に列挙する。無効化済みのメッシュは保持する。
+- 親の変形や既存キーで動くパーツは、確認後に `surface.compose: true` を指定する。既存軸には基準投影との差だけを別レイヤーで加える。通常の候補がすべて不合格の場合は、隣接する三角形の補正量を滑らかにした `surface-relaxed` も同じ角度と基準で検査する。ピン、ロック、接着点は固定する。同じ補正の二重適用や置換キーへの重ね掛けは受け付けない。
+- `surface.occlusion: true` で奥側の目と耳の不透明度、目や眉の前にある鼻と前髪の反転マスク、顔に隠れる耳の反転マスク、首上部の陰影、胴体と交差する腕や衣装の描画順を提案する。遮る鼻や前髪は同じ選択に含める。既存のマスクや同軸の不透明度、描画順を優先する。横を向いたときにすでに目の幅が縮む場合は、その分だけ追加の縮小と減光を抑える。省略された項目は `notes` も確認する。
+- 1回100操作まで。部位を分ける場合は同じ基準と軸を用い、各リビジョンで再評価する。採用前に目の開閉、髪との境界、斜め向き、身体と顔を同時に動かした状態もレンダーで確認する。
+
+### 隠れた部分の描き足し量を見積もる
+
+```json
+{
+  "proposal": {
+    "mode": "extension",
+    "region": "jaw-neck",
+    "partId": "neck",
+    "referencePartId": "head",
+    "parameter": "ParamAngleY",
+    "additionalParameters": ["ParamAngleX", "ParamAngleZ"],
+    "edge": "top",
+    "maxPixels": 256,
+    "preview": true
+  }
+}
+```
+
+`join` と同じ接続帯を、各軸の中立、中間、端の組合せで最大125姿勢測る。変形した三角形から露出位置を元画像の座標へ戻し、列ごとに必要量の最大値を集計する。`requiredPixels` は描き足す長さの最大値、`padding` は元画像の余白を使い切った後に増やす幅、`addedPixels` は追加画素数。結果は次の3種類。
+
+- `covered` は指定した帯と全検査姿勢で必要な重なりがある。
+- `extendable` は画像の端の色を延ばした候補が同じ姿勢、同じ重なり条件とメッシュ検査に合格した。候補IDは `extend`。元画像の不透明・半透明画素と共有元を残す。保存時には画素ハッシュを再確認し、新規PNGを対象パーツにだけ割り当てる。余白を増やす場合はUVと支点を補正し、既存メッシュの外側に三角形を追加する。
+- `review-artwork` は境界を特定できない、指定上限（既定256、最大2048px）を超えた、余白を安全に増やせない、または再検査に失敗した。`missingPoses` や `unmapped` がある場合の長さは測れた部分だけを表す。未計測箇所や模様・線画は原画で確認する。
+
+画像は `preview: true` のときだけ返す。`previewDataUrl` は元画像、追加範囲（赤）、候補の比較。候補を作れない場合も測れた位置があれば `exposureDataUrl` に赤で表示する。後者の余白表示は元画像の長さまで。拡張でUV依存のワープやソフト接着が変わる場合、スキニングの原点が移る場合は候補を保留する。測定は指定した帯と軸に限られる。目視確認前の自動採用は避ける。
+
+### 従来の投影と揺れの調整
 
 - 投影は横・縦の中間を含む25姿勢で候補を比較する。`axes` で軸、`bounds` でステージ上の基準矩形（left、top、width、height）、`yawDegrees` と `pitchDegrees` で角度を指定できる。`depth` と `depthOffsets` は基準幅に対する比率。既定は平行投影で、`cameraDistance` を設定すると遠近を加える。
 - 既存の単軸キーを保持する。指定された `combinedPartIds` だけに3×3の斜め補正を作る。既存の同じ XY 補正や表面合成がある場合は個別に確認する。1回の投影は16パーツ、合計12,000頂点、100操作まで。超える場合は同じ基準矩形を使って部位ごとに分ける。
@@ -78,12 +127,15 @@ npm run build:geometry
 
 ## 合成モデルによる検証
 
+`verify-surfaces.mjs` は合成モデルを使い、`reports/geometry/` に投影・描き足し前後の `surfaces.png`、追加範囲の `added.png`、数値結果、再生確認用の `surfaces.srig`、`occlusion.srig`、`padded.srig` を出力する。遮蔽の確認では反転マスクと描画順、首の影では色と不透明度、描き足し後はUVと境界の位置を比較する。
+
 投影結果は通常の単軸キーと複合キーで保持する。形状と描画順は端点と中間姿勢で確認する。物理を有効にした場合は、動き出し、切り返し、停止後の収束も再生して確認する。
 
 ```powershell
 npm test
 node scripts/verify-projection.mjs
 node scripts/verify-joins.mjs
+node scripts/verify-surfaces.mjs
 node scripts/benchmark-geometry.mjs
 node scripts/benchmark-exposure.mjs reports/geometry/projected.standrig.json
 node scripts/benchmark-webgl.mjs "<Chrome または Edge の実行ファイル>"

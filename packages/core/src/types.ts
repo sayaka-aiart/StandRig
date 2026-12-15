@@ -436,7 +436,7 @@ export interface RigContourShade {
   maxYaw: number;
   maxPitch: number;
   /** Optional cheek-shaped side plane; omitted retains the original edge band. */
-  profile?: "cheek";
+  profile?: "cheek" | "neck";
   /** Fade the far cheek's ink toward adjacent skin, without changing coverage. */
   farContourFade?: number;
   /** Soften the near cheek ink into its shaded side plane, retaining the chin tip. */
