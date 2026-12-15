@@ -407,8 +407,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 10967,
-      "sha256": "5e9ee9862ffee1fd8dc82280b9a9e4ee507dc031d1a8e8b43594087de7d68315"
+      "bytes": 11692,
+      "sha256": "835f0e4260f255ac918c039308def5d9d629c93652f4e6f7797ce9fafd11a2aa"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -1235,8 +1235,8 @@
     {
       "path": "packages/core/src/modelingAudit.ts",
       "normalization": "lf",
-      "bytes": 33670,
-      "sha256": "64d22572a2b377631d60debc34b726b766daf776184615f7cfd96564a2b9ba45"
+      "bytes": 33360,
+      "sha256": "c3518d7d1f8920d5e70231f7b410e9f942eae717120b346b6b5f0d520cc5ad82"
     },
     {
       "path": "packages/core/src/modelingOps.ts",
@@ -1367,20 +1367,26 @@
     {
       "path": "packages/core/src/physicsQa.ts",
       "normalization": "lf",
-      "bytes": 5143,
-      "sha256": "c6f10b240d7863f506c82c3ec6b23acfff5daa9d6996c88e52ac0f3d9bb51aef"
+      "bytes": 5564,
+      "sha256": "03f339ca0ada4f28a6b63270c6384e93e9fae400466795876b6456ddc8048af2"
     },
     {
       "path": "packages/core/src/physicsSafety.ts",
       "normalization": "lf",
-      "bytes": 10294,
-      "sha256": "d780606d61ce40077842046adbefa3677ac59347f44473ba1af8211b4b3d846b"
+      "bytes": 11629,
+      "sha256": "861a87efe8f127e1a8b1788b5388a7b76532cc2e717de41a05232c9ab09b0532"
     },
     {
       "path": "packages/core/src/physicsSettlingQa.ts",
       "normalization": "lf",
-      "bytes": 8465,
-      "sha256": "6b7505286a09a9c1a70284431dce5856d3bd4763a33933e961912be50c939bc2"
+      "bytes": 9780,
+      "sha256": "09aa4a96e22984f80a607dbf6b319425aeba4f7ea7e8861189e888d9f588808f"
+    },
+    {
+      "path": "packages/core/src/physicsTargets.ts",
+      "normalization": "lf",
+      "bytes": 1987,
+      "sha256": "85ccd84a63d94e4b15394f83d09e2722e9e69b74d9483864e5178032b95e339b"
     },
     {
       "path": "packages/core/src/png.ts",
@@ -1975,6 +1981,12 @@
       "normalization": "lf",
       "bytes": 4112,
       "sha256": "d8278f9b8501cfb1529a8ba4eb2bc4c087715bce85374280ada8ee108b761eca"
+    },
+    {
+      "path": "tests/physics-output-paths.test.mjs",
+      "normalization": "lf",
+      "bytes": 3951,
+      "sha256": "ac01894ad8f309e37fec832019c57b41f79bce314d232865ebe19bf59ecf7e77"
     },
     {
       "path": "tests/physics-settling-data-isolation.test.mjs",

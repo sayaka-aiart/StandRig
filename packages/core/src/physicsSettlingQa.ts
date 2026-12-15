@@ -51,6 +51,16 @@ export function runPhysicsSettlingQa(rig: RigDocument, options: PhysicsSettlingQ
   const selected = new Set(options.chainIds?.filter((id): id is string => typeof id === "string") ?? []);
   const chains = (rig.physics?.chains ?? []).filter((chain) => chain.enabled && (!selected.size || selected.has(chain.id)));
   const results = chains.map((chain) => measureChain(rig, chain, driveFrames, settleFrames, dt, releaseExternalForces));
+  for(const setting of rig.physics?.pendulum?.settings??[]) {
+    if(setting.enabled===false || !setting.outputs.some(o=>o.weight>0) || (selected.size && !selected.has(setting.id)))continue;
+    const isolated={...rig,physics:{enabled:true,chains:[],pendulum:{...rig.physics!.pendulum!,settings:[setting]}}};
+    const driven=neutralValues(rig);
+    for(const input of setting.inputs) {
+      const def=rig.parameters?.find(p=>p.id===input.parameter);
+      if(def && input.weight>0) driven[def.id]=def.max===def.default?def.min:def.max;
+    }
+    results.push(measureResponse(setting.id,isolated,isolated,driven,driveFrames,settleFrames,dt));
+  }
   const issues = results.flatMap((result) => result.issues.map((issue) => `${result.chainId}: ${issue}`));
   return { pass: results.length > 0 && results.every((result) => result.pass), finite: results.every((result) => result.finite), dt, driveFrames, settleFrames, chains: results, issues };
 }
@@ -62,8 +72,16 @@ function measureChain(rig: RigDocument, chain: PhysicsChain, driveFrames: number
   const drivenRig: RigDocument = { ...rig, physics: { enabled: true, chains: [structuredClone(chain)] } };
   const releaseRig: RigDocument = { ...rig, physics: { enabled: true, chains: [releaseChain] } };
   const driven = sourceDrivenValues(drivenRig, chain);
+  return measureResponse(chain.id,drivenRig,releaseRig,driven,driveFrames,settleFrames,dt);
+}
+
+function measureResponse(chainId:string, drivenRig:RigDocument, releaseRig:RigDocument, driven:ParameterValues,
+    driveFrames:number, settleFrames:number, dt:number): PhysicsSettlingChainResult {
   const neutral = neutralValues(drivenRig);
   const state = new Map<string, PhysicsValue>();
+  // Pendulums stabilize on first evaluation. Start at rest so a translation
+  // impulse is measurable and compare with the actual resting output.
+  const rest=drivenRig.physics?.pendulum ? resolvePhysicsFrame(drivenRig,neutral,state,dt,0).parameterOffsets : undefined;
   const totalFrames = driveFrames + settleFrames;
   const settleMagnitudes: number[] = [];
   const settleSignedValues: number[] = [];
@@ -75,6 +93,7 @@ function measureChain(rig: RigDocument, chain: PhysicsChain, driveFrames: number
   for (let frame = 0; frame <= totalFrames; frame += 1) {
     const values = frame < driveFrames ? driven : neutral;
     const resolved = resolvePhysicsFrame(frame < driveFrames ? drivenRig : releaseRig, values, state, dt, frame * dt);
+    if(rest) for(const id of Object.keys(resolved.parameterOffsets)) resolved.parameterOffsets[id]-=rest[id]??0;
     const magnitude = physicsMagnitude(resolved);
     const signedValue = physicsSignedValue(resolved);
     if (!Number.isFinite(magnitude)) finite = false;
@@ -100,7 +119,7 @@ function measureChain(rig: RigDocument, chain: PhysicsChain, driveFrames: number
   if (peakMagnitude <= 0.0001) issues.push("chain produced no measurable response");
   if (settledFrame === null) issues.push(`did not settle within ${settleFrames} frames`);
   if (finalMagnitude > tolerance) issues.push(`final magnitude ${finalMagnitude.toFixed(5)} exceeds tolerance ${tolerance.toFixed(5)}`);
-  return { chainId: chain.id, driveFrames, settleFrames, peakMagnitude, magnitudeAtStop, magnitudeAtHalfSecond, magnitudeAtOneSecond, peakAfterQuarterSecond, residualRatioAfterQuarterSecond, reversalCount, finalMagnitude, settledFrame, finite, pass: finite && peakMagnitude > 0.0001 && settledFrame !== null && finalMagnitude <= tolerance, issues };
+  return { chainId, driveFrames, settleFrames, peakMagnitude, magnitudeAtStop, magnitudeAtHalfSecond, magnitudeAtOneSecond, peakAfterQuarterSecond, residualRatioAfterQuarterSecond, reversalCount, finalMagnitude, settledFrame, finite, pass: finite && peakMagnitude > 0.0001 && settledFrame !== null && finalMagnitude <= tolerance, issues };
 }
 
 function sourceDrivenValues(rig: RigDocument, chain: PhysicsChain): ParameterValues {
