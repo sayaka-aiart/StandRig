@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import {poseFields,type PoseField,type Orbit} from "./poseFields.js";
+import {bindFace,preserveContour,recoverRelief,type FaceBinding} from "./faceBinding.js";
 import {lightKeys,type SpatialLight} from "./spatialLight.js";
 import {poseDrape,type Drape} from "./spatialDrape.js";
 import {depthOrders,type OrderPair,type SpatialFrame} from "./spatialDepth.js";
@@ -34,6 +36,9 @@ export interface SpatialRequest {
   occlusion?:OrderPair[];
   drapes?:Drape[];
   light?:SpatialLight;
+  face?:FaceBinding;
+  eyes?:Orbit[];
+  correctives?:PoseField[];
 }
 export async function spatialScene(source:RigDocument,publicDir:string,request:SpatialRequest){
   const head=request.region==="head",ids=request.partIds;
@@ -85,6 +90,7 @@ export async function spatialScene(source:RigDocument,publicDir:string,request:S
     throw Error("Invalid drape selection or attachment");
   const axisFrames=axes.map((id,i)=>[grid[i][0],grid[i][4]].map(x=>frameAt(rig,{...defaults,[id]:x})));
   const entries=[];
+  let relief:ReturnType<typeof recoverRelief>|undefined;
   for(const {part,mesh,fixed} of parts){
     const surface=part.id===reference.id?ref:await fit(part);
     const layerId=JSON.stringify(["spatial",part.id,...[...axes].sort()]);
@@ -112,6 +118,13 @@ export async function spatialScene(source:RigDocument,publicDir:string,request:S
       return {p,weights};
     });
     if(!points.some(p=>p.weights.length))throw Error("All vertices are pinned");
+    if(request.face?.depthFit && part.id===reference.id){
+      const views=axisFrames.flat().map(frame=>{
+        const view=projector(rig,part,frame);
+        return view.vertices.map(view.project);
+      });
+      relief=recoverRelief(points,views,request.face.depthFit,w,facePitchUpSign(rig));
+    }
     const authored=axisFrames.map(pair=>pair.some(f=>{
       const view=projector(rig,part,f);
       return view.vertices.some((v,k)=>{
@@ -121,14 +134,19 @@ export async function spatialScene(source:RigDocument,publicDir:string,request:S
     }));
     entries.push({part,mesh,points,layerId,authored,drape:drapes.get(part.id),surface,image:assets.get(part.assetId!)!.image});
   }
-  return {rig,bounds:b,referenceId:reference.id,bones,camera,entries,grid,axes,defaults,setup};
+  return {rig,relief,bounds:b,referenceId:reference.id,bones,camera,entries,grid,axes,defaults,setup};
 }
 
 export type SpatialScene=Awaited<ReturnType<typeof spatialScene>>;
 export async function spatialCandidates(source:RigDocument,publicDir:string,request:SpatialRequest,kernel?:TriangleKernel){
   if(request.previewBatch && request.drapes?.length)throw Error("Batch preview requires a common rest mesh");
+  if((request.eyes && request.region!=="head") || (request.previewBatch && (request.eyes || request.correctives)))throw Error("Use a baked head proposal for eye motion and a baked proposal for corrections");
+  if(request.face && (request.region!=="head" || request.bones || request.previewBatch))
+    throw Error("Face fitting requires the standard head skeleton and a baked proposal");
   const scene=await spatialScene(source,publicDir,request);
   const {rig,referenceId,bones,camera,entries,grid,axes,defaults,setup}=scene;
+  const binding=request.face?bindFace(scene,request.face):undefined;
+  if(binding)entries.sort((a,b)=>Number(b.part.id===referenceId)-Number(a.part.id===referenceId));
   const operations=setup.slice(),poses=[];
   const frames:SpatialFrame[]=[];
   let peak=0,errors=0,samples=0;
@@ -146,7 +164,8 @@ export async function spatialCandidates(source:RigDocument,publicDir:string,requ
     }
     const palette=palette3(bones,pose);
     const meshes:SpatialFrame["meshes"]=[];
-    for(const {part,points,layerId,image,mesh,drape,authored,surface} of entries){
+    for(const entry of entries){
+      const {part,points,layerId,image,mesh,drape,authored,surface}=entry;
       const view=projector(rig,part,frame);
       const shaped=drape?poseDrape(points,drape,u,v,values):points;
       const {screen,world}=poseSkin3(shaped,palette,camera,points);
@@ -171,19 +190,38 @@ export async function spatialCandidates(source:RigDocument,publicDir:string,requ
         }
         cx/=free;cy/=free;
       }
-      const offsets=view.vertices.flatMap((vertex,k)=>{
-        const p=points[k].p,current=view.project(vertex);
+      const currentXY=view.vertices.map(view.project);
+      const preserve=adapt && request.face?.bind?.includes(part.id) && (authored[0]&&u || authored[1]&&v);
+      let shiftX=0,shiftY=0,count=0;
+      for(const [k,vertex] of view.vertices.entries()){
+        const p=points[k].p,current=currentXY[k];
         if(!request.compose && Math.hypot(current.x-p.x,current.y-p.y)>1e-4)
           throw Error("Existing movement on "+part.id+". Review before enabling compose.");
         const base=baseline(p);
         const follow=head && surface.shape==="neck"?Math.max(0,Math.min(1,1-(p.y-surface.bounds.top)/surface.bounds.height))**2:1;
         const dx=screen[k].x-p.x-follow*(base.x-p.x)-cx,dy=screen[k].y-p.y-follow*(base.y-p.y)-cy;
         screen[k].x=current.x+dx;screen[k].y=current.y+dy;
-        if(!points[k].weights.length){screen[k].x=current.x;screen[k].y=current.y;return [];}
-        peak=Math.max(peak,Math.hypot(dx,dy));
+        if(!points[k].weights.length){screen[k].x=current.x;screen[k].y=current.y;continue;}
+        if(request.face && (i!==2 || j!==2)){
+          if(part.id===referenceId && request.face.contour){
+            const d=preserveContour(entry,p,u,v,request.face.contour,request.depth??.34);
+            screen[k].x+=d.x;screen[k].y+=d.y;
+          }
+          binding!.transfer(part.id,k,p,world[k],screen[k],meshes,camera);
+        }
+        if(preserve){
+          shiftX+=screen[k].x-current.x-dx;shiftY+=screen[k].y-current.y-dy;count++;
+        }
+      }
+      // A partial selection can include the mouth interior but not its outline.
+      // Inherit changes of shape without moving an authored feature off its centre.
+      const offsets=view.vertices.flatMap((vertex,k)=>{
+        if(!points[k].weights.length)return [];
+        const current=currentXY[k];
+        if(count){screen[k].x-=shiftX/count;screen[k].y-=shiftY/count;}
+        peak=Math.max(peak,Math.hypot(screen[k].x-current.x,screen[k].y-current.y));
         if(!save)return [];
-        const target={x:current.x+dx,y:current.y+dy};
-        return [inverseDelta(vertex,view.project,target)];
+        return [inverseDelta(vertex,view.project,screen[k])];
       });
       if(save && adapt)relaxCorrection(view.vertices,mesh.triangles,offsets,.10);
       if(save)operations.push({id:"spatial-"+part.id+"-"+i+"-"+j,name:"3D skin projection",target:{partIds:[part.id]},
@@ -193,6 +231,9 @@ export async function spatialCandidates(source:RigDocument,publicDir:string,requ
   }
   // Test interpolation and use the actual baked XY for the depth and lighting
   // passes, including pinned vertices, inverse-projection error and smoothing.
+  const fields=poseFields(scene,request.correctives??[],request.eyes??[],100-operations.length,request.compose);
+  operations.push(...fields.operations);
+  poses.push(...fields.poses);
   const baked=previewGeometry(source,operations);
   for(const f of frames){
     const frame=frameAt(baked,{...defaults,...f.inputs});
@@ -216,7 +257,7 @@ export async function spatialCandidates(source:RigDocument,publicDir:string,requ
   candidates[0].pass&&=peak>1e-5;
   const batch=request.previewBatch?{bones,camera,goals:request.goals,points:entries.flatMap(e=>e.points),
     meshes:entries.map(e=>({id:e.part.id,count:e.points.length,triangles:e.mesh.triangles}))}:undefined;
-  return {axes,referenceId,bones,camera,goals,batch,peakDisplacement:peak,candidates,lighting:lighting?.reports,visibility:orders.reports,
+  return {axes,referenceId,bones,camera,goals,batch,correctiveLayers:fields.layers,attachments:binding?.report,relief:scene.relief,peakDisplacement:peak,candidates,lighting:lighting?.reports,visibility:orders.reports,
     surfaces:entries.map(({part,points,surface,authored})=>({partId:part.id,authoredAxes:axes.filter((_,i)=>authored[i]),shape:surface.shape,vertices:points.length,
       fixed:points.filter(p=>!p.weights.length).length}))};
 }

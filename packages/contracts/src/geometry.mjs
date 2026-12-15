@@ -33,7 +33,15 @@ const skin=z.strictObject({partId:id,bones:ids.max(64),radius:num.positive().opt
 const small3=z.strictObject({x:num.min(-4).max(4),y:num.min(-4).max(4),z:num.min(-4).max(4)});
 const colliders=z.array(z.strictObject({a:small3,b:small3,radius:num.positive().max(2),
       attachment:z.strictObject({parameter:id,pivot:small3,degreesPerUnit:rotation}).optional()})).max(8).optional();
-const spatial=z.strictObject({mode:z.literal("spatial"),region:z.enum(["head","body"]),partIds:ids.max(10),
+const unit=num.min(0).max(1);
+const face=z.strictObject({bind:ids.max(9).optional(),follow:unit.optional(),contour:unit.optional(),depthFit:unit.optional()});
+const orbit=z.strictObject({iris:id,upper:id.optional(),lower:id.optional(),shine:id.optional(),gaze:projection.axes,
+  blink:id.optional(),strength:unit.optional(),aperture:z.boolean().optional()});
+const corrective=z.strictObject({partId:id,axes:z.union([z.tuple([id,id]),z.tuple([id,id,id])]),
+  samples:z.array(z.strictObject({inputs:z.array(num).min(2).max(3),x:coord,y:coord})).min(1).max(12),
+  centre:z.strictObject({x:coord,y:coord}).optional(),radius:num.positive().optional(),spread:num.min(.1).max(2).optional()});
+const spatial=z.strictObject({mode:z.literal("spatial"),region:z.enum(["head","body"]),partIds:ids.max(10),face:face.optional(),
+  eyes:z.array(orbit).min(1).max(2).optional(),correctives:z.array(corrective).min(1).max(6).optional(),
   referencePartId:id.optional(),axes:projection.axes,bones:z.array(bone).min(1).max(64).optional(),
   goals:z.array(z.strictObject({upper:id,lower:id,pole:xyz,horizontal:xyz.optional(),vertical:xyz.optional()})).max(8).optional(),
   skins:z.array(skin).max(10).optional(),depth:projection.depth,depthOffsets:projection.depthOffsets,shapes:shapes.optional(),

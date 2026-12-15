@@ -92,7 +92,7 @@ export function fitSurface(id:string,shape:SurfaceShape,image:RgbaImage,rect:Hea
 
 type Point={x:number;y:number};
 const mid=(a:number,b:number,w:number)=>a+(b-a)*w;
-function sectionAt(s:Surface,y:number){
+export function sectionAt(s:Surface,y:number){
   const a=s.sections;
   const i=a.findIndex(p=>p.y>=y);
   if(i<=0)return i===0?a[0]:a[a.length-1];

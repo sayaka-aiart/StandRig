@@ -419,8 +419,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 33302,
-      "sha256": "6a35ab7d67d5cfa413872894bc6787dcdecc4a4c66f42da562c34b237527d90d"
+      "bytes": 36059,
+      "sha256": "46eb83dedad5ef3efd6537a6c0cf65b72d8c2fc0c0dd6d21488d505e19d043db"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -503,8 +503,8 @@
     {
       "path": "docs/openapi.json",
       "normalization": "lf",
-      "bytes": 937785,
-      "sha256": "f44e67b2e870e70de6bfee596792afeab50ab5c42adbc6c3d98cdd3b86a28695"
+      "bytes": 947766,
+      "sha256": "830040cd20a5981c15242b3a8122a6255dd89d0d3a6abb4595a7a4731b9a14d8"
     },
     {
       "path": "examples/agent-client.mjs",
@@ -857,8 +857,8 @@
     {
       "path": "packages/contracts/src/geometry.mjs",
       "normalization": "lf",
-      "bytes": 6508,
-      "sha256": "5a4772b1853e7b9d25c8cabb9646b7d0e4bf422ac09f444263b08e44fbb921d0"
+      "bytes": 7320,
+      "sha256": "9511f597f0775c083f179e37449d1c8e9f1f3a453e7b6d65d447a2469fb676c1"
     },
     {
       "path": "packages/contracts/src/index.d.ts",
@@ -1099,6 +1099,12 @@
       "normalization": "lf",
       "bytes": 9536,
       "sha256": "a6e9f8da1eb2461248b1dbfedb13e16392736bea2ade6cbdd321062de9ee94b3"
+    },
+    {
+      "path": "packages/core/src/faceBinding.ts",
+      "normalization": "lf",
+      "bytes": 5985,
+      "sha256": "179ab113506244eb4c98b02b80eb88c4b0a24851e6bb3bc4360f73a2c883c320"
     },
     {
       "path": "packages/core/src/facial.ts",
@@ -1443,6 +1449,12 @@
       "sha256": "b2964ee252b16ec8ddb6c81112145db21cd04782343c8c1c1fe24bfa7c65a822"
     },
     {
+      "path": "packages/core/src/poseFields.ts",
+      "normalization": "lf",
+      "bytes": 8839,
+      "sha256": "11c078bb4b19347d77a644c078b1ee4f768623773a0de291dce4df73e85d9f21"
+    },
+    {
       "path": "packages/core/src/qaCheck.ts",
       "normalization": "lf",
       "bytes": 11050,
@@ -1541,8 +1553,8 @@
     {
       "path": "packages/core/src/spatialCandidates.ts",
       "normalization": "lf",
-      "bytes": 13307,
-      "sha256": "3de6246a00e4a3e182a056973cc894cbb42d5d6661225409cad246e3aca171ce"
+      "bytes": 15766,
+      "sha256": "02e788ecaba1a77a67ec20bb9e3d130d1795dca2ce405ac77e37fc4ef435a23a"
     },
     {
       "path": "packages/core/src/spatialDepth.ts",
@@ -1583,8 +1595,8 @@
     {
       "path": "packages/core/src/surfaceFit.ts",
       "normalization": "lf",
-      "bytes": 9061,
-      "sha256": "b0ed48141ae106ea34fbc5c1d1372762ce61fc18999f00dd949676e9f3e2b7d0"
+      "bytes": 9068,
+      "sha256": "b92ca1f461d30c827227718be3abf0f58580758bf54fb663a87cc4499ce78660"
     },
     {
       "path": "packages/core/src/surfaceProjection.ts",
@@ -1679,8 +1691,8 @@
     {
       "path": "packages/mcp/src/server.mjs",
       "normalization": "lf",
-      "bytes": 13093,
-      "sha256": "c81af799da9ccc87e1e3054d20bff102dad9f55a3f3c3250d394fd94219176a2"
+      "bytes": 13143,
+      "sha256": "2519f4b33f732f524ec034beac2d1444238c7201ed6516e01166e7c9a5f74346"
     },
     {
       "path": "packages/runtime/package.json",
@@ -2227,6 +2239,12 @@
       "normalization": "lf",
       "bytes": 1599,
       "sha256": "2eda47b0116cf7bde8590ba345210d9c80347d4a1dbb78d14146ff897714ab90"
+    },
+    {
+      "path": "tests/quality-face.test.mjs",
+      "normalization": "lf",
+      "bytes": 4906,
+      "sha256": "dba85d362dc9dae0f5136d2632cca15c269ff08f65dbae5938e94a8f3588b3b0"
     },
     {
       "path": "tests/reference-fit.test.mjs",
