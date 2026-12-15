@@ -141,7 +141,7 @@ Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional.
 ## artmesh-multi-key
 
 ```ts
-{ type: "artmesh-multi-key"; parameters: [string, string]; inputs: Record<string, number>; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve }
+{ type: "artmesh-multi-key"; parameters: [string, string] | [string, string, string]; layerId?: string; inputs: Record<string, number>; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve }
 ```
 
 ## artmesh-blend-shape

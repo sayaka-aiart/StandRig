@@ -587,6 +587,16 @@
                               "right"
                             ]
                           },
+                          "additionalParameters": {
+                            "minItems": 1,
+                            "maxItems": 2,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 512
+                            }
+                          },
                           "center": {
                             "type": "number",
                             "minimum": 0,
@@ -12982,15 +12992,36 @@
                     "const": "artmesh-multi-key"
                   },
                   "parameters": {
-                    "type": "array",
-                    "prefixItems": [
+                    "anyOf": [
                       {
-                        "type": "string"
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
                       },
                       {
-                        "type": "string"
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
                       }
                     ]
+                  },
+                  "layerId": {
+                    "type": "string"
                   },
                   "inputs": {
                     "type": "object",
@@ -18852,15 +18883,36 @@
                               "const": "artmesh-multi-key"
                             },
                             "parameters": {
-                              "type": "array",
-                              "prefixItems": [
+                              "anyOf": [
                                 {
-                                  "type": "string"
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "string"
+                                    }
+                                  ]
                                 },
                                 {
-                                  "type": "string"
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "string"
+                                    }
+                                  ]
                                 }
                               ]
+                            },
+                            "layerId": {
+                              "type": "string"
                             },
                             "inputs": {
                               "type": "object",

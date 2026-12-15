@@ -215,7 +215,10 @@ function evaluateRigPartsWithDeformers(
       scaleMatrix(safeScale(pose.scaleX), safeScale(pose.scaleY))
     );
     const parentMatrix = deformerComputed ? multiplyMatrices(parentComputed.matrix, deformerComputed.matrix) : parentComputed.matrix;
-    const activeWarp = mergeResolvedWarpDeformers(parentComputed.warp, deformerComputed?.warp);
+    const inheritedWarp = mergeResolvedWarpDeformers(parentComputed.warp, deformerComputed?.warp);
+    const activeWarp = part.warp?.enabled ? mergeResolvedWarpDeformers(inheritedWarp, resolveDeformerWarp({
+      id: "part:" + part.id, kind: "warp", warp: part.warp, bindings: part.bindings, multiBindings: part.multiBindings
+    }, values, sampleBinding)) : inheritedWarp;
 
     const result: EvaluatedPartState = {
       parameterValues: values,

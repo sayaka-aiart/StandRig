@@ -23,6 +23,7 @@ export const geometryRequestSchema=z.strictObject({
     z.strictObject({mode:z.literal("body"),...projection}),
     z.strictObject({mode:z.literal("join"),region:z.enum(["jaw-neck","neck-collar","hair-root","back-hair","shoulder","arm","sleeve","wrist","garment","waist","thigh","knee"]),
       partId:id,referencePartId:id,parameter:id,edge:z.enum(["top","bottom","left","right"]).optional(),
+      additionalParameters:z.array(id).min(1).max(2).optional(),
       center:num.min(0).max(1).optional(),span:num.positive().max(1).optional(),
       minOverlap:num.positive().optional(),maxCorrection:num.positive().optional()}),
     z.strictObject({mode:z.literal("sway"),partId:id,chainId:id,tipOffset:z.strictObject({x:num,y:num}),

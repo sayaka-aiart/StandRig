@@ -251,6 +251,8 @@ export interface RigArtMeshBinding {
 }
 
 export interface RigArtMeshMultiBinding {
+  /** Separate additive corrections from the original authored grid on the same axes. */
+  layerId?: string;
   parameters: MultiBindingParameters;
   /** Apply this rest-mesh surface to the already resolved expression/physics
    * position. Omitted retains legacy per-vertex offset addition. Surface stages

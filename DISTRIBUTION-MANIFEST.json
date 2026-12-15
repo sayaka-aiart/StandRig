@@ -407,8 +407,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 12136,
-      "sha256": "a10cee73e2dd25f790df93061a235ead0631a1b3ff0c9db91fad9dea5910810b"
+      "bytes": 13323,
+      "sha256": "ecd371a2247e8a5fa84ebb90955ec8b9e29d16f1885d9a960bb3a796b6d9884f"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -431,8 +431,8 @@
     {
       "path": "docs/OPERATIONS.md",
       "normalization": "lf",
-      "bytes": 5930,
-      "sha256": "6f8648b5e464e2c6968514e05d4f08abc8b365f1ba11284d8d403d5427f095ed"
+      "bytes": 5975,
+      "sha256": "f8af89efe01fde7f629f6780b0fc48015626e447a401ac5a6355526a9fe59211"
     },
     {
       "path": "docs/PERFORMANCE.md",
@@ -491,8 +491,8 @@
     {
       "path": "docs/openapi.json",
       "normalization": "lf",
-      "bytes": 822064,
-      "sha256": "f88e1e0247823358846575ba66f073e4d6588f941fa1c4820d5139b8647d4580"
+      "bytes": 824072,
+      "sha256": "66b92c47ec306238b2b26a926f1854280237d930aae33cb86313711b46362e03"
     },
     {
       "path": "examples/agent-client.mjs",
@@ -839,8 +839,8 @@
     {
       "path": "packages/contracts/src/geometry.mjs",
       "normalization": "lf",
-      "bytes": 2198,
-      "sha256": "d1f18646bd6f20549d5609a1f426ea2aab6fda95e53bbca53470531fb633e1c4"
+      "bytes": 2263,
+      "sha256": "fecc684fa5a487f74381442e2408dd94c8379b31af7c1a0ce8daab2af75e2481"
     },
     {
       "path": "packages/contracts/src/index.d.ts",
@@ -857,8 +857,8 @@
     {
       "path": "packages/contracts/src/operations.mjs",
       "normalization": "lf",
-      "bytes": 42424,
-      "sha256": "5873116ff8a11e0205ea42a2f9883e19b594d7d2d7c63d38afeaaf67489de949"
+      "bytes": 42522,
+      "sha256": "333364ca86844d2ab2b6b7ba18350c5ddc909eae2491478db746b489ec870adf"
     },
     {
       "path": "packages/core/package.json",
@@ -881,8 +881,8 @@
     {
       "path": "packages/core/src/artMesh.ts",
       "normalization": "lf",
-      "bytes": 25419,
-      "sha256": "51e06d61b236f5bfe7d0c53e8b81588622f03d6d6a029aed0c4509db3f20c0d0"
+      "bytes": 25544,
+      "sha256": "815e7e108d1679b4c255c04d8090bd4724a385e849eca525b53086d9ee00140a"
     },
     {
       "path": "packages/core/src/artMeshAsset.ts",
@@ -1025,8 +1025,8 @@
     {
       "path": "packages/core/src/depthProjection.ts",
       "normalization": "lf",
-      "bytes": 14429,
-      "sha256": "8a1e88f77327563dafb1c410ca9d247058bc7fea4cce0cf7fc64f4aaa089c6bd"
+      "bytes": 14443,
+      "sha256": "2582952b968cc9874c3b2be63f16164c0acf58d95c29d660deec513504d0df2d"
     },
     {
       "path": "packages/core/src/detailRegions.ts",
@@ -1049,8 +1049,8 @@
     {
       "path": "packages/core/src/evaluator.ts",
       "normalization": "lf",
-      "bytes": 23732,
-      "sha256": "f3178736f1812876b5d6b835ff4e3c76f7059bbb82b30431e748ad8790151fbb"
+      "bytes": 24010,
+      "sha256": "4717aaee61c1c44deb539f09faa19c30d68ba782d255c334eac1c06212b47ac2"
     },
     {
       "path": "packages/core/src/exposureQa.ts",
@@ -1181,8 +1181,8 @@
     {
       "path": "packages/core/src/joinCandidates.ts",
       "normalization": "lf",
-      "bytes": 8256,
-      "sha256": "31533576b75909d16e7544903e2c41c82f77a31ef762daeb4e1dafb3b8a46ebe"
+      "bytes": 10913,
+      "sha256": "fe9a62832e5ee879a488a16b5d2e65037439423450627de6c7ee8a18edd7ecaf"
     },
     {
       "path": "packages/core/src/joinQa.ts",
@@ -1241,8 +1241,8 @@
     {
       "path": "packages/core/src/modelingOps.ts",
       "normalization": "lf",
-      "bytes": 76240,
-      "sha256": "05e89361a287849fd42248648593153adadd964e25a22b0d51d82ad06b19f378"
+      "bytes": 76189,
+      "sha256": "eac0b9ce329684b8b6ca3a02f931a56b94511b8847e26148322063956146fb47"
     },
     {
       "path": "packages/core/src/modelingTarget.ts",
@@ -1301,8 +1301,8 @@
     {
       "path": "packages/core/src/operationRegistry.ts",
       "normalization": "lf",
-      "bytes": 5625,
-      "sha256": "18fc227d06def7753d0b7357840fb080997c47072a71e0d88c18acefc307c2df"
+      "bytes": 5670,
+      "sha256": "ce96467ee4f4fef7d241f81d307b33b4577f7882dff8e108ea79faa9ececd2a2"
     },
     {
       "path": "packages/core/src/packedRig.ts",
@@ -1523,14 +1523,14 @@
     {
       "path": "packages/core/src/types.ts",
       "normalization": "lf",
-      "bytes": 26746,
-      "sha256": "ccf00dc85f72a90e8c80bacebf326e199a45345246aaf946c08a928f65640026"
+      "bytes": 26855,
+      "sha256": "65b366990d4de6eb05681a0484fbe6292d1b55bc380e9ae87a71344cabe7f712"
     },
     {
       "path": "packages/core/src/warp.ts",
       "normalization": "lf",
-      "bytes": 14407,
-      "sha256": "16ff2b663cb9340b05f13db5205896241e04c02ec7b7661e85b705018886b021"
+      "bytes": 14484,
+      "sha256": "5092050d0c1acb87cf9d853a7ecc2d739c077d47d312eb48cb0be116fd862f22"
     },
     {
       "path": "packages/core/src/warpKeyforms.ts",
@@ -1739,8 +1739,8 @@
     {
       "path": "scripts/verify-joins.mjs",
       "normalization": "lf",
-      "bytes": 2625,
-      "sha256": "a4989275d66f48ce17df31610d32b826f56422e3b15555d31a63de5336ec0256"
+      "bytes": 2972,
+      "sha256": "67b652c6215e94c1434b32990b42e8d83ce977c055991eabfea5024aeed65d92"
     },
     {
       "path": "scripts/verify-package.mjs",
@@ -1865,14 +1865,14 @@
     {
       "path": "tests/geometry-joins.test.mjs",
       "normalization": "lf",
-      "bytes": 3783,
-      "sha256": "fcbe9ef7f0dbb9faee35f72f42cae1ae9d9790892856040ec2bf718815554397"
+      "bytes": 6780,
+      "sha256": "7888797a8bb1f27caeaefe39197a5eb6a0e90f706465dc1f0252b0cdb22feeab"
     },
     {
       "path": "tests/geometry-service.test.mjs",
       "normalization": "lf",
-      "bytes": 5842,
-      "sha256": "32c1e6df5afd6619426dcbf0644e5906637f5165560121de813029410afbfb3f"
+      "bytes": 5893,
+      "sha256": "79775939adb7b59a9b19f1000eeeee3d39ef0a69ac71455c7f92380fbfe8d018"
     },
     {
       "path": "tests/integration.test.mjs",
@@ -2093,8 +2093,8 @@
     {
       "path": "tests/warp-keyform.test.mjs",
       "normalization": "lf",
-      "bytes": 8941,
-      "sha256": "05cf998a98e5dfe258d73cd5e6341e555aa41e86d42e4971d96ba0c8978d54d3"
+      "bytes": 9994,
+      "sha256": "05f8b6ae387132c708c1926e67dae699944bc8a288b0abb013ecf8881a3aab56"
     },
     {
       "path": "tests/webgl-frame.test.mjs",

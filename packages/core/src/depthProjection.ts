@@ -183,7 +183,7 @@ export function projectionCandidates(rig: RigDocument, request: ProjectionReques
   const parts=selected.map(({part,mesh,fixed})=>{
     if (mesh.bindings?.some(b=>b.composition==="surface") || mesh.multiBindings?.some(b=>b.composition==="surface" || b.additive===false)
       || mesh.blendShapes?.some(b=>b.additive===false)) throw Error("Review non-additive or surface channels separately: "+part.id);
-    if (combined.has(part.id) && mesh.multiBindings?.some(b=>axes.every(id=>b.parameters.includes(id)))) throw Error("Existing XY correction is protected: "+part.id);
+    if (combined.has(part.id) && mesh.multiBindings?.some(b=>!b.layerId && axes.every(id=>b.parameters.includes(id)))) throw Error("Existing XY correction is protected: "+part.id);
     const rest=projector(rig,part,neutral);
     const indices=mesh.vertices.flatMap((v,i)=>fixed.has(v.id)?[]:[i]);
     if (!indices.length) throw Error("No movable vertices: "+part.id);
