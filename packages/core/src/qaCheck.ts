@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { auditRgbaImage, diffRgbaImages, type RgbaImageAudit } from "./imageAudit.js";
 import { isDetailRegionId, type DetailRegionId } from "./detailRegions.js";
 import { modelingPoseValuesForRig } from "./modeling.js";
-import { renderRigPixels, type ScreenshotOptions } from "./serverRenderer.js";
+import { loadRenderAssets, renderRigPixels, type RenderAssets, type ScreenshotOptions } from "./serverRenderer.js";
 import { geometryBackend } from "./nodeGeometry.js";
 import { EvaluationCache, withEvaluationCache } from "./evaluationCache.js";
 import { previewParameterValuesForRig } from "./parameters.js";
@@ -19,9 +20,11 @@ export interface QaCheckResult { ok: boolean; entries: QaCheckEntry[]; failed: Q
 const QA_CACHE = new Map<string, QaCheckResult>();
 
 export async function runQaCheck(rig: RigDocument, publicDir: string, request: QaCheckRequest = {}): Promise<QaCheckResult> {
-  const cacheKey = cacheHash(JSON.stringify({ rig, request, publicDir }));
+  const assets = await loadRenderAssets(rig, publicDir);
+  const cacheKey = createHash("sha256").update(JSON.stringify({rig,request,publicDir}))
+    .update(JSON.stringify([...assets].map(([id, entry])=>[id,entry.externalDigest]))).digest("hex");
   const cached = QA_CACHE.get(cacheKey);
-  if (cached) return { ...cached, cache: "hit" };
+  if (cached) return { ...structuredClone(cached), cache: "hit" };
   const poses = unique(request.poses?.length ? request.poses : ["neutral"]);
   const poseSamples = Array.isArray(request.poseSamples) && request.poseSamples.length
     ? request.poseSamples.filter((sample): sample is QaCheckPoseSample => Boolean(sample) && typeof sample.poseId === "string" && sample.poseId.trim().length > 0 && Boolean(sample.values) && typeof sample.values === "object" && !Array.isArray(sample.values)).map((sample) => ({ poseId: sample.poseId.trim(), values: { ...previewParameterValuesForRig(rig), ...sample.values } }))
@@ -42,10 +45,10 @@ export async function runQaCheck(rig: RigDocument, publicDir: string, request: Q
   const poseCache = new EvaluationCache();
   for (const region of regions.length ? regions : ["full" as DetailRegionId]) {
     const neutralSample = poseSamples.find((sample) => sample.poseId === "neutral") ?? { poseId: "neutral", values: previewParameterValuesForRig(rig) };
-    const neutral = await renderImage(rig, publicDir, neutralSample.poseId, region, width, height, physics, physicsTime, physicsSteps, clamp(request.supersample ?? 1, 1, 2), neutralSample.values);
+    const neutral = await renderImage(rig, publicDir, assets, neutralSample.poseId, region, width, height, physics, physicsTime, physicsSteps, clamp(request.supersample ?? 1, 1, 2), neutralSample.values);
     for (const sample of poseSamples) {
       const poseId = sample.poseId;
-      const image = poseId === neutralSample.poseId ? neutral : await renderImage(rig, publicDir, poseId, region, width, height, physics, physicsTime, physicsSteps, clamp(request.supersample ?? 1, 1, 2), sample.values);
+      const image = poseId === neutralSample.poseId ? neutral : await renderImage(rig, publicDir, assets, poseId, region, width, height, physics, physicsTime, physicsSteps, clamp(request.supersample ?? 1, 1, 2), sample.values);
       const poseValues = sample.values;
       let artMeshDistortion = artMeshDistortionByPose.get(poseId);
       if (request.checkTriangleDistortion !== false && !artMeshDistortion) {
@@ -82,18 +85,17 @@ export async function runQaCheck(rig: RigDocument, publicDir: string, request: Q
   const issues = motionSweep && !motionSweep.pass ? ["motion-sweep"] : undefined;
   const failureRegions: QaFailureRegion[] = failed.map((entry) => ({ poseId: entry.poseId, region: entry.region, issues: entry.issues, imageRequest: { poseId: entry.poseId, region: entry.region, beforePoseId: "neutral", values: poseSamples.find(sample => sample.poseId === entry.poseId)!.values, beforeValues: poseSamples.find(sample => sample.poseId === "neutral")?.values ?? previewParameterValuesForRig(rig), width, height, physics, physicsTime, physicsSteps, supersample: clamp(request.supersample ?? 1, 1, 2) } }));
   const result: QaCheckResult = { ok: failed.length === 0 && !issues?.length, entries, failed, failureRegions, renderedCount: entries.length + regions.filter(() => !poseSamples.some((sample) => sample.poseId === "neutral")).length, imagePolicy: "numeric-only", cache: "miss", motionSweep, issues };
-  QA_CACHE.set(cacheKey, result); if (QA_CACHE.size > 24) QA_CACHE.delete(QA_CACHE.keys().next().value!);
+  QA_CACHE.set(cacheKey, structuredClone(result)); if (QA_CACHE.size > 24) QA_CACHE.delete(QA_CACHE.keys().next().value!);
   return result;
 }
 
-async function renderImage(rig: RigDocument, publicDir: string, poseId: string, detail: DetailRegionId, width: number, height: number, physics: boolean, physicsTime: number, physicsSteps: number, supersample: number, sampleValues?: ParameterValues) {
+async function renderImage(rig: RigDocument, publicDir: string, assets: RenderAssets, poseId: string, detail: DetailRegionId, width: number, height: number, physics: boolean, physicsTime: number, physicsSteps: number, supersample: number, sampleValues?: ParameterValues) {
   const values = sampleValues ?? modelingPoseValuesForRig(rig, poseId, previewParameterValuesForRig(rig));
   if (!values) throw new Error(`Unknown modeling pose: ${poseId}`);
   const options: ScreenshotOptions = { width, height, fitPadding: 12, transparent: true, set: "single", detail, focusParts: detail !== "full", partIds: [], forceParts: false, values, physics, physicsTime, physicsSteps, supersample };
-  return (await renderRigPixels(rig, publicDir, options)).image;
+  return (await renderRigPixels(rig, publicDir, options, assets)).image;
 }
 function unique(values: string[]) { return [...new Set(values.filter((value) => typeof value === "string" && value.trim()))]; }
 function clamp(value: number, min: number, max: number) { const numeric = Number(value); return Number.isFinite(numeric) ? Math.max(min, Math.min(max, Math.round(numeric))) : min; }
 function finite(value: unknown, fallback: number) { const numeric = Number(value); return Number.isFinite(numeric) ? numeric : fallback; }
-function cacheHash(value: string) { let hash = 0x811c9dc5; for (let index = 0; index < value.length; index += 1) { hash ^= value.charCodeAt(index); hash = Math.imul(hash, 0x01000193); } return (hash >>> 0).toString(16); }
 function hashImage(image: { data: ArrayLike<number> }) { let hash = 0x811c9dc5; for (let index = 0; index < image.data.length; index += 1) { hash ^= image.data[index] ?? 0; hash = Math.imul(hash, 0x01000193); } return `fnv1a-${(hash >>> 0).toString(16).padStart(8, "0")}`; }

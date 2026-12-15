@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
@@ -20,6 +20,21 @@ test('revisions use SHA-256 across the full model document',()=>{
  assert.equal(fullRigRevision(sample),'rig-sha256-'+createHash('sha256').update(JSON.stringify(sample)).digest('hex'));
  for(const change of [r=>r.name+=' changed',r=>r.assets[0].src+='x',r=>r.parts[0].visible=!r.parts[0].visible]){const rig=structuredClone(sample);change(rig);assert.notEqual(fullRigRevision(rig),fullRigRevision(sample));}
 });
+
+test('ordinary operations reject a replaced content-addressed PNG before save',()=>harness(async(call,dir)=>{
+ const initial=(await call('/api/context')).data.context.revision;
+ const saved=await call('/api/modeling/transaction','POST',{kind:'import',rig:sample,qa,expectedRevision:initial,commit:true});
+ const model=(await call('/api/rig?includeAssets=1')).data;
+ const head=model.assets.find(a=>a.id==='head');
+ await writeFile(path.join(dir,'public',head.src),Buffer.from(sample.assets.find(a=>a.id==='body').src.split(',')[1],'base64'));
+ const before=await files(dir);
+ for(const commit of [false,true]){
+   const r=await call('/api/modeling/transaction','POST',{expectedRevision:saved.data.revisionAfter,operations:[move],qa,commit});
+   assert.equal(r.status,commit?422:200);
+   assert.ok(r.data.validation.issues.some(i=>i.code==='invalid-png-asset'&&i.message.includes('checksum')));
+ }
+ assert.deepEqual(await files(dir),before);
+}));
 
 test('an invalid texture fails dry-run and commit without replacing a working model',()=>harness(async(call,dir)=>{
  const initial=(await call('/api/context')).data.context.revision;

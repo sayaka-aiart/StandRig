@@ -209,8 +209,8 @@
     {
       "path": "apps/service/src/application/modelingService.ts",
       "normalization": "lf",
-      "bytes": 11332,
-      "sha256": "6a97654e6bea0e538fc73befdac7d870065cd9ce07b7a551141886536c546af1"
+      "bytes": 11656,
+      "sha256": "880ce3e10b879693c26e14578d3a2e782e556de2f808a34966811cae9151b3d0"
     },
     {
       "path": "apps/service/src/application/modelingSupport.ts",
@@ -221,8 +221,8 @@
     {
       "path": "apps/service/src/assetStorage.ts",
       "normalization": "lf",
-      "bytes": 2089,
-      "sha256": "83ae89958782af4be53bdf514ca5b4d5f312cedab59bbf2d978f96c9466c5ba8"
+      "bytes": 2193,
+      "sha256": "3203cc1cd4813d5c81a26adb5a9b5b15549f974f6e310722ff5f94920757d9ef"
     },
     {
       "path": "apps/service/src/checkpointStore.ts",
@@ -293,8 +293,8 @@
     {
       "path": "apps/service/src/portableBundle.ts",
       "normalization": "lf",
-      "bytes": 1276,
-      "sha256": "fe48eec84cacaeec4c396e8b57a4865e68cbf4af90570bc9f7dca1238b858150"
+      "bytes": 1433,
+      "sha256": "02e052191493395137f68cb2b84a01468908ceaefe6fc5f15ab92d1757e3a677"
     },
     {
       "path": "apps/service/src/qaMemory.ts",
@@ -1385,8 +1385,8 @@
     {
       "path": "packages/core/src/qaCheck.ts",
       "normalization": "lf",
-      "bytes": 10941,
-      "sha256": "538ba0aabcb8e23e18ab72e04b8d14da12828137fbb058841774c712f3602b49"
+      "bytes": 11050,
+      "sha256": "c2b54347ce67d8805ebcc3b8d5f5a6279550c09cfc61868fa60e87e2d831867e"
     },
     {
       "path": "packages/core/src/qaFailureImage.ts",
@@ -1427,8 +1427,8 @@
     {
       "path": "packages/core/src/serverRenderer.ts",
       "normalization": "lf",
-      "bytes": 46341,
-      "sha256": "e153ee70e7714bf1313924cb687b978a1347224fd3981c87b083daaaab8c1be5"
+      "bytes": 46838,
+      "sha256": "88d800e75fda93d628df46539bcc64f79fb49326933eabe14fa20b0c6504758c"
     },
     {
       "path": "packages/core/src/shadowSeparation.ts",
@@ -2013,6 +2013,12 @@
       "sha256": "cd4dcc2f45f9500e72cbb55d697af578adfdc5136f2aa1604db80fa5341f19e2"
     },
     {
+      "path": "tests/qa-snapshot.test.mjs",
+      "normalization": "lf",
+      "bytes": 1807,
+      "sha256": "8be34822e075f8d2ad8d9966ed248234f767c4dfbb3fbb4b5162b7ff2d1c15ec"
+    },
+    {
       "path": "tests/qa.test.mjs",
       "normalization": "lf",
       "bytes": 1599,
@@ -2075,8 +2081,8 @@
     {
       "path": "tests/write-contract.test.mjs",
       "normalization": "lf",
-      "bytes": 12770,
-      "sha256": "23b443f41d073268be4ed4319731805add0e8cb1c9ddcc2ec19faf772817c3d0"
+      "bytes": 13727,
+      "sha256": "314aa57790c356c8be74b22a8dd8efb3529ac095f588667920aeb7fe888e0446"
     },
     {
       "path": "tsconfig.json",
