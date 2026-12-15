@@ -577,7 +577,20 @@ export interface StrandCapsule {
   radius: number;
   motion?: {parameter:string; dx:number; dy:number};
 }
+export interface StrandPoint3 { x:number; y:number; z:number }
+export interface SpatialStrand {
+  depthTravel:number;
+  /** Optional second input, in normalized drive per parameter unit. */
+  depthInput?:{parameter:string;scale:number};
+  viewYaw?:number;
+  cameraDistance?:number;
+  colliders?:{
+    a:StrandPoint3; b:StrandPoint3; radius:number;
+    attachment?:{parameter:string;pivot:StrandPoint3;degreesPerUnit:StrandPoint3};
+  }[];
+}
 export interface StrandConstraints {
+  spatial?:SpatialStrand;
   segments: number;
   travel: number;
   compliance: number;

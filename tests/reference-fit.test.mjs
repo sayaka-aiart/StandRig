@@ -81,7 +81,7 @@ test("reject identity changes, unregistered crops, invalid poses and candidates 
   assert.equal(matched.status,"matched");
 });
 
-test("file-pinned references and dynamics use revision checks, transactions and rollback",async()=>{
+test("spatial keys, file-pinned references and dynamics use revision checks, transactions and rollback",async()=>{
   const {rig,request}=await fixture();
   const dir=await mkdtemp(path.join(tmpdir(),"standrig-fit-"));
   let app;
@@ -101,10 +101,17 @@ test("file-pinned references and dynamics use revision checks, transactions and 
     request.samples[0].image={file:"goal.png",sha256:createHash("sha256").update(bytes).digest("hex")};
     await writeFile(file,bytes);
     const qa={poses:["neutral"],width:96,height:96,physics:false};
-    for(const [proposal,candidateId] of [[dynamics,"xpbd"],[request,"fit-1"]]){
+    const spatial={mode:"spatial",region:"body",partIds:["body"],light:{partIds:["body"],direction:{x:-1,y:-1,z:1}}};
+    const spatialSway=structuredClone(dynamics);
+    const c=spatialSway.strands[0].constraints;
+    c.spatial={depthTravel:.22,viewYaw:25,colliders:c.obstacles.map(o=>({...o,a:{...o.a,z:.08},b:{...o.b,z:.08}}))};
+    delete c.obstacles;
+    const preview=await call(route,{proposal:{...spatial,previewBatch:true}});
+    assert.ok(preview.batch.points.length>0 && !preview.operations);
+    for(const [proposal,candidateId] of [[spatialSway,"xpbd"],[spatial,"spatial"],[request,"fit-1"]]){
       const summary=await call(route,{proposal});
       assert.ok(summary.readOnly && summary.candidates.some(c=>c.id===candidateId && c.pass));
-      assert.ok(!summary.operations && !summary.previewDataUrl);
+      assert.ok(!summary.operations && !summary.previewDataUrl && !summary.batch);
       if(proposal.mode==="reference"){
         assert.equal(typeof summary.backend,"string");
         assert.match(summary.referenceBackend.matching,/^(rust|typescript)$/);
@@ -112,7 +119,7 @@ test("file-pinned references and dynamics use revision checks, transactions and 
       const select={proposal,candidateId,expectedRevision:rev};
       const {operations}=await call(route,select);
       const dry=await call(tx,{operations,expectedRevision:rev,commit:false,qa});
-      assert.ok(dry.ok && !dry.committed,JSON.stringify(dry.operationGateIssues));
+      assert.ok(dry.ok && !dry.committed,JSON.stringify({candidateId,issues:dry.operationGateIssues,physics:dry.physicsSafety?.issues,validation:dry.validation?.issues,qa:dry.qa?.failed}).slice(0,550));
       const saved=await call(tx,{operations,expectedRevision:rev,commit:true,qa});
       assert.equal(saved.revisionAfter,dry.revisionAfter);
       await call(route,select,409);

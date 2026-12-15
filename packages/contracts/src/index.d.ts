@@ -24,6 +24,8 @@ export type TransformAction = ModelingActionRegistry["transform"];
 export const transformSchema: ZodType<TransformAction>;
 export type PartVisibilityAction = ModelingActionRegistry["part-visibility"];
 export const partVisibilitySchema: ZodType<PartVisibilityAction>;
+export type PartBlendColorsAction = ModelingActionRegistry["part-blend-colors"];
+export const partBlendColorsSchema: ZodType<PartBlendColorsAction>;
 export type PartDrawOrderAction = ModelingActionRegistry["part-draw-order"];
 export const partDrawOrderSchema: ZodType<PartDrawOrderAction>;
 export type PartBlendModeAction = ModelingActionRegistry["part-blend-mode"];

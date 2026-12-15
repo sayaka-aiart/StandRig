@@ -62,6 +62,7 @@ npm run build:geometry
 
 | mode | 主な入力 | 作るもの |
 |---|---|---|
+| `spatial` | `region`, `partIds`、任意の `bones`, `skins`, `goals`, `occlusion`, `drapes`, `light` | 3D骨格に沿って画像を動かし、25姿勢を検査する |
 | `reference` | `axes`, `partIds`, `stageRect`, `samples` | 参照画像に合わせて2軸の補正キーを提案する |
 | `dynamics` | `strands` | 物理チェーンの距離・形状制約と接触範囲に合わせて揺れのキーを作る |
 | `handles` | `partId`, `parameter`, `input`, `handles: [{vertexId,x,y}]`, 任意の `maxOffset` | 指定点のローカル移動量を固定して隣接頂点への広がりを3通り比較する。ピン、ロック、有効な接着ペアは動かさない |
@@ -167,7 +168,81 @@ npm run build:geometry
 - 両方向に1秒駆動した後、風・重力を切って4秒の収束を検査する。残留振幅、伸び、接触、物理出力先と形状を確認する。標準の候補検査は60 fps。設定は `strand-constraints`、変形は通常の単軸キーとして記録する。設定単体を解除する操作は `constraints: null`。変形キーも戻す場合はトランザクションの復元を使う。
 - 固定した障害物に接触する位置を単軸キーにも反映する。動く障害物や毛束の連動は、対象のチェーンを同時に有効にして再生中の動きを確認する。
 
+## 3D骨格を使った変形
+
+プレビュー画面で「3D投影を確認」を開き、輪郭が分かる顔や胴体を選んで「25方向を計算」を押す。回転幅をスライダーで変えながら、中心の正面と周囲のメッシュを比較できる。この表示は選んだ1枚を基準にした投影で、既存の動きは含まない。検査結果は回転幅100%の補正候補に対するもの。ここでの操作でモデルは変更されない。
+
+複数の画像に共通の骨格を使う場合は `POST /api/modeling/geometry-candidates` または `standrig_geometry_candidates` に次のように指定する。例の ID は合成モデルのもの。
+
+```json
+{
+  "proposal": {
+    "mode": "spatial",
+    "region": "head",
+    "partIds": ["head", "left-eye", "right-eye", "mouth"],
+    "referencePartId": "head",
+    "light": {
+      "partIds": ["head"],
+      "direction": {"x": -1, "y": -0.5, "z": 1}
+    }
+  }
+}
+```
+
+- `region` は `head` または `body`。顔または胴体の輪郭から断面を推定し、基準と回転用のボーンを作る。既定の回転幅は顔が左右24度・上下18度、胴体が左右16度・上下10度。立体データは不要。奥行きは推定値なので、必要なら `shapes` や基準幅に対する `depthOffsets` で調整する。
+- `axes` は既定値を挟む2軸。既定は顔が `ParamAngleX` と `ParamAngleY`、胴体が `ParamBodyAngleX` と `ParamBodyAngleY`。各軸の最小・既定・最大で3×3の加算キーを作り、中間も含む25姿勢で検査する。`samples: 5` は25姿勢すべてをキーにする。画像10枚、合計12,000頂点、100操作まで。メッシュ生成、色、描画順も操作に数える。
+- 既存の動きを検出したら、先に表示を確認する。`compose: true` で加算を許可したとき、自動骨格では動きがある軸の標準回転分を差し引き、目・まぶた・鼻・口の中心がずれにくいように補正する。手動骨格では指定した動きをそのまま加算する。同じ組み合わせで作った補正キーは上書きしない。
+- 保存するのは通常の2軸メッシュキーと、指定に応じて描画順・色のキー。骨格やIKの設定は候補生成時だけ使う。再調整に備えてリクエストも手元に残す。`targetError` は25姿勢で投影目標とキー適用後の頂点を比較した平均距離。合格後も正面・斜め・最大角度でパーツの位置と重なりを確認する。
+
+### ボーン・重み・IKを指定する
+
+次の例では2本のボーンの先にリボンを付ける。手足では各関節を画像に合わせ、上腕と前腕、または太ももとすねを1組にする。
+
+```json
+{
+  "proposal": {
+    "mode": "spatial", "region": "body", "partIds": ["ribbon"],
+    "bones": [
+      {"id": "arm", "from": {"x": 120, "y": 170, "z": 0}, "to": {"x": 120, "y": 200, "z": 0}},
+      {"id": "forearm", "parent": "arm", "from": {"x": 120, "y": 200, "z": 0}, "to": {"x": 120, "y": 230, "z": 0}}
+    ],
+    "skins": [{"partId": "ribbon", "bones": ["forearm"]}],
+    "goals": [{
+      "upper": "arm", "lower": "forearm", "pole": {"x": 0, "y": 0, "z": 1},
+      "horizontal": {"x": 6, "y": -1, "z": 0}
+    }]
+  }
+}
+```
+
+- `bones` は最大64本。始点と終点は正面でのステージ座標。右が +X、下が +Y、手前が +Z。ボーンの `horizontal` と `vertical` には各軸の正側の端での回転角を XYZ の度数で渡す。クォータニオンの球面補間で親から順に回転する。
+- `skins` はパーツごとのボーン候補。距離と `radius` から重みを求める。個別指定は `"weights":{"頂点ID":[{"bone":"forearm","weight":1}]}`。固定点は保持し、他の頂点には最大4本のデュアルクォータニオンによるスキニングを使う。
+- `goals` では FK 後の先端からの移動量を `horizontal` と `vertical` にステージ座標の単位で指定する。`pole` は肘や膝の曲がる方向。つながった2本の長さを保ち、届かない場合は `goals[].miss` に最大の残り距離を返す。子孫が重なる組は同時に指定できない。
+
+### 遮蔽と陰影
+
+- `"occlusion":[{"partId":"ribbon","referencePartId":"body","axis":"horizontal"}]` のように、選択した画像同士で最大4組を指定する。軸は横または `vertical`。96×96の深度バッファで透明部分を除き、重なる画素が8以上、前後の一致率が95%以上で、もう一方の軸を動かしても同じ向きに1回だけ切り替わるときに描画順を提案する。マスク・既存の描画順キー・半透明のパーツは保持する。`visibility` で保留理由を確認する。
+- `light` は三角形の法線と光の方向から明るさを求め、128×128の深度画像を8方向に調べて周囲からの遮蔽を近似する。対象は選択した画像だけ。`strength` と `ambientOcclusion` は0〜1。正面との差をパーツごとに平均し、乗算色とスクリーン色のキーにする。既存の色キーは保護する。局所的な影の形状は保存されない。
+
+### 髪と衣服の奥行き
+
+揺れを再生する場合は `dynamics` の `constraints.spatial` を指定する。肩などのカプセルは毛束の可動長を1として配置する。下の例は同じ入力から左右と前後の動きを計算する。
+
+```json
+{"proposal":{"mode":"dynamics","strands":[{"partId":"ribbon","chainId":"sway","constraints":{"travel":0.4,"spatial":{"depthTravel":0.22,"viewYaw":25,"colliders":[{"a":{"x":0.21,"y":0.72,"z":0.08},"b":{"x":0.22,"y":1.2,"z":0.08},"radius":0.07}]}}}]}}
+```
+
+- XYZ の距離・形状制約とカプセル接触を XPBD で解く。`travel` と `depthTravel` の合成振幅は0.6まで。独立した前後入力には `"depthInput":{"parameter":"ParamAngleY","scale":0.02}` を使う。カプセルの `attachment` に `parameter`、回転中心 `pivot`、入力1単位あたりの回転角 `degreesPerUnit` を指定できる。2Dの `obstacles` との併用はできない。
+- 再生時は先端を `viewYaw` と `cameraDistance` で投影して1つの揺れパラメーターに渡す。全粒子の3D位置がそのまま画面に出るわけではない。貫通の有無は再生画面でも確認する。
+- 姿勢ごとに静止した形を作る場合は `spatial` の提案に `"drapes":[{"partId":"ribbon","travel":0.16,"depthTravel":0.12}]` を追加する。上端からの固定率とカプセルも指定できる。各姿勢で120ステップ計算し、収束した形をスキニング・深度判定に使う。時間変化を伴う揺れは追加されない。
+
+### 投影の一括計算
+
+`previewBatch: true` で返る `batch` を `@standrig/runtime` の `createSpatialProjector(batch)` に渡す。`project([[0,0],[1,-1]])` は各軸 −1〜1、最大128姿勢を受け取り、姿勢順に XYZ を並べた `Float32Array` と `backend` を返す。FK・IK後のスキニングと投影は WebGL 2 のトランスフォームフィードバックを使い、利用できなければ CPU で計算する。同じ初期形状の間は再利用し、終了時に `dispose()` を呼ぶ。姿勢ごとに初期形状が変わる `drapes` とは併用できない。保存するキーの計算と検査は CPU 側で行う。
+
 ## 合成モデルによる検証
+
+`verify-spatial.mjs` は `reports/spatial/` に画像 `poses.png`、検査結果 `checks.json`、再生用の `spatial.srig` を保存する。`benchmark-spatial.mjs` はブラウザーで CPU との誤差、WebGL 2 の初回処理時間、繰り返し時の中央値を出力する。最後の引数は胴体画像の枚数で1〜9を指定できる。
 
 `verify-automation.mjs` は合成モデルで参照補正と30 / 60 / 120 fps の物理を検査し、`reports/automation/` に比較画像、数値と再生確認用の `automated.srig` を出力する。`benchmark-reference.mjs` は同じ画素の処理結果を照合し、初回の GPU 比較と繰り返し時の中央値を分けて表示する。ブラウザーの指定を省けば Node だけを計測する。
 
@@ -177,6 +252,8 @@ npm run build:geometry
 
 ```powershell
 npm test
+node scripts/verify-spatial.mjs
+node scripts/benchmark-spatial.mjs "<Chrome または Edge の実行ファイル>" 9
 node scripts/verify-projection.mjs
 node scripts/verify-joins.mjs
 node scripts/verify-surfaces.mjs

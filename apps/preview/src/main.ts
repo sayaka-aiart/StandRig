@@ -1,3 +1,4 @@
+import {spatialPreview} from "./spatialPreview";
 import { referenceComparison } from './referenceComparison';
 import { PoseInput } from './poseInput';
 import { createParameterControls } from './parameterControls';
@@ -48,6 +49,7 @@ previewZoomControls.innerHTML = `
   </div>
 `;
 canvas.parentElement!.after(previewZoomControls);
+const updateSpatialPreview=spatialPreview(previewZoomControls);
 const resetComparison=referenceComparison(canvas,previewZoomControls);
 const previewZoomOut = document.querySelector<HTMLButtonElement>('#preview-zoom-out')!;
 const previewZoomReset = document.querySelector<HTMLButtonElement>('#preview-zoom-reset')!;
@@ -304,6 +306,7 @@ function reload() {
     endPreviewDrag();
     runtime?.dispose();
     resetComparison();
+    updateSpatialPreview(rig);
     runtime = new StandRigPlayer(canvas, rig);
     applyPreviewView();
     applyRenderer();

@@ -1,3 +1,4 @@
+import { blendColorIssues } from "./blendColors.js";
 import { validStrandChain } from "./strandPhysics.js";
 import { prepareExtension, validateExtension, type SourceArtwork } from "./artworkExtension.js";
 import { MAX_CLIP_MASK_PARTS } from "./mask.js";
@@ -193,6 +194,10 @@ function applyInterpolationOptions(binding: InterpolationOptions, options: Inter
 
 export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler>; artwork?: ReadonlyMap<string, SourceArtwork> } = {}): ModelingOperationResult {
   validateOperation(operation);
+  if (operation.action.type === "part-blend-colors" && operation.action.colors!==null) {
+    const issues=blendColorIssues(operation.action.colors,new Set(parameterDefinitionsForRig(rig).map(p=>p.id)));
+    if(operation.action.colors===undefined || issues.length)throw Error("Invalid color track: "+issues.join(", "));
+  }
   if (operation.action.type === "part-draw-order" && operation.action.binding != null) {
     const issues = drawOrderBindingIssues(operation.action.binding, new Set(parameterDefinitionsForRig(rig).map(p => p.id)));
     if (issues.length) throw Error("Invalid draw-order track: " + issues.join(", "));
@@ -269,6 +274,15 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
         part.role = operation.action.role;
         part.roleStatus = "confirmed";
         part.roleConfidence = 1;
+      }
+    } else if (operation.action.type === "part-blend-colors") {
+      const before=part.blendColors,after=operation.action.colors??undefined;
+      if(JSON.stringify(before)!==JSON.stringify(after)){
+        result.changes.push({partId:part.id,path:"blendColors",before,after});
+        if(!dryRun){
+          if(after)part.blendColors=structuredClone(after);
+          else delete part.blendColors;
+        }
       }
     } else if (operation.action.type === "part-draw-order") {
       if (operation.action.binding !== undefined) {
@@ -955,6 +969,7 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
     return;
   }
   if(action.type==="blend-shape-set"||action.type==="deform-brush")return;
+  if (action.type === "part-blend-colors") return;
   if (action.type === "part-draw-order") {
     if (typeof action.drawOrder !== "number" || !Number.isFinite(action.drawOrder)) throw new Error("part-draw-order drawOrder must be finite");
     return;

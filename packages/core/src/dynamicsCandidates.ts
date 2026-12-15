@@ -19,6 +19,14 @@ export interface DynamicsRequest {
   }[];
 }
 
+function spatialInputs(config?:StrandConstraints){
+  const spatial=config?.spatial;
+  const ids=new Set<string>();
+  if(spatial?.depthInput)ids.add(spatial.depthInput.parameter);
+  for(const capsule of spatial?.colliders??[])if(capsule.attachment)ids.add(capsule.attachment.parameter);
+  return [...ids];
+}
+
 // Drive the group together in both directions, then release without external
 // forces. Per-chain response tests alone cannot detect an unstable coupling.
 export function checkStrands(rig:RigDocument,ids:string[],fps=60){
@@ -27,15 +35,22 @@ export function checkStrands(rig:RigDocument,ids:string[],fps=60){
   const rest={...rig,physics:{enabled:true,chains:chains.map(c=>({...c,wind:0,gravity:0}))}};
   const driven={...rig,physics:{enabled:true,chains}};
   const trials=[];
-  for(const direction of [-1,1]){
+  const sources=new Set(chains.flatMap(c=>c.sourceParameters.map(s=>s.parameter)));
+  const extra=new Set(chains.flatMap(c=>spatialInputs(c.xpbd)).filter(id=>!sources.has(id)));
+  for(const depthDirection of extra.size?[0,-1,1]:[0])for(const direction of [-1,1]){
     const values={...defaults};
     for(const c of chains)for(const source of c.sourceParameters){
       const p=defs.find(p=>p.id===source.parameter);
       if(!p)throw Error("Missing physics input");
       values[p.id]=direction*source.scale<0?p.min:p.max;
     }
+    if(depthDirection)for(const id of extra){
+      const p=defs.find(p=>p.id===id);
+      if(!p)throw Error("Missing spatial input "+id);
+      values[id]=depthDirection<0?p.min:p.max;
+    }
     const state=new Map<string,PhysicsValue>();
-    const reports=chains.map(c=>({chainId:c.id,peak:0,tail:0,contactFrames:0,maxStretch:0,penetration:0}));
+    const reports=chains.map(c=>({chainId:c.id,peak:0,tail:0,maxDepth:0,contactFrames:0,maxStretch:0,penetration:0}));
     for(let i=0;i<fps*5;i++){
       const active=i<fps;
       const out=resolvePhysicsFrame(active?driven:rest,active?values:defaults,state,1/fps,i/fps);
@@ -43,16 +58,17 @@ export function checkStrands(rig:RigDocument,ids:string[],fps=60){
         const r=reports[j],value=Math.abs(out.parameterOffsets[c.parameterOutput!.parameter]);
         const strand=state.get(JSON.stringify(["xpbd",c.id]))!.strand!;
         r.peak=Math.max(r.peak,value);
+        for(const particle of strand.particles)r.maxDepth=Math.max(r.maxDepth,Math.abs(particle.z));
         if(i>=fps*4.75)r.tail=Math.max(r.tail,value);
         if(strand.contacts)r.contactFrames++;
         r.maxStretch=Math.max(r.maxStretch,strand.maxStretch);
         r.penetration=Math.max(r.penetration,strand.penetration);
       }
     }
-    trials.push({direction,reports});
+    trials.push({direction,depthDirection,reports});
   }
-  const pass=trials.every(t=>t.reports.every(r=>r.peak>.0001 && r.tail<=Math.max(.0005,r.peak*.03)
-    && r.maxStretch<=.1 && r.penetration<=.003 && Number.isFinite(r.peak)));
+  const pass=trials.every(t=>t.reports.every(r=>(t.depthDirection!==0 || r.peak>.0001) && r.tail<=Math.max(.0005,r.peak*.03)
+    && r.maxStretch<=.1 && r.penetration<=.003 && Number.isFinite(r.peak+r.maxDepth)));
   return {fps,pass,trials};
 }
 
@@ -116,7 +132,8 @@ export function dynamicsCandidates(rig:RigDocument,request:DynamicsRequest,kerne
       operations.push(meshKey(part,id,input,offsets));
       poses.push({...defaults,[id]:input});
     }
-    for(const {parameter} of chain.sourceParameters){
+    const drivers=new Set([...chain.sourceParameters.map(s=>s.parameter),...spatialInputs(config)]);
+    for(const parameter of drivers){
       const source=defs.find(d=>d.id===parameter);
       if(!source)throw Error("Unknown source "+parameter);
       for(const x of [source.min,source.max])for(const y of [p.min,p.max])poses.push({...defaults,[parameter]:x,[id]:y});

@@ -1,3 +1,4 @@
+import { spatialCandidates } from "@standrig/core/spatialCandidates";
 import { generateArtMeshKeyCandidates, modelingOperationsForArtMeshCandidates } from "@standrig/core/artMeshCandidates";
 import { geometryRequestSchema } from "@standrig/contracts/geometry";
 import { geometryBackend } from "@standrig/core/nodeGeometry";
@@ -68,6 +69,7 @@ export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
             if (candidateId && !expectedRevision) return sendJson(res,400,{ok:false,error:"Request operations with expectedRevision"});
             if (expectedRevision && expectedRevision!==revision) return sendJson(res,409,{ok:false,error:"Stale geometry revision",revision});
             const report=proposal.mode==="handles" ? {candidates:handleCandidates(current,proposal,geometryBackend.measure)}
+                : proposal.mode==="spatial" ? await spatialCandidates(current,publicDir,proposal,geometryBackend.measure)
                 : proposal.mode==="reference" ? await referenceCandidates(current,publicDir,proposal,geometryBackend)
                 : proposal.mode==="dynamics" ? dynamicsCandidates(current,proposal,geometryBackend.measure)
                 : proposal.mode==="extension" ? await extensionCandidates(current,publicDir,proposal,geometryBackend.measure)

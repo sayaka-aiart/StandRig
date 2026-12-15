@@ -48,6 +48,12 @@ Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional.
 { type: "part-visibility"; visible: boolean }
 ```
 
+## part-blend-colors
+
+```ts
+{ type: "part-blend-colors"; colors: RigPartBlendColors | null }
+```
+
 ## part-draw-order
 
 ```ts

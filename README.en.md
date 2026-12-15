@@ -24,6 +24,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Artwork import | Image layers, positions, hierarchy and other supported properties from a parts-separated PSD |
 | Modeling | Edit, dry-run, run numeric QA, commit and restore through MCP / HTTP APIs. AI operation requires a separate MCP-compatible client |
 | AI deformation | Six deterministic Brush effects and Blend Shapes beyond ArtMesh ([API and limits](docs/DEFORM.md)) |
+| 3D projection | [Preview 25 poses and generate mesh keys](docs/GEOMETRY.md#3d骨格を使った変形) with 3D skinning, two-bone IK, depth ordering, lighting and 3D strand constraints |
 | Playback | Transparent player page, sliders and numeric parameter input, motion JSON playback and an embeddable browser runtime |
 | Audio lip sync | Estimate five speaker-calibrated vowels from recording input and play authored mouth targets; gain/gate and additional mouth delay |
 | Expressions and visemes | Register and preview expressions and A/I/U/E/O/Silence mouth presets, saved inside .srig; import/export Live2D `.exp3.json` expressions ([usage and compatibility limits](docs/FACIAL.md)) |

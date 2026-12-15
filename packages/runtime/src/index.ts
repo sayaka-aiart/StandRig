@@ -10,3 +10,5 @@ export { parseMotion, sampleMotion, importMotionWith } from '@standrig/core/moti
 export type { MotionClip, MotionRequest, MotionState, MotionImporter, MotionImportContext, MotionImportIssue } from '@standrig/core/motion';
 
 export { createReferenceComparator } from "./referenceComparator.js";
+
+export {createSpatialProjector,type SpatialBatch} from "./spatialBatch.js";

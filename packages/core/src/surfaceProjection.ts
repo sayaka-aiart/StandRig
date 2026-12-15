@@ -89,6 +89,26 @@ function visibility(rig:RigDocument,request:ProjectionRequest,surfaces:Surface[]
   return {operations,notes};
 }
 
+export function surfaceReader(rig:RigDocument,publicDir:string,defaults:ReturnType<typeof defaultParameterValues>,
+  neutral:ReturnType<typeof frameAt>,assets:Awaited<ReturnType<typeof loadRenderAssets>>,
+  shapes?:import("./surfaceFit.js").SurfaceOptions["shapes"]){
+  return async(part:RigPart)=>{
+    const state=neutral.parts.get(part.id),image=assets.get(part.assetId!)?.image;
+    if(!state?.visible || !image)throw Error("Missing visible source "+part.id);
+    const mesh=part.artMesh?.enabled?projector(rig,part,neutral):undefined;
+    const points=mesh?mesh.vertices.map(mesh.project):[0,1].flatMap(u=>[0,1].map(v=>
+      transformMatrixPoint(state.matrix,(u-state.pose.pivotX)*image.width,(v-state.pose.pivotY)*image.height)));
+    const x=points.map(p=>p.x),y=points.map(p=>p.y);
+    const w=Math.max(...x)-Math.min(...x),h=Math.max(...y)-Math.min(...y),size=Math.max(w,h)*1.04;
+    if (!(size>0 && Number.isFinite(size)))throw Error("Collapsed silhouette "+part.id);
+    const rect={left:Math.min(...x)+(w-size)/2,top:Math.min(...y)+(h-size)/2,width:size,height:size};
+    const result=await renderRigPixels(rig,publicDir,{values:defaults,width:256,height:256,fitPadding:0,
+      set:"single",detail:"full",partIds:[part.id],transparent:true,forceParts:false,focusParts:false,
+      stageRect:{x:rect.left,y:rect.top,width:size,height:size},physics:false,physicsSteps:0,physicsTime:0},assets);
+    return fitSurface(part.id,shapes?.[part.id]??shapeFor(part),result.image,rect);
+  };
+}
+
 export async function surfaceProjectionCandidates(rig:RigDocument,publicDir:string,request:ProjectionRequest,kernel?:TriangleKernel) {
   const head=request.mode==="head",options=request.surface??{},ids=request.partIds;
   if(!ids.length || ids.length>16 || new Set(ids).size!==ids.length)throw Error("Select distinct surface parts");
@@ -123,21 +143,7 @@ export async function surfaceProjectionCandidates(rig:RigDocument,publicDir:stri
   for(const id of [...Object.keys(options.shapes??{}),...Object.keys(request.depthOffsets??{})])
     if(!ids.includes(id) && id!==reference.id)throw Error("Unknown surface override "+id);
   const assets=await loadRenderAssets(rig,publicDir);
-  const fit=async(part:RigPart)=>{
-    const state=neutral.parts.get(part.id),image=assets.get(part.assetId!)?.image;
-    if(!state?.visible || !image)throw Error("Missing visible source "+part.id);
-    const mesh=part.artMesh?.enabled?projector(rig,part,neutral):undefined;
-    const points=mesh?mesh.vertices.map(mesh.project):[0,1].flatMap(u=>[0,1].map(v=>
-      transformMatrixPoint(state.matrix,(u-state.pose.pivotX)*image.width,(v-state.pose.pivotY)*image.height)));
-    const x=points.map(p=>p.x),y=points.map(p=>p.y);
-    const w=Math.max(...x)-Math.min(...x),h=Math.max(...y)-Math.min(...y),size=Math.max(w,h)*1.04;
-    if (!(size>0 && Number.isFinite(size)))throw Error("Collapsed silhouette "+part.id);
-    const rect={left:Math.min(...x)+(w-size)/2,top:Math.min(...y)+(h-size)/2,width:size,height:size};
-    const result=await renderRigPixels(rig,publicDir,{values:defaults,width:256,height:256,fitPadding:0,
-      set:"single",detail:"full",partIds:[part.id],transparent:true,forceParts:false,focusParts:false,
-      stageRect:{x:rect.left,y:rect.top,width:size,height:size},physics:false,physicsSteps:0,physicsTime:0},assets);
-    return fitSurface(part.id,options.shapes?.[part.id]??shapeFor(part),result.image,rect);
-  };
+  const fit=surfaceReader(rig,publicDir,defaults,neutral,assets,options.shapes);
   const measured=await fit(reference);
   const ref=request.bounds?{...measured,bounds:request.bounds}:measured;
   const bounds=ref.bounds;
