@@ -22,6 +22,8 @@ for(const collar of [false,true]) test("alpha contact and protected rest pose fo
   const snapshot=structuredClone(rig);
   const result=await joinCandidates(rig,".",proposal);
   assert.equal(result.status,"correctable");
+  // A narrow centre strip can still leave small notches along the neck.
+  assert.ok(result.before[0].samples>=38);
   assert.ok(result.before.at(-1).overlap<0);
   const best=result.candidates[0];
   assert.ok(best.pass && best.coveragePass && best.poseCount===5);

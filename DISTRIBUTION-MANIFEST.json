@@ -407,8 +407,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 11692,
-      "sha256": "835f0e4260f255ac918c039308def5d9d629c93652f4e6f7797ce9fafd11a2aa"
+      "bytes": 12136,
+      "sha256": "a10cee73e2dd25f790df93061a235ead0631a1b3ff0c9db91fad9dea5910810b"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -1181,8 +1181,8 @@
     {
       "path": "packages/core/src/joinCandidates.ts",
       "normalization": "lf",
-      "bytes": 8175,
-      "sha256": "1ac53fd7382201098a304d1833c3cee8308befbbc811d60ac75dd843e3505dcf"
+      "bytes": 8256,
+      "sha256": "31533576b75909d16e7544903e2c41c82f77a31ef762daeb4e1dafb3b8a46ebe"
     },
     {
       "path": "packages/core/src/joinQa.ts",
@@ -1737,6 +1737,12 @@
       "sha256": "c62c8e46f077a7affac668885f2babacab3445bed0174811e61290ba8d6f0471"
     },
     {
+      "path": "scripts/verify-joins.mjs",
+      "normalization": "lf",
+      "bytes": 2625,
+      "sha256": "a4989275d66f48ce17df31610d32b826f56422e3b15555d31a63de5336ec0256"
+    },
+    {
       "path": "scripts/verify-package.mjs",
       "normalization": "lf",
       "bytes": 978,
@@ -1859,8 +1865,8 @@
     {
       "path": "tests/geometry-joins.test.mjs",
       "normalization": "lf",
-      "bytes": 3667,
-      "sha256": "c59eb85679beb482a1f7fcdf2d82fcb8314deca5a66e1f06fa9e7087232ae14a"
+      "bytes": 3783,
+      "sha256": "fcbe9ef7f0dbb9faee35f72f42cae1ae9d9790892856040ec2bf718815554397"
     },
     {
       "path": "tests/geometry-service.test.mjs",

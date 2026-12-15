@@ -36,7 +36,8 @@ function longestRun(opaque:(n:number)=>boolean) {
 /** Measure the rendered alpha at the joint in a fixed stage-space crop at each
  * pose. Corrections are additive, leave rest unchanged and never invent artwork. */
 export async function joinCandidates(rig:RigDocument, publicDir:string, request:JoinRequest, kernel?:TriangleKernel) {
-  const {partId,referencePartId,parameter,region,center=0.5,span=0.32}=request;
+  const {partId,referencePartId,parameter,region,center=0.5}=request;
+  const span=request.span ?? (region==="jaw-neck" || region==="neck-collar" ? 0.6 : 0.32);
   const edge=request.edge ?? (region==="neck-collar"?"bottom":"top");
   const horizontal=edge==="left" || edge==="right";
   const sign=edge==="top" || edge==="left"?-1:1;
