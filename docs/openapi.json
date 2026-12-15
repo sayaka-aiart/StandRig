@@ -204,6 +204,66 @@
                             "type": "string",
                             "const": "head"
                           },
+                          "appearance": {
+                            "type": "object",
+                            "properties": {
+                              "shadePartIds": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                }
+                              },
+                              "reveals": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "partId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 512
+                                    },
+                                    "parameter": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 512
+                                    },
+                                    "closed": {
+                                      "type": "number"
+                                    },
+                                    "open": {
+                                      "type": "number"
+                                    },
+                                    "exponent": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 4
+                                    },
+                                    "anchor": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "partId",
+                                    "parameter",
+                                    "closed",
+                                    "open",
+                                    "exponent"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
                           "partIds": {
                             "minItems": 1,
                             "maxItems": 16,
@@ -315,6 +375,66 @@
                             "type": "string",
                             "const": "body"
                           },
+                          "appearance": {
+                            "type": "object",
+                            "properties": {
+                              "shadePartIds": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 512
+                                }
+                              },
+                              "reveals": {
+                                "minItems": 1,
+                                "maxItems": 16,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "partId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 512
+                                    },
+                                    "parameter": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 512
+                                    },
+                                    "closed": {
+                                      "type": "number"
+                                    },
+                                    "open": {
+                                      "type": "number"
+                                    },
+                                    "exponent": {
+                                      "type": "number",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 4
+                                    },
+                                    "anchor": {
+                                      "type": "number",
+                                      "minimum": 0,
+                                      "maximum": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "partId",
+                                    "parameter",
+                                    "closed",
+                                    "open",
+                                    "exponent"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
                           "partIds": {
                             "minItems": 1,
                             "maxItems": 16,
@@ -416,6 +536,82 @@
                         "required": [
                           "mode",
                           "partIds"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mode": {
+                            "type": "string",
+                            "const": "join"
+                          },
+                          "region": {
+                            "type": "string",
+                            "enum": [
+                              "jaw-neck",
+                              "neck-collar",
+                              "hair-root",
+                              "back-hair",
+                              "shoulder",
+                              "arm",
+                              "sleeve",
+                              "wrist",
+                              "garment",
+                              "waist",
+                              "thigh",
+                              "knee"
+                            ]
+                          },
+                          "partId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "referencePartId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "parameter": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "edge": {
+                            "type": "string",
+                            "enum": [
+                              "top",
+                              "bottom",
+                              "left",
+                              "right"
+                            ]
+                          },
+                          "center": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "span": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1
+                          },
+                          "minOverlap": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "maxCorrection": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          }
+                        },
+                        "required": [
+                          "mode",
+                          "region",
+                          "partId",
+                          "referencePartId",
+                          "parameter"
                         ],
                         "additionalProperties": false
                       },

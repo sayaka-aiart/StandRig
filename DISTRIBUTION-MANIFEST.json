@@ -474,7 +474,7 @@
       "path": "docs/api-routes.json",
       "normalization": "lf",
       "bytes": 29700,
-      "sha256": "f3fbc1bfd2a55de5d4d2fff3fdb08d38485900e396f626004cd6998601fa882b"
+      "sha256": "a4964d471b6ec42738c181c0bc4bc8d9ae457e52ab37512994fd52d2f41e0090"
     },
     {
       "path": "docs/images/NOTICE.md",
@@ -491,8 +491,8 @@
     {
       "path": "docs/openapi.json",
       "normalization": "lf",
-      "bytes": 813466,
-      "sha256": "4d11585580d179d595b967d236e67a1235652ad57fe2b4aaceefd091252a0b40"
+      "bytes": 822064,
+      "sha256": "f88e1e0247823358846575ba66f073e4d6588f941fa1c4820d5139b8647d4580"
     },
     {
       "path": "examples/agent-client.mjs",
