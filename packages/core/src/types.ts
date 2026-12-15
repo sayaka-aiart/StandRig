@@ -515,6 +515,8 @@ export interface RigDrawOrderBinding {
 export type RigRgb = [number, number, number];
 
 export interface RigBlendColorKeyform {
+  /** 32 x 32 signed UV lighting samples, hex bytes biased by 128. */
+  toneMap?:string;
   inputs: Record<string, number>;
   multiply?: RigRgb;
   screen?: RigRgb;

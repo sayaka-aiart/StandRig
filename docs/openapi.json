@@ -789,6 +789,42 @@
                                 "type": "number",
                                 "minimum": 0,
                                 "maximum": 1
+                              },
+                              "local": {
+                                "type": "object",
+                                "properties": {
+                                  "casters": {
+                                    "minItems": 1,
+                                    "maxItems": 10,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 512
+                                    }
+                                  },
+                                  "shadow": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "rim": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "anisotropy": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1
+                                  },
+                                  "bands": {
+                                    "type": "integer",
+                                    "minimum": 2,
+                                    "maximum": 12
+                                  }
+                                },
+                                "additionalProperties": false
                               }
                             },
                             "required": [
@@ -12647,6 +12683,9 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "toneMap": {
+                                  "type": "string"
+                                },
                                 "inputs": {
                                   "type": "object",
                                   "propertyNames": {
@@ -19163,6 +19202,9 @@
                                       "items": {
                                         "type": "object",
                                         "properties": {
+                                          "toneMap": {
+                                            "type": "string"
+                                          },
                                           "inputs": {
                                             "type": "object",
                                             "propertyNames": {

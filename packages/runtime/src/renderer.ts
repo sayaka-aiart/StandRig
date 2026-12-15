@@ -1,3 +1,4 @@
+import {sampleTone,SIDE as LIGHT_SIZE} from "@standrig/core/toneMap";
 import { buildWebGLPartGeometry } from "./webglGeometry.js";
 import { prepareLivePhysicsStep } from "./physicsStepping.js";
 import { evaluateRigParts, resolveRigFrame, invertMatrix, multiplyMatrices, applyPhysicsParameterOffsets, resolvePhysicsFrame as resolveRuntimePhysicsFrame, scaleMatrix, transformMatrixPoint, translateMatrix, type EvaluatedPartState, type Matrix2D, type PhysicsValue } from "@standrig/core/evaluator";
@@ -160,6 +161,7 @@ export class RigRuntime {
   private tintedImages = new Map<string, HTMLCanvasElement>();
   private blendColoredImages = new Map<string, { source: HTMLImageElement; key: string; canvas: HTMLCanvasElement }>();
   private revealImages = new Map<string, { source: CanvasImageSource; key: string; processor: AlphaRevealProcessor; canvas: HTMLCanvasElement; last?: RgbaImage }>();
+  private localLights=new Map<string,{canvas:HTMLCanvasElement;mask:HTMLCanvasElement}>();
   private contourImages = new Map<string, { source: CanvasImageSource; key: string; processor: ContourShadeProcessor; canvas: HTMLCanvasElement; last?: RgbaImage }>();
   private alphaMasks = new Map<string, AlphaMask>();
   private physicsState = new Map<string, PhysicsValue>();
@@ -200,6 +202,7 @@ export class RigRuntime {
     this.tintedImages.clear();
     this.blendColoredImages.clear();
     this.revealImages.clear();
+    this.localLights.clear();
     this.contourImages.clear();
     this.alphaMasks.clear();
     this.physicsState.clear();
@@ -936,6 +939,32 @@ export class RigRuntime {
     this.tintedImages.set(key, canvas);
     return canvas;
   }
+  private lightImage(part:RigPart,source:CanvasImageSource,width:number,height:number,params:ParameterValues){
+    const field=sampleTone(part.blendColors,params);
+    if(!field)return source;
+    let entry=this.localLights.get(part.id);
+    if(!entry){
+      const canvas=document.createElement("canvas"),mask=document.createElement("canvas");
+      mask.width=mask.height=LIGHT_SIZE;
+      entry={canvas,mask};
+      this.localLights.set(part.id,entry);
+    }
+    const {canvas,mask}=entry;
+    if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
+    const small=mask.getContext("2d")!,ctx=canvas.getContext("2d")!;
+    const pixels=small.createImageData(LIGHT_SIZE,LIGHT_SIZE);
+    for(let k=0;k<field.length;k++){
+      const y=field[k]>0?255:0;
+      pixels.data[4*k]=pixels.data[4*k+1]=pixels.data[4*k+2]=y;
+      pixels.data[4*k+3]=Math.abs(field[k]);
+    }
+    small.putImageData(pixels,0,0);
+    ctx.globalCompositeOperation="copy";
+    ctx.drawImage(source,0,0,width,height);
+    ctx.globalCompositeOperation="source-atop";
+    ctx.drawImage(mask,0,0,width,height);
+    return canvas;
+  }
   private resolveContourImage(part: RigPart, source: CanvasImageSource, width: number, height: number, params: ParameterValues): CanvasImageSource {
     if (!part.contourShade || !validateContourShade(part.contourShade)) return source;
     const yawActive = (params[part.contourShade.yawParameter] ?? 0) !== 0
@@ -1016,7 +1045,8 @@ export class RigRuntime {
     const colorKey = blendColorsCacheKey(blendColors);
     const tintedImage = this.resolveTintedImage(part.id, this.resolveBlendColoredImage(part.id, size.image, blendColors, colorKey), part.tint, colorKey);
     const coloredImage = ignoreVisualAlpha ? tintedImage : this.resolveContourImage(part, tintedImage, size.width, size.height, params);
-    const sourceImage = this.resolveRevealImage(part, coloredImage, size.width, size.height, params);
+    const revealed = this.resolveRevealImage(part, coloredImage, size.width, size.height, params);
+    const sourceImage=ignoreVisualAlpha?revealed:this.lightImage(part,revealed,size.width,size.height,params);
     const shape = this.resolvePartShape(part, partState, size, computed, params, baseMatrix, skinningTransforms, glueStitch);
     const { left, top, warp, mesh: artMesh, project, sharedGrid, stitchOffsets, hasSharedWarp } = shape;
     const flatten = ctx.globalAlpha < 1 && !!(artMesh || hasWarpEffect(warp) || hasSharedWarp);
@@ -1116,7 +1146,7 @@ export class RigRuntime {
     const supportedTint = (part: RigPart) => !part.tint || (part.tint.mode !== "multiply" && part.tint.mode !== "screen") || !/^#[0-9a-fA-F]{6}$/.test(part.tint.color) || !Number.isFinite(part.tint.opacity) || part.tint.opacity <= 0;
     const value = !hasLayerCompositing(this.rig) && this.rig.parts.every((part) => part.kind !== "image" || (
       (part.blendMode === undefined || part.blendMode === "normal" || part.blendMode === "multiply" || part.blendMode === "screen" || part.blendMode === "additive")
-      && supportedTint(part) && !part.contourShade && !part.alphaReveal && readRigArtPaths(part).length === 0
+      && supportedTint(part) && !part.blendColors?.keyforms?.some(k=>k.toneMap) && !part.contourShade && !part.alphaReveal && readRigArtPaths(part).length === 0
     ));
     this.webglFrameEligible = { source: this.rig.parts, value };
     return value;

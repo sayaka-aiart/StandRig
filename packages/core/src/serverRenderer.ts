@@ -1,3 +1,4 @@
+import {applyTone,sampleTone} from "./toneMap.js";
 import { readFile, realpath } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { decodeTexturePng, MAX_DECODED_TEXTURE_BYTES } from "./serverPng.js";
@@ -384,7 +385,8 @@ function renderRigToImage(
     }
     const pitchUp = part.contourShade?.pitchParameter === "ParamAngleY" ? facePitchUpSign(rig) : -1;
     const coloredImage = ignoreVisualAlpha ? geometry.sourceImage : applyContourShade(geometry.sourceImage, part.contourShade, effectiveValues, pitchUp);
-    const sourceImage = applyAlphaReveal(coloredImage, part.alphaReveal, effectiveValues);
+    const revealed = applyAlphaReveal(coloredImage, part.alphaReveal, effectiveValues);
+    const sourceImage=ignoreVisualAlpha?revealed:applyTone(revealed,sampleTone(part.blendColors,effectiveValues));
     const warp = geometry.warp;
     const blendMode: PartBlendMode = ignoreVisualAlpha ? "normal" : modeOverride ?? part.blendMode ?? 'normal';
     const opacity = ignoreVisualAlpha ? 1 : Math.min(1, state.opacity * opacityScale);

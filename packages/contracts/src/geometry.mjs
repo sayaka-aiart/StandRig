@@ -48,7 +48,9 @@ const spatial=z.strictObject({mode:z.literal("spatial"),region:z.enum(["head","b
   goals:z.array(z.strictObject({upper:id,lower:id,pole:xyz,horizontal:xyz.optional(),vertical:xyz.optional()})).max(8).optional(),
   skins:z.array(skin).max(10).optional(),depth:projection.depth,depthOffsets:projection.depthOffsets,shapes:shapes.optional(),
   light:z.strictObject({partIds:ids.max(10),direction:xyz,strength:num.min(0).max(1).optional(),
-    ambientOcclusion:num.min(0).max(1).optional()}).optional(),
+    ambientOcclusion:num.min(0).max(1).optional(),local:z.strictObject({
+      casters:ids.max(10).optional(),shadow:unit.optional(),rim:unit.optional(),anisotropy:unit.optional(),bands:num.int().min(2).max(12).optional()
+    }).optional()}).optional(),
   drapes:z.array(z.strictObject({partId:id,travel:num.min(.01).max(.55),depthTravel:num.min(0).max(.55),
     cloth:z.strictObject({columns:num.int().min(2).max(9).optional(),rows:num.int().min(2).max(9).optional(),
       shear:unit.optional(),bend:unit.optional(),boxes,selfCollision:z.boolean().optional()}).optional(),
