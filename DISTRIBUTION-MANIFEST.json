@@ -65,14 +65,14 @@
     {
       "path": "README.en.md",
       "normalization": "lf",
-      "bytes": 20619,
-      "sha256": "572d60b8173ad67db51df322b794acb1ada41b9bf09ee01d17b33a0136f777b2"
+      "bytes": 21132,
+      "sha256": "c17f0ca27e696502bdea16a28606a78a7201ead53b7c5d5f94b1c660e9f217a6"
     },
     {
       "path": "README.md",
       "normalization": "lf",
-      "bytes": 25747,
-      "sha256": "6c6f0d88dbda60e66c5267b5531021e16b30194992ff8d52be27063b57d25a53"
+      "bytes": 26310,
+      "sha256": "b48452b4a2d292d3942e0cc430cdc8b5677948ac464343c815e5d9e16fb559a1"
     },
     {
       "path": "SECURITY.md",

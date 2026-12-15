@@ -27,6 +27,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Playback | Transparent player page, sliders and numeric parameter input, motion JSON playback and an embeddable browser runtime |
 | Audio lip sync | Estimate five speaker-calibrated vowels from recording input and play authored mouth targets; gain/gate and additional mouth delay |
 | Expressions and visemes | Register and preview expressions and A/I/U/E/O/Silence mouth presets, saved inside .srig; import/export Live2D `.exp3.json` expressions ([usage and compatibility limits](docs/FACIAL.md)) |
+| ARKit expression authoring | Add and preview all 52 parameters. Author character-specific Blend Shapes and export them with the parameters in an embedded-image .srig model ([authoring guide](docs/FACIAL.md#arkit-52項目の作成と確認)) |
 | Export | Model JSON and model JSON with embedded images; use embedded images for Connect |
 | External input | APIs accepting numeric values produced by other tools; no camera tracking included |
 | OBS player page | A page usable as a Browser Source in a separately running OBS installation; no OBS control or Spout2 sender included |
@@ -40,6 +41,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Feature | Provided by Connect |
 | --- | --- |
 | Camera tracking | Head, eyelids, gaze and mouth tracking, adjustment and calibration. Optional upper-body tracking estimates body motion from shoulders/hips |
+| Perfect Sync | Receive iFacialMocap over UDP and VBridger face output over VMC. Edit custom VMC output mappings in Connect or through its local HTTP API ([setup](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md#perfect-sync-tracking)) |
 | Standalone Windows playback | Load embedded-image model JSON and render without running StandRig or a browser |
 | Motion and idle | StandRig motion playback, breathing, sway and smooth random micro-movement |
 | External parameter API | Local HTTP discovery, temporary overrides and clear; call Connect directly without running StandRig |

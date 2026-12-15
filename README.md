@@ -23,6 +23,7 @@
 | AI用変形 | smooth / relax / inflate / pinch / bend / contour-follow。ArtMesh以外のBlend Shapeにも対応（[APIと制限](docs/DEFORM.md)） |
 | 再生 | 透過再生ページ、スライダー・数値パラメータ入力、モーションJSON再生、ブラウザへのランタイム組み込み |
 | 表情・母音 | 表情と「あ・い・う・え・お・無音」の口形を登録・プレビューし、.srigへ保存。Live2Dの表情 `.exp3.json` と口形 `.motionsync3.json` を読み込み・書き出し（[使い方と互換範囲](docs/FACIAL.md)） |
+| ARKit表情の制作 | 「姿勢・再生」から52項目を一括追加し、個別にプレビュー。作成したBlend Shapeとパラメーターを画像込みモデル（.srig）に保存（[作成手順](docs/FACIAL.md#arkit-52項目の作成と確認)） |
 | 書き出し | モデルJSON、画像込みモデルJSON。Connectへの持ち出しには画像込みを使用 |
 | 外部入力の受信 | 外部ツールが生成した数値を受け取るAPI。カメラでの追跡処理は含まない |
 | OBS用の再生ページ | 別途起動したOBSのブラウザソースに指定できる。本体にOBS制御・Spout2送信は含まない |
@@ -36,6 +37,7 @@
 | 機能 | Connectでできること |
 | --- | --- |
 | カメラトラッキング | 顔・目・視線・口の追跡、調整、中立校正。任意の上半身追従にも対応（肩・腰からの推定） |
+| Perfect Sync | iFacialMocapのUDP入力とVBridgerのVMC表情出力を受信。VMC独自出力の割り当てを画面またはローカルHTTP APIで編集（[接続手順](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md#perfect-syncのトラッキング)） |
 | Windowsでの単独再生 | 画像込みモデルJSONを読み込み、StandRig本体やブラウザを起動せずに描画 |
 | モーション・待機 | StandRigモーション再生、呼吸・揺れ・ランダム微動 |
 | 外部パラメータAPI | ローカルHTTPで一覧・値域取得、一時上書き、解除。Connectへ直接入力でき、本体の起動は不要 |
