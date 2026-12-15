@@ -951,7 +951,9 @@ export class RigRuntime {
     }
     const {canvas,mask}=entry;
     if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
-    const small=mask.getContext("2d")!,ctx=canvas.getContext("2d")!;
+    // Match the other CPU image effects. Mixing an accelerated intermediate
+    // with the CPU mesh canvas can switch its raster path on the next pose.
+    const small=mask.getContext("2d",{willReadFrequently:true})!,ctx=canvas.getContext("2d",{willReadFrequently:true})!;
     const pixels=small.createImageData(LIGHT_SIZE,LIGHT_SIZE);
     for(let k=0;k<field.length;k++){
       const y=field[k]>0?255:0;

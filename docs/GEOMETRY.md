@@ -340,6 +340,7 @@ HTTP / MCP では `spatial` の `calibrate` に2〜8枚を指定する。以下�
 npm test
 node scripts/verify-spatial.mjs
 node scripts/verify-quality.mjs
+node scripts/verify-light-browser.mjs "<Chrome または Edge の実行ファイル>"
 node scripts/benchmark-spatial.mjs "<Chrome または Edge の実行ファイル>" 9
 node scripts/verify-projection.mjs
 node scripts/verify-joins.mjs

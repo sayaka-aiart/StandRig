@@ -425,8 +425,8 @@
     {
       "path": "docs/GEOMETRY.md",
       "normalization": "lf",
-      "bytes": 43404,
-      "sha256": "ed8be0821cba6d7c6565aa50cee5395a74f537fa3b2f489e5881a71c87309c71"
+      "bytes": 43490,
+      "sha256": "4ffe94d5d1cec53569b887d29b34406133aec996b6fd5cd3d70f522e5a84662a"
     },
     {
       "path": "docs/GPU_PLAYBACK.md",
@@ -1799,8 +1799,8 @@
     {
       "path": "packages/runtime/src/renderer.ts",
       "normalization": "lf",
-      "bytes": 94299,
-      "sha256": "53e04d40cdddc8e301c98e50bf94a96ec59bbf29df725bbee12acfc51531bd61"
+      "bytes": 94505,
+      "sha256": "b63a5846c1f8b1a08f19fc3730d127eed292996b600403ab7ecdcd708b26fe45"
     },
     {
       "path": "packages/runtime/src/spatialBatch.ts",
@@ -1939,6 +1939,12 @@
       "normalization": "lf",
       "bytes": 2972,
       "sha256": "67b652c6215e94c1434b32990b42e8d83ce977c055991eabfea5024aeed65d92"
+    },
+    {
+      "path": "scripts/verify-light-browser.mjs",
+      "normalization": "lf",
+      "bytes": 4321,
+      "sha256": "c3e8f54840962f8e32477fdc3377df8c3434589f7bfaf57f380427c8ea31de74"
     },
     {
       "path": "scripts/verify-package.mjs",
