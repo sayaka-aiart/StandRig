@@ -39,3 +39,23 @@ test('physics output may follow through on eyes and brows but never on face, mou
  for(const role of ['face','mouth','face-feature']){p.role=role;assert.equal(target().allowed,false,role);assert.equal(auditPhysicsSafety(rig).pass,false,role);}
  p.role='eye-left';p.roleStatus='suggested';assert.equal(target().allowed,false);
 });
+
+test('STANDRIG_ALLOW_FACE_CONTOUR_PHYSICS=1 allows mesh-only face and face-feature follow-through while preserving rigid root locks',()=>{
+ const prev=process.env.STANDRIG_ALLOW_FACE_CONTOUR_PHYSICS;
+ process.env.STANDRIG_ALLOW_FACE_CONTOUR_PHYSICS='1';
+ try{
+  const rig=structuredClone(sample),p=rig.parts.find(p=>p.kind==='image');
+  rig.parameters.push({id:'PhysCheek',label:'Cheek',min:-1,max:1,default:0});
+  rig.physics={enabled:true,chains:[{id:'cheek-spring',name:'cheek',enabled:true,targetPartIds:[],sourceParameters:[{parameter:'ParamAngleX',scale:.01}],stiffness:40,damping:8,mass:1,gravity:0,wind:0,output:{property:'rotation',scale:1},parameterOutput:{parameter:'PhysCheek',scale:1,min:-1,max:1}}]};
+  p.roleStatus='confirmed';p.artMesh=createRectArtMesh(10,10,{preset:'hair-root',columns:1,rows:1});
+  p.artMesh.blendShapes=[{id:'cheek-pos',parameter:'PhysCheek',neutralInput:0,targetInput:1,offsets:[{vertexId:'v-1-1',x:2,y:0}]}];
+  p.role='face';assert.equal(auditPhysicsSafety(rig).pass,true,'mesh-only face passes');
+  p.role='face-feature';assert.equal(auditPhysicsSafety(rig).pass,true,'face-feature passes');
+  for(const role of ['neck','torso','mouth']){p.role=role;assert.equal(auditPhysicsSafety(rig).pass,false,`${role} stays blocked`);}
+  p.role='face';p.bindings=[...(p.bindings??[]),{parameter:'PhysCheek',property:'x',keys:[{input:0,value:0},{input:1,value:3}]}];
+  assert.equal(auditPhysicsSafety(rig).pass,false,'rigid transform on face stays blocked');
+ }finally{
+  if(prev===undefined)delete process.env.STANDRIG_ALLOW_FACE_CONTOUR_PHYSICS;
+  else process.env.STANDRIG_ALLOW_FACE_CONTOUR_PHYSICS=prev;
+ }
+});
