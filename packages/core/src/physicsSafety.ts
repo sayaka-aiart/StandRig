@@ -7,8 +7,9 @@ export const PHYSICS_STRUCTURAL_ROLES: ReadonlySet<RigPartRole> = new Set(["face
 
 /**
  * Only these confirmed roles may receive direct secondary-motion output.
- * Eyes and brows are included for follow-through (iris squash, lash and brow overshoot after a blink or an expression change);
- * the face, neck and torso stay structural, and mouth / face-feature parts stay excluded.
+ * Eyes and brows are included for follow-through after a blink or expression change.
+ * Confirmed face contours can follow parameter-driven ArtMesh deformation, along with face-feature overlays.
+ * Rigid transforms on the face, neck and torso stay root-locked, and mouth parts remain excluded.
  */
 export const PHYSICS_ALLOWED_ROLES: ReadonlySet<RigPartRole> = new Set([
   "eye-left",
@@ -24,11 +25,6 @@ export const PHYSICS_ALLOWED_ROLES: ReadonlySet<RigPartRole> = new Set([
   "clothing",
   "accessory"
 ]);
-
-/** Allow the project to opt into face contour follow-through during this transition. */
-function allowFaceContourPhysics(): boolean {
-  return typeof process !== "undefined" && process.env?.STANDRIG_ALLOW_FACE_CONTOUR_PHYSICS === "1";
-}
 
 function isSoftFaceFeature(part: RigPart): boolean {
   return part.role === "face-feature" && part.roleStatus === "confirmed";
@@ -100,7 +96,6 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
   const reports: PhysicsSafetyChain[] = [];
   const violations: PhysicsSafetyTarget[] = [];
   const issues: string[] = [];
-  const allowFaceContour = allowFaceContourPhysics();
 
   for (const chain of chains) {
     const outputMode: PhysicsSafetyChain["outputMode"] = chain.parameterOutput
@@ -156,19 +151,19 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
             (path.bindings ?? []).some(binding => binding.parameter === parameter)
             || (path.points ?? []).some(point => (point.bindings ?? []).some(binding => binding.parameter === parameter))
           ));
-        const contourAllowed = allowFaceContour && (meshOnlyFace || isSoftFaceFeature(part));
+        const contourAllowed = meshOnlyFace || isSoftFaceFeature(part);
         targets.push(makeTarget(part, "parameter", undefined, parameter, structuralIds, contourAllowed));
       }
       for (const deformer of deformers) {
         if ((deformer.blendShapes??[]).some(s=>s.parameter===parameter) || (deformer.bindings ?? []).some((binding) => binding.parameter === parameter) || (deformer.multiBindings ?? []).some((binding) => binding.parameters.includes(parameter))) {
           for (const part of partsForDeformer(deformer, parts)) {
-            targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds, allowFaceContour && isSoftFaceFeature(part)));
+            targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds, isSoftFaceFeature(part)));
           }
         }
         for (const pin of [...deformer.warp?.pins ?? [], ...deformer.sharedWarp?.controlPoints ?? []]) {
           if (!(pin.bindings ?? []).some((binding) => binding.parameter === parameter)) continue;
           for (const part of partsForDeformer(deformer, parts)) {
-            targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds, allowFaceContour && isSoftFaceFeature(part)));
+            targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds, isSoftFaceFeature(part)));
           }
         }
       }
