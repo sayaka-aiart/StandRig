@@ -7,8 +7,9 @@ export const PHYSICS_STRUCTURAL_ROLES: ReadonlySet<RigPartRole> = new Set(["face
 
 /**
  * Only these confirmed roles may receive direct secondary-motion output.
- * Eyes and brows are included for follow-through (iris squash, lash and brow overshoot after a blink or an expression change);
- * the face, neck and torso stay structural, and mouth / face-feature parts stay excluded.
+ * Eyes and brows are included for follow-through after a blink or expression change.
+ * Confirmed face contours can follow parameter-driven ArtMesh deformation, along with face-feature overlays.
+ * Rigid transforms on the face, neck and torso stay root-locked, and mouth parts remain excluded.
  */
 export const PHYSICS_ALLOWED_ROLES: ReadonlySet<RigPartRole> = new Set([
   "eye-left",
@@ -24,6 +25,10 @@ export const PHYSICS_ALLOWED_ROLES: ReadonlySet<RigPartRole> = new Set([
   "clothing",
   "accessory"
 ]);
+
+function isSoftFaceFeature(part: RigPart): boolean {
+  return part.role === "face-feature" && part.roleStatus === "confirmed";
+}
 
 export interface PhysicsSafetyOptions {
   frames?: number;
@@ -126,26 +131,40 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
     } else {
       const parameter = chain.parameterOutput.parameter;
       for (const part of parts) {
-        if ((part.blendShapes ?? []).some(s=>s.parameter===parameter)
+        const usesArtMesh = (part.artMesh?.bindings ?? []).some((binding) => binding.parameter === parameter)
+          || (part.artMesh?.multiBindings ?? []).some((binding) => binding.parameters.includes(parameter))
+          || (part.artMesh?.blendShapes ?? []).some((shape) => shape.parameter === parameter);
+        const usesPartOutput = (part.blendShapes ?? []).some(s=>s.parameter===parameter)
           || (part.artPaths??[]).some(p=>(p.blendShapes??[]).some(s=>s.parameter===parameter))
           || (rig.glue??[]).some(g=>(g.partAId===part.id||g.partBId===part.id)&&(g.blendShapes??[]).some(s=>s.parameter===parameter))
           || (part.bindings ?? []).some((binding) => binding.parameter === parameter)
           || (part.multiBindings ?? []).some((binding) => binding.parameters.includes(parameter))
           || (part.affineBindings ?? []).some((binding) => binding.parameters.includes(parameter))
-          || partParameterTrackUses(part, parameter)
-          || (part.artMesh?.bindings ?? []).some((binding) => binding.parameter === parameter)
-          || (part.artMesh?.multiBindings ?? []).some((binding) => binding.parameters.includes(parameter))
-          || (part.artMesh?.blendShapes ?? []).some((shape) => shape.parameter === parameter)) {
-          targets.push(makeTarget(part, "parameter", undefined, parameter, structuralIds));
-        }
+          || partParameterTrackUses(part, parameter);
+        if (!usesArtMesh && !usesPartOutput) continue;
+
+        const meshOnlyFace = part.role === "face" && part.roleStatus === "confirmed" && part.artMesh?.enabled === true
+          && !usesPartOutput
+          && part.alphaReveal?.parameter !== parameter
+          && part.contourShade?.yawParameter !== parameter && part.contourShade?.pitchParameter !== parameter
+          && !(part.artPaths ?? []).some(path => path.enabled !== false && (
+            (path.bindings ?? []).some(binding => binding.parameter === parameter)
+            || (path.points ?? []).some(point => (point.bindings ?? []).some(binding => binding.parameter === parameter))
+          ));
+        const contourAllowed = meshOnlyFace || isSoftFaceFeature(part);
+        targets.push(makeTarget(part, "parameter", undefined, parameter, structuralIds, contourAllowed));
       }
       for (const deformer of deformers) {
         if ((deformer.blendShapes??[]).some(s=>s.parameter===parameter) || (deformer.bindings ?? []).some((binding) => binding.parameter === parameter) || (deformer.multiBindings ?? []).some((binding) => binding.parameters.includes(parameter))) {
-          for (const part of partsForDeformer(deformer, parts)) targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds));
+          for (const part of partsForDeformer(deformer, parts)) {
+            targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds, isSoftFaceFeature(part)));
+          }
         }
         for (const pin of [...deformer.warp?.pins ?? [], ...deformer.sharedWarp?.controlPoints ?? []]) {
           if (!(pin.bindings ?? []).some((binding) => binding.parameter === parameter)) continue;
-          for (const part of partsForDeformer(deformer, parts)) targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds));
+          for (const part of partsForDeformer(deformer, parts)) {
+            targets.push(makeTarget(part, "parameter", deformer.id, parameter, structuralIds, isSoftFaceFeature(part)));
+          }
         }
       }
       if (!targets.length) chainIssues.push(`parameter output is unbound: ${parameter}`);
@@ -178,9 +197,9 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
   };
 }
 
-function makeTarget(part: RigPart, source: PhysicsSafetyTarget["source"], deformerId: string | undefined, parameter: string | undefined, structuralIds: ReadonlySet<string>): PhysicsSafetyTarget {
-  const structural = structuralIds.has(part.id);
-  const allowed = !structural && part.roleStatus === "confirmed" && Boolean(part.role && PHYSICS_ALLOWED_ROLES.has(part.role));
+function makeTarget(part: RigPart, source: PhysicsSafetyTarget["source"], deformerId: string | undefined, parameter: string | undefined, structuralIds: ReadonlySet<string>, contourAllowed = false): PhysicsSafetyTarget {
+  const structural = !contourAllowed && structuralIds.has(part.id);
+  const allowed = contourAllowed || (!structural && part.roleStatus === "confirmed" && Boolean(part.role && PHYSICS_ALLOWED_ROLES.has(part.role)));
   return { partId: part.id, name: part.name, role: part.role, roleStatus: part.roleStatus, structural, allowed, source, deformerId, parameter };
 }
 
