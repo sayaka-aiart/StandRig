@@ -22,6 +22,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Feature | Included in StandRig |
 | --- | --- |
 | Artwork import | Image layers, positions, hierarchy and other supported properties from a parts-separated PSD |
+| 3D head fitting | [Fit a head to layered artwork](docs/HEAD-XY.md), select which hair layers to include, and compare the projected head with 25 editable 2D poses covering ±40° yaw and ±30° pitch. Reuse [shape settings](templates/head-xy.head.json) across drawings while fitting each face separately. |
 | Modeling | Edit, dry-run, run numeric QA, commit and restore through MCP / HTTP APIs. AI operation requires a separate MCP-compatible client |
 | AI deformation | Six deterministic Brush effects and Blend Shapes beyond ArtMesh ([API and limits](docs/DEFORM.md)) |
 | 3D projection | [Preview 25 poses and generate mesh keys](docs/GEOMETRY.md#3d骨格を使った変形) with 3D skinning, two-bone IK, surface attachments, gaze, local lighting, strand dynamics and multi-view silhouette fitting |

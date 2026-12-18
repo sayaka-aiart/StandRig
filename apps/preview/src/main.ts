@@ -1,4 +1,5 @@
 import {spatialPreview} from "./spatialPreview";
+import { faceBounds } from "./head/focus";
 import { referenceComparison } from './referenceComparison';
 import { PoseInput } from './poseInput';
 import { createParameterControls } from './parameterControls';
@@ -37,12 +38,20 @@ const qaButton = document.querySelector<HTMLButtonElement>('#qa')!;
 let rig: RigDocument;
 let runtime: StandRigPlayer;
 const previewZoomControls = document.createElement('div');
+const headTool = document.createElement('a');
+headTool.href = '/head.html';
+headTool.className = 'badge';
+headTool.target = '_blank';
+headTool.rel = 'noopener';
+headTool.textContent = '汎用3Dヘッドで頭部XYを作る ↗';
+document.querySelector('#player-link')!.before(headTool);
 previewZoomControls.className = 'preview-zoom';
 previewZoomControls.setAttribute('role', 'group');
 previewZoomControls.setAttribute('aria-label', 'プレビューの表示倍率');
 previewZoomControls.innerHTML = `
   <p id="preview-view-hint" hidden>ホイールでズーム<span id="preview-pan-hint" hidden> ・ ドラッグで移動</span></p>
   <div class="preview-zoom-buttons">
+    <button type="button" id="preview-head" hidden>顔を拡大</button>
     <button type="button" id="preview-zoom-out" aria-label="プレビューを縮小" disabled>−</button>
     <button type="button" id="preview-zoom-reset" title="全体表示に戻す" disabled>100%</button>
     <button type="button" id="preview-zoom-in" aria-label="プレビューを拡大" disabled>+</button>
@@ -53,6 +62,20 @@ const updateSpatialPreview=spatialPreview(previewZoomControls);
 const resetComparison=referenceComparison(canvas,previewZoomControls);
 const previewZoomOut = document.querySelector<HTMLButtonElement>('#preview-zoom-out')!;
 const previewZoomReset = document.querySelector<HTMLButtonElement>('#preview-zoom-reset')!;
+const previewHead = document.querySelector<HTMLButtonElement>('#preview-head')!;
+let headBounds: ReturnType<typeof faceBounds>;
+function focusHead() {
+  if (!headBounds) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  const scale = Math.min((width - 36) / rig.stage.width, (height - 36) / rig.stage.height);
+  if (!(scale > 0)) return;
+  const target = Math.min(width * .67 / headBounds.width, height * .72 / headBounds.height);
+  const zoom = clampPreviewZoom(Math.max(100, Math.round(100 * target / scale)));
+  previewPanX = (rig.stage.width / 2 - headBounds.x) * scale * zoom / 100;
+  previewPanY = (rig.stage.height / 2 - headBounds.y) * scale * zoom / 100;
+  setPreviewZoom(zoom);
+}
+previewHead.onclick = focusHead;
 const previewZoomIn = document.querySelector<HTMLButtonElement>('#preview-zoom-in')!;
 const previewViewHint = document.querySelector<HTMLElement>('#preview-view-hint')!;
 const previewPanHint = document.querySelector<HTMLElement>('#preview-pan-hint')!;
@@ -303,6 +326,7 @@ function reload() {
     const version = latest?.modelVersion ?? -1;
     const session = latest?.sessionId;
     rig = await fetchRigDocument(); values = previewParameterValuesForRig(rig);
+    headTool.href = rig.assets.length ? '/head.html?model=current' : '/head.html';
     endPreviewDrag();
     runtime?.dispose();
     resetComparison();
@@ -311,6 +335,9 @@ function reload() {
     applyPreviewView();
     applyRenderer();
     await runtime.load();
+    try { headBounds = faceBounds(rig); } catch { headBounds = undefined; }
+    previewHead.hidden = !headBounds;
+    if (new URLSearchParams(location.search).get('focus') === 'head') focusHead();
     updatePreviewZoom();
     modelVersion = version;
     sessionId = session; physicsEpoch = undefined;

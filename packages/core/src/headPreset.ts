@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+import { DEFAULT_FAR_LOCK_SETBACK, isHeadHair } from "./headHair.js";
+import type { HeadAttachment, HeadFit } from "./illustrationHead.js";
+
+export const headScopes = ["all", "withoutSides", "face"] as const;
+export type HeadScope = typeof headScopes[number];
+
+export function inHeadScope(kind: HeadAttachment, scope: HeadScope): boolean {
+  if (scope === "face") return !isHeadHair(kind);
+  return scope === "all" || kind !== "sideHair";
+}
+
+// A transferable profile contains no registration data. In particular the
+// measured surface and landmark coordinates always belong to the target.
+export const DEFAULT_HEAD_SHAPE = {
+  depth: 1, noseDepth: 1, jaw: 0, farLockSetback: DEFAULT_FAR_LOCK_SETBACK,
+  lockCurve: 1, smoothLocks: true
+};
+export type HeadShape = typeof DEFAULT_HEAD_SHAPE;
+export interface HeadPreset extends HeadShape {
+  format: "standrig.head-preset";
+  version: 1;
+  scope: HeadScope;
+  shade: boolean;
+}
+
+export function makeHeadPreset(fit: Pick<HeadFit, keyof HeadShape> = DEFAULT_HEAD_SHAPE,
+    shade = false, scope: HeadScope = "all"): HeadPreset {
+  const { depth, noseDepth, jaw, farLockSetback = DEFAULT_FAR_LOCK_SETBACK,
+    lockCurve = 1, smoothLocks = true } = fit;
+  return { format: "standrig.head-preset", version: 1, scope, shade,
+    depth, noseDepth, jaw, farLockSetback, lockCurve, smoothLocks };
+}
+
+const inRange = (x: number, min: number, max: number) => Number.isFinite(x) && x >= min && x <= max;
+export function validHeadShape(shape: HeadShape): boolean {
+  return inRange(shape.depth, .6, 1.35) && inRange(shape.noseDepth, 0, 1.8) &&
+    inRange(shape.jaw, -.18, .18) && inRange(shape.farLockSetback, 0, 1) &&
+    inRange(shape.lockCurve, 0, 1) && typeof shape.smoothLocks === "boolean";
+}
+
+export function readHeadPreset(value: unknown): HeadPreset {
+  const p = value as HeadPreset;
+  if (p?.format !== "standrig.head-preset" || p.version !== 1 ||
+      !headScopes.includes(p.scope) || typeof p.shade !== "boolean" || !validHeadShape(p)) {
+    throw Error("頭部XYのプリセットを確認してください。「設定を書き出す」で保存したJSONを選びます。");
+  }
+  // Rebuild from the allowlist even if the input contains extra fields.
+  return makeHeadPreset(p, p.shade, p.scope);
+}
+
+export function applyHeadPreset(target: HeadFit, preset: HeadPreset): HeadFit {
+  const { depth, noseDepth, jaw, farLockSetback, lockCurve, smoothLocks } = readHeadPreset(preset);
+  return { ...target, depth, noseDepth, jaw, farLockSetback, lockCurve, smoothLocks };
+}

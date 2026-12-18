@@ -1,0 +1,12 @@
+{
+  "format": "standrig.head-preset",
+  "version": 1,
+  "scope": "all",
+  "shade": false,
+  "depth": 1,
+  "noseDepth": 1,
+  "jaw": 0,
+  "farLockSetback": 0.7,
+  "lockCurve": 1,
+  "smoothLocks": true
+}

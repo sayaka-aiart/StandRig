@@ -131,6 +131,8 @@ function clampViewPan(pan: number, size: number): number {
 }
 
 export interface RenderOptions {
+  /** Fixed stage window for registered comparisons, as in the server renderer. */
+  stageRect?: { x: number; y: number; width: number; height: number };
   transparent?: boolean;
   showBounds?: boolean;
   fitPadding?: number;
@@ -1670,15 +1672,17 @@ export class RigRuntime {
     const canvasZoom = Number(canvas.dataset.codexPreviewZoom ?? Number.NaN);
     const requestedZoom = options.zoom ?? canvasZoom;
     const zoom = Number.isFinite(requestedZoom) ? Math.min(5, Math.max(0.5, requestedZoom)) : 1;
-    const fittedScale = Math.max(MIN_SCALE, scale * zoom);
+    const crop = options.stageRect;
+    if (crop && (!(crop.width > 0 && crop.height > 0) || ![crop.x, crop.y, crop.width, crop.height].every(Number.isFinite))) throw Error("Invalid stage rectangle");
+    const fittedScale = Math.max(MIN_SCALE, crop ? Math.min(availableWidth / crop.width, availableHeight / crop.height) : scale * zoom);
     const canvasPanX = Number(canvas.dataset.codexPreviewPanX ?? Number.NaN);
     const canvasPanY = Number(canvas.dataset.codexPreviewPanY ?? Number.NaN);
     const requestedPanX = options.panX ?? canvasPanX;
     const requestedPanY = options.panY ?? canvasPanY;
     const panX = clampViewPan(requestedPanX, cssWidth);
     const panY = clampViewPan(requestedPanY, cssHeight);
-    const offsetX = (cssWidth - this.rig.stage.width * fittedScale) / 2 + panX;
-    const offsetY = (cssHeight - this.rig.stage.height * fittedScale) / 2 + panY;
+    const offsetX = crop ? cssWidth / 2 - (crop.x + crop.width / 2) * fittedScale : (cssWidth - this.rig.stage.width * fittedScale) / 2 + panX;
+    const offsetY = crop ? cssHeight / 2 - (crop.y + crop.height / 2) * fittedScale : (cssHeight - this.rig.stage.height * fittedScale) / 2 + panY;
 
     const cssBaseMatrix = multiplyMatrices(translateMatrix(offsetX, offsetY), scaleMatrix(fittedScale, fittedScale));
     const pixelBaseMatrix = multiplyMatrices(scaleMatrix(dpr, dpr), cssBaseMatrix);

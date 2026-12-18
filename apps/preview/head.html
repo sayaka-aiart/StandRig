@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>汎用3Dヘッド | StandRig</title>
+</head>
+<body>
+<header>
+ <div class="brand"><a href="/" title="StandRigの編集画面へ">StandRig</a><span> / </span><h1>汎用3Dヘッド</h1></div>
+ <nav>
+  <button id="example">サンプルを切替</button>
+  <button id="current">現在のモデル</button>
+  <button id="open" class="primary">＋　PSD / .srig を開く</button>
+  <input id="input" type="file" accept=".psd,.srig,.json" hidden>
+ </nav>
+</header>
+<main>
+ <aside>
+  <div class="top"><h2>顔と髪のパーツ</h2><button id="auto" class="link">自動判定</button></div>
+  <p id="model"></p>
+  <p id="wide-warning" class="help" hidden></p>
+  <label class="legend">顔ベース　<small>輪郭の取得元</small><select id="skin"></select></label>
+  <label class="legend">XYを生成する範囲
+   <select id="scope">
+    <option value="all">顔・耳 ＋ 前髪・頭頂・後ろ髪・横髪</option>
+    <option value="withoutSides">顔・耳 ＋ 前髪・頭頂・後ろ髪</option>
+    <option value="face">顔・耳のみ</option>
+   </select>
+  </label>
+  <div class="toolbar"><input type="search" aria-label="パーツを検索" id="search" placeholder="名前・種類で検索"><label><input type="checkbox" id="selected"> 生成対象のみ</label></div>
+  <div id="list"></div>
+  <p class="help"><strong id="hairInfo"></strong><br><span id="scopeInfo"></span></p>
+  <button id="fit">原画に合わせる</button>
+  <div class="presets">
+   <div class="top"><h2>頭部XYプリセット</h2><button class="link" id="standard" title="現在のパーツと位置合わせを保ち、標準の立体と生成範囲に戻します">標準に戻す</button></div>
+   <div class="row"><button id="loadPreset">設定を読み込む</button><button id="savePreset">設定を書き出す</button></div>
+   <input hidden type="file" id="presetFile" accept=".json,application/json">
+   <label><input id="reuse" type="checkbox"> 次の原画にもこの設定を使う</label>
+   <p class="help">立体・髪の調整、陰影と生成範囲を共有します。輪郭とパーツ位置は原画ごとに測定します。</p>
+  </div>
+ </aside>
+ <div class="workspace">
+  <div class="top">
+   <div class="row"><button id="animate" aria-pressed="false">▶　自動再生</button><button id="reset">正面</button></div>
+   <div class="row toggles"><label title="3Dと2Dの髪を同時に切り替えます"><input id="hair" type="checkbox" checked> 髪を表示</label><label title="両側の長い横髪だけを表示・非表示にします"><input id="sides" type="checkbox" checked> 横髪</label><label id="smoothControl" hidden title="こめかみ付近の横髪と頭頂部の輪郭をなめらかにつなぎ、2Dも更新します"><input id="smoothLocks" type="checkbox" checked> 横髪の外周補正</label><label><input id="wire" type="checkbox"> メッシュ</label><label title="3Dの光源を表示し、生成時に2Dの頬・顎下へ角度連動の乗算陰影を追加。既存の陰影設定は維持します。"><input id="light" type="checkbox"> 陰影も転送</label><label><input id="all" type="checkbox"> 他のパーツ（2D）</label></div>
+  </div>
+  <div class="views">
+    <article><div><b>3D</b> 原画を投影したヘッド</div><canvas id="ref" aria-label="3D投影ヘッド"></canvas></article>
+    <article><div><b>2D</b> StandRig<span id="version">生成前</span></div><canvas id="out" aria-label="2Dアートメッシュ"></canvas></article>
+  </div>
+  <section class="motion">
+   <div id="pad"></div>
+   <div class="angles">
+    <div class="top"><h2>頭部XY</h2><small id="hint">顔をドラッグして回転</small></div>
+    <label>X　左右 <input id="yaw" type="range" min="-40" max="40" value="25"><output></output></label>
+    <label>Y　上下 <input id="pitch" type="range" min="-30" max="30" value="10"><output></output></label>
+   </div>
+  </section>
+  <section class="adjust">
+   <div class="top"><h2>立体の調整</h2><div class="row"><button id="points" aria-pressed="false">目・鼻・口の位置合わせ</button><button id="undo" class="link">初期値</button></div></div>
+   <div class="sliders">
+    <label>奥行き <input type="range" id="depth" min="60" max="135" value="100"><output></output></label>
+    <label>鼻の高さ <input type="range" id="noseDepth" min="0" max="180" value="100"><output></output></label>
+    <label>顎の前後 <input type="range" id="jaw" min="-18" max="18" value="0"><output></output></label>
+    <label id="curveControl" hidden title="こめかみから頬を通り、顎に向かう毛束の立体感を調整します。0%で従来の形。スライダーを離すと2Dも更新します。">横髪の丸み <input type="range" id="lockCurve" min="0" max="100" value="100"><output></output></label>
+    <label id="setbackControl" hidden title="横を向いたときに奥の毛先を頬へ寄せます。0%で従来の位置。スライダーを離すと2Dも更新します。">奥の横髪を引く <input type="range" id="farLockSetback" min="0" max="100" value="70"><output></output></label>
+   </div>
+  </section>
+  <section class="result">
+    <div class="top"><h2>2Dへの転送</h2><small>左右 ±40°　上下 ±30°</small></div>
+    <p id="status" role="status" aria-live="polite">準備中…</p>
+    <div class="row actions">
+      <button id="bake" class="primary">25姿勢のXYを生成</button>
+      <button id="save" disabled>.srig を書き出す</button>
+      <button id="apply" disabled>StandRigに反映</button>
+    </div>
+    <p class="help">プレビューと書き出しでは、作業中のモデルは変わりません。反映時は保存前の検査とチェックポイント作成を行います。</p>
+  </section>
+ </div>
+</main>
+<dialog id="confirm">
+ <h2>StandRigに反映</h2>
+ <p id="details"></p>
+ <p>現在のモデルをチェックポイントに保存し、パーツと画像を含めてモデル全体を切り替えます。</p>
+ <div class="row"><button id="cancel">キャンセル</button><button class="primary" id="commit">保存して切り替える</button></div>
+</dialog>
+<script type="module" src="/src/head/main.ts"></script>
+</body>
+</html>
