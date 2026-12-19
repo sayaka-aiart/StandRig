@@ -6,12 +6,14 @@ import { defaultParameterValues } from "@standrig/core/parameters";
 import { parseModelFile } from "../modelFile";
 import { RigRuntime } from "@standrig/runtime/renderer";
 import { isHeadHair } from "@standrig/core/headHair";
+import { DEFAULT_HEAD_PLACEMENT, headAxes } from "@standrig/core/headPlacement";
 import { applyHeadPreset, inHeadScope, makeHeadPreset, readHeadPreset, type HeadPreset, type HeadScope } from "@standrig/core/headPreset";
 import { anglesFor,bakeIllustrationHead,suggestHeadLayers,readHeadSetup,restoreHeadFit,type HeadSetup,type HeadLayer } from "@standrig/core/headTransfer";
 import type { HeadAttachment,HeadFit } from "@standrig/core/illustrationHead";
 import type { RigDocument } from "@standrig/core/types";
 import { captureDrawing,portrait,type Drawing } from "./capture";
-import { renderGrid,renderProjection,markers,type Marker } from "./projection";
+import { drawNeck } from "./neck";
+import { renderGrid,renderProjection,renderProfile,markers,type Marker } from "./projection";
 import { loadCurrent,embedAssets,context,transfer } from "./service";
 import { sampleHead } from "./sample";
 
@@ -19,7 +21,8 @@ const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById
 const input=(id:string)=>el<HTMLInputElement>(id),btn=(id:string)=>el<HTMLButtonElement>(id);
 const ref=el<HTMLCanvasElement>("ref"),out=el<HTMLCanvasElement>("out"),skin=el<HTMLSelectElement>("skin");
 const kinds:Record<HeadAttachment,string>={skin:"顔ベース",outline:"輪郭・陰影",eye:"目・まつ毛",brow:"眉",nose:"鼻",mouth:"口・歯",face:"頬・化粧",ear:"耳",frontHair:"前髪",crownHair:"頭頂部",sideHair:"横髪",backHair:"後ろ髪"};
-const fitControls=["depth","noseDepth","jaw","farLockSetback","lockCurve"] as const;
+const placementControls=["yawPivotZ","pitchPivotY","faceDepth"] as const;
+const fitControls=[...placementControls,"depth","noseDepth","jaw","farLockSetback","lockCurve"] as const;
 const mapping=new Map<string,HeadAttachment>();
 const scope=el<HTMLSelectElement>("scope");
 let assigned:HeadLayer[]=[];
@@ -27,6 +30,9 @@ let pending=makeHeadPreset();
 const currentScope=()=>scope.value as HeadScope;
 const preset=()=>makeHeadPreset(drawing?.fit??pending,input("light").checked,currentScope());
 const poseButtons:HTMLButtonElement[]=[];
+const behind=document.createElement("canvas");
+let backView:RigRuntime|undefined;
+const showNeck2D=()=>input("neck").checked&&!input("all").checked;
 let source:RigDocument,candidate:RigDocument|undefined,view:RigRuntime|undefined,drawing:Drawing|undefined,initial:HeadFit|undefined;
 let revision:string|undefined,checked:string|undefined,wide=false,busy=false,editing=false,playing=false,needRender=true;
 let start=0,angle=25,pitch=10;
@@ -34,12 +40,12 @@ const pressed=(id:string,on:boolean)=>btn(id).setAttribute("aria-pressed",String
 function status(text:string,error=false){el("status").textContent=text;el("status").classList.toggle("error",error);}
 function buttons(){
   for(const id of ["fit","auto","open","current","example","bake","apply","save","points","undo","commit"])btn(id).disabled=busy;
-  for(const id of ["points","undo","bake"])btn(id).disabled=busy||!drawing;
+  for(const id of ["points","undo","bake","resetAxes"])btn(id).disabled=busy||!drawing;
   for(const id of ["fit","auto","loadPreset","standard"])btn(id).disabled=busy||!source;
   btn("savePreset").disabled=input("reuse").disabled=busy||!drawing;
   for(const id of ["apply","save","head-qa"])btn(id).disabled=busy||!candidate;
   for(const v of document.querySelectorAll<HTMLSelectElement>("aside select"))v.disabled=busy;
-  for(const x of ["depth","jaw","noseDepth","all","light","hair"])input(x).disabled=busy||!drawing;
+  for(const x of [...fitControls,"all","light","hair","neck"])input(x).disabled=busy||!drawing;
   el("curveControl").hidden=el("smoothControl").hidden=el("setbackControl").hidden=!drawing?.fit.hair?.sides;
   input("hair").disabled=busy||!drawing?.surfaces.length;
   input("sides").disabled=busy||!input("hair").checked||!drawing?.fit.hair?.sides;
@@ -72,7 +78,8 @@ function invalidate(reset=false){
   candidate=undefined;checked=undefined;buttons();el("version").textContent="生成前";
   if(reset){
     if(drawing)pending=preset();
-    view?.dispose();view=drawing=undefined;edit(false);pause();el("hairInfo").textContent="";
+    view?.dispose();backView?.dispose();backView=view=drawing=undefined;edit(false);pause();el("hairInfo").textContent="";
+    el("profile").style.visibility="hidden";
     for(const c of [ref,out])c.getContext("2d")?.clearRect(0,0,c.width,c.height);
     buttons();status("対象を変更しました。「原画に合わせる」で輪郭と顔パーツを測り直してください。");
   }else{
@@ -133,11 +140,26 @@ function auto(){
 btn("auto").onclick=auto;
 function draw(){
   if(!drawing)return;
-  renderProjection(ref,drawing,angle,pitch,input("wire").checked,editing,input("light").checked,input("hair").checked,input("sides").checked);
+  renderProjection(ref,drawing,angle,pitch,input("wire").checked,editing,input("light").checked,input("hair").checked,input("sides").checked,input("neck").checked);
   if(!view)return;
   const rig=view.rig;
-  view.render(out,{...defaultParameterValues(rig),...anglesFor(rig,angle,pitch)},
-    {fitPadding:0,stageRect:drawing.stage,transparent:true,webglMesh:true,webglWarp:true});
+  const params={...defaultParameterValues(rig),...anglesFor(rig,angle,pitch)};
+  const options={fitPadding:0,stageRect:drawing.stage,transparent:true,webglMesh:true,webglWarp:true};
+  if(backView){
+    backView.render(out,params,options);
+    if(behind.width!==out.width||behind.height!==out.height){behind.width=out.width;behind.height=out.height;}
+    const bg=behind.getContext("2d")!;
+    bg.globalCompositeOperation="copy";bg.drawImage(out,0,0);
+  }
+  view.render(out,params,options);
+  if(showNeck2D()){
+    const ctx=out.getContext("2d")!;
+    drawNeck(ctx,drawing);
+    if(backView){
+      ctx.save();ctx.resetTransform();ctx.globalCompositeOperation="destination-over";ctx.drawImage(behind,0,0);ctx.restore();
+      if(input("wire").checked)renderGrid(out,backView.rig,drawing,angle,pitch);
+    }
+  }
   if(input("wire").checked)renderGrid(out,rig,drawing,angle,pitch);
 }
 function tick(time:number){
@@ -147,16 +169,19 @@ function tick(time:number){
 }
 new ResizeObserver(()=>{needRender=true;}).observe(out);
 async function show(rig:RigDocument){
-  const visible=new Set<string>();
+  const visible=new Set<string>(),rear=new Set<string>();
+  el("profileNeck").style.display=input("neck").checked?"":"none";
+  el("realNeck").hidden=!input("neck").checked||!input("all").checked;
   for(const p of rig.parts){
     const kind=mapping.get(p.id);
     if(!kind||!inHeadScope(kind,currentScope())){if(input("all").checked)visible.add(p.id);continue;}
     if(isHeadHair(kind)&&(!input("hair").checked||kind==="sideHair"&&!input("sides").checked))continue;
-    visible.add(p.id);
+    if(kind==="backHair"&&showNeck2D())rear.add(p.id);else visible.add(p.id);
   }
   const v=new RigRuntime(portrait(rig,visible),{cacheEvaluation:true});
-  try{await v.loadAssets();}catch(e){v.dispose();throw e;}
-  view?.dispose();view=v;needRender=true;
+  const back=rear.size?new RigRuntime(portrait(rig,rear),{cacheEvaluation:true}):undefined;
+  try{await Promise.all([v.loadAssets(),back?.loadAssets()]);}catch(e){v.dispose();back?.dispose();throw e;}
+  view?.dispose();backView?.dispose();backView=back;view=v;needRender=true;
 }
 const nextFrame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
 async function bake(){
@@ -177,10 +202,17 @@ async function bake(){
 }
 function sliders(){
   if(!drawing)return;
-  const values=preset();
+  const values={...preset(),pitchPivotY:headAxes(drawing.fit).pitchPivotY};
+  const profile=document.querySelector<SVGSVGElement>("#profile")!;
+  renderProfile(profile,drawing.fit);
+  profile.style.visibility="visible";
   input("smoothLocks").checked=values.smoothLocks;
   for(const name of fitControls){
-    const x=input(name);x.value=String(Math.round(100*values[name]));x.nextElementSibling!.textContent=x.value+"%";
+    const x=input(name);
+    x.value=String(Math.round(1000*values[name])/10);
+    const text=x.value+"%";
+    x.closest("label")!.querySelector("output")!.textContent=text;
+    x.setAttribute("aria-valuetext",text);
   }
 }
 async function fit(saved?:HeadSetup,settings=preset(),keepPoints=false){
@@ -265,7 +297,13 @@ input("input").onchange=()=>work(async()=>{
 for(const key of fitControls)input(key).oninput=()=>{
   if(!drawing)return;drawing.fit[key]=Number(input(key).value)/100;invalidate();sliders();needRender=true;
 };
-input("lockCurve").onchange=input("farLockSetback").onchange=()=>work(bake);
+for(const key of [...placementControls,"lockCurve","farLockSetback"])input(key).onchange=()=>work(bake);
+btn("resetAxes").onclick=()=>work(async()=>{
+  if(!drawing)return;
+  const {yawPivotZ,pitchPivotY}=DEFAULT_HEAD_PLACEMENT;
+  Object.assign(drawing.fit,{yawPivotZ,pitchPivotY});
+  sliders();needRender=true;await bake();
+});
 input("smoothLocks").onchange=()=>work(async()=>{
   if(!drawing)return;
   drawing.fit.smoothLocks=input("smoothLocks").checked;
@@ -275,7 +313,7 @@ btn("undo").onclick=()=>{if(drawing&&initial){drawing.fit=structuredClone(initia
 btn("points").onclick=()=>edit(!editing);
 input("wire").onchange=()=>{needRender=true;};
 input("light").onchange=()=>{invalidate();needRender=true;};
-input("sides").onchange=input("hair").onchange=input("all").onchange=()=>work(async()=>{await show(candidate??source);if(!candidate)el("version").textContent="生成前";});
+input("neck").onchange=input("sides").onchange=input("hair").onchange=input("all").onchange=()=>work(async()=>{await show(candidate??source);if(!candidate)el("version").textContent="生成前";});
 function manual(x:number,y:number){pause();edit(false);pose(x,y);}
 for(const [i,ch] of Array.from("↖↑↗←•→↙↓↘").entries()){
   const b=document.createElement("button"),x=(i%3-1)*40,y=(1-Math.floor(i/3))*30;
@@ -312,7 +350,7 @@ for(const canvas of [ref,out]){
     if(!active.marker){pose(active.yaw+115*(x-active.x),active.pitch-92*(y-active.y));return;}
     const {fit,stage}=drawing,b=fit.box;
     fit[active.marker]={x:Math.max(b.x,Math.min(b.x+b.width,stage.x+x*stage.width)),y:Math.max(b.y,Math.min(b.y+b.height,stage.y+y*stage.height))};
-    invalidate();needRender=true;
+    invalidate();sliders();needRender=true;
   };
 }
 function download(data:unknown,name:string){

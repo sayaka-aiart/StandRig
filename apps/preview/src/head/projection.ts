@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { hairSurface } from "@standrig/core/headHair";
-import { contourTransfer,createIllustrationHead, type Point, type Point3 } from "@standrig/core/illustrationHead";
+import { contourTransfer,createIllustrationHead, type HeadFit, type Point, type Point3 } from "@standrig/core/illustrationHead";
+import { headAxes } from "@standrig/core/headPlacement";
+import { neckPixels } from "./neck";
 import { frameAt,projector } from "@standrig/core/depthProjection";
 import { anglesFor } from "@standrig/core/headTransfer";
 import { defaultParameterValues } from "@standrig/core/parameters";
@@ -28,13 +30,39 @@ function lighting(world:Point3[],indices:number[]){
   }
   return light;
 }
+// Sample the two central meridians of the same closed mesh as the 3D view.
+// Keep the scale fixed while adjusting the pivots.
+export function renderProfile(svg:SVGSVGElement,fit:HeadFit){
+  const rows=64,{points}=createIllustrationHead(fit).mesh(4,rows);
+  const {y,z}=headAxes(fit),top=fit.box.y,h=fit.box.height;
+  const front=[points[0]],rear:Point3[]=[];
+  for(let i=0;i<rows-1;i++){
+    front.push(points[1+4*i]);
+    rear.push(points[3+4*i]);
+  }
+  const edge=[...front,points[points.length-1],...rear.reverse()];
+  const pad=h*.07,bottom=top+h*1.34;
+  const left=Math.min(-.3*fit.box.width,...edge.map(p=>p.z))-pad;
+  const right=Math.max(.3*fit.box.width,...edge.map(p=>p.z))+pad;
+  svg.setAttribute("viewBox",[left,top-pad,right-left,bottom-top+2*pad].join(" "));
+  svg.querySelector("path:not(#profileNeck)")!.setAttribute("d","M"+edge.map(p=>p.z+","+p.y).join("L")+"Z");
+  const r=fit.box.width*.16;
+  svg.querySelector("#profileNeck")!.setAttribute("d",
+    `M${-r},${top+h*.78} h${2*r} v${h*.40} l${r*.42},${h*.13} h${-r*2.84} l${r*.42},${-h*.13}Z`);
+  const line=svg.querySelector("line")!,dot=svg.querySelector("circle")!;
+  line.setAttribute("x1",String(z));line.setAttribute("x2",String(z));
+  line.setAttribute("y1",String(top));line.setAttribute("y2",String(bottom));
+  dot.setAttribute("cx","0");dot.setAttribute("cy",String(y));
+  dot.setAttribute("r",String(Math.max(h,right-left)*.052));
+}
+
 function prepareHead(d:Drawing){
   const head=createIllustrationHead(d.fit),shell=head.mesh();
   return {head,shell,contour:contourTransfer(shell)};
 }
 const heads=new WeakMap<Drawing,{key:string;model:ReturnType<typeof prepareHead>}>();
 function headForDrawing(d:Drawing){
-  const f=d.fit,key=[f.depth,f.jaw,f.noseDepth,...markers.flatMap(k=>[f[k].x,f[k].y])].join("/");
+  const f=d.fit,key=[f.depth,f.faceDepth,f.yawPivotZ,f.pitchPivotY,f.jaw,f.noseDepth,...markers.flatMap(k=>[f[k].x,f[k].y])].join("/");
   let entry=heads.get(d);
   if(!entry||entry.key!==key){
     entry={key,model:prepareHead(d)};
@@ -43,10 +71,11 @@ function headForDrawing(d:Drawing){
   return entry.model;
 }
 
-export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,pitch:number,wire:boolean,edit:boolean,shade:boolean,hair:boolean,sides:boolean){
+export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,pitch:number,wire:boolean,edit:boolean,shade:boolean,hair:boolean,sides:boolean,neck:boolean){
   const size=canvas.width=canvas.height=Math.min(864,Math.max(320,round(canvas.clientWidth*Math.max(1.25,devicePixelRatio))));
   const ctx=canvas.getContext("2d")!,image=ctx.createImageData(size,size);
   const z=new Float32Array(size*size).fill(-Infinity),pixels=image.data;
+  if(neck)pixels.set(neckPixels(d,size));
   const {head:model,shell,contour}=headForDrawing(d),camera=model.camera(yaw,pitch);
   const {rows,box}=d.fit;
   const edge=Array.from({length:d.tex.height},(_,i)=>{
@@ -203,9 +232,9 @@ export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,p
   }
 }
 export function renderGrid(canvas:HTMLCanvasElement,rig:RigDocument,d:Drawing,yaw:number,pitch:number){
-  const ctx=canvas.getContext("2d")!,s=canvas.width/d.stage.width;
+  const ctx=canvas.getContext("2d")!,s=Math.min(canvas.width,canvas.height)/d.stage.width;
   const frame=frameAt(rig,{...defaultParameterValues(rig),...anglesFor(rig,yaw,pitch)});
-  ctx.save();ctx.setTransform(s,0,0,s,-d.stage.x*s,-d.stage.y*s);
+  ctx.save();ctx.setTransform(s,0,0,s,canvas.width/2-(d.stage.x+d.stage.width/2)*s,canvas.height/2-(d.stage.y+d.stage.height/2)*s);
   ctx.lineWidth=.7/s;ctx.strokeStyle="#15557599";ctx.beginPath();
   for(const l of d.layers){
     const p=rig.parts.find(p=>p.id===l.id)!;

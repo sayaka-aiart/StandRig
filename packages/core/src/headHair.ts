@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createRectArtMesh } from "./artMesh.js";
+import { chinDepth } from "./headPlacement.js";
 import { fitProjectedMesh } from "./headMeshFit.js";
 import type { Box, HeadFit, Point, Point3 } from "./illustrationHead.js";
 import type { RigPart } from "./types.js";
@@ -112,13 +113,15 @@ export function measureSideLocks(fit:HeadFit,area:Box,alpha:Alpha,crown?:HairTex
 export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Point)=>Point,yaw:number,pitch:number){
   const cap=fit.hair??fitHairCap(fit.box,[]);
   const eye=(fit.leftEye.y+fit.rightEye.y)/2,R=fit.box.width*.5*fit.depth;
+  const reach=chinDepth(fit)*((fit.faceDepth??1)-1);
   const turn=yaw/40,tilt=pitch/30;
   const smooth=(a:number)=>{const x=clamp(a);return x*x*(3-2*x);};
   const projected=(p:Point,kind:HairKind):Point3=>{
     const back=kind==="backHair";
     const u=min(1.1,abs(p.x-cap.x)/cap.radius),v=clamp((p.y-cap.top)/max(1,eye-cap.top));
     const lower=clamp((p.y-eye)/max(1,cap.bottom-eye));
-    const z=R*(back?-1.10:1.13)*(1-.42*u*u-.53*(1-v)**2-.16*lower*lower);
+    const lift=back?0:reach*(.35+.58*smooth(v))*(1-.45*smooth(u));
+    const z=R*(back?-1.10:1.13)*(1-.42*u*u-.53*(1-v)**2-.16*lower*lower)+lift;
     const q=project({...p,z}),rim=outline(p);
     const lock=back?.25+.31*lower:(.20+.80*v*(2-v))*(1-.61*u*u);
     const x= rim.x+(q.x-rim.x)*lock,y=rim.y+(q.y-rim.y)*lock;
@@ -175,7 +178,7 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
     const inner=smooth(sign*(mid-p.x)/(.35*cap.radius));
     const wrap=near*(.18+.075*brow-(.14+.10*tilt)*t*t)
       +far*(.092+.025*brow-.05*t+.032*tilt*tilt*(1-smooth(t))-(.105+.06*max(0,tilt))*inner);
-    const z=R*(.63+.14*t-.08*clamp((eye-p.y)/fit.box.height)-curve*wrap);
+    const z=R*(.63+.14*t-.08*clamp((eye-p.y)/fit.box.height)-curve*wrap)+reach*.38;
     const anchor=project({x:mid,y:eye,z}),strand=project({x:mid,y:p.y,z});
     const gravity=smooth(t)*.67;
     // The far end turns around the cheek instead of continuing forward

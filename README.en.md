@@ -119,7 +119,7 @@ Input is **PSD only**, with at least two image layers containing artwork. Direct
 ## Create head turns with the 3D head tool
 
 1. Click **「汎用3Dヘッドで頭部XYを作る ↗」** to open the current model. To try it without your own artwork, start StandRig and open the [sample head](http://127.0.0.1:5180/head.html).
-2. Select the face base and hair layers, then click **「原画に合わせる」 (Fit to artwork)**. Adjust the depth and chin position, then click **「25姿勢のXYを生成」 (Generate 25 poses)**. Drag the face to compare the 3D projection on the left with the 2D mesh on the right. Check the outer corners of the eyes and the hairline at diagonal angles.
+2. Select the face base and hair layers, then click **「原画に合わせる」 (Fit to artwork)**. Under **「回転軸と顔の奥行き」**, use the preview-only neck to adjust the yaw axis forward or back, the height of the pitch axis, and the depth of the face. These settings are saved per model and in presets. After adjusting the chin or nose, click **「25姿勢のXYを生成」 (Generate 25 poses)**. Drag the face to compare the 3D projection on the left with the 2D mesh on the right. Check the outer corners of the eyes and the hairline at diagonal angles.
 3. Click **「.srig を書き出す」** to save the artwork and the yaw (`ParamAngleX`) and pitch (`ParamAngleY`) keyforms in one file. Open this file in Connect. To reuse the head and hair settings on another drawing, use **「設定を書き出す」** to save a `.head.json` preset.
 
 Previewing and exporting leave the current model unchanged. To continue editing the result in StandRig, choose **「StandRigに反映」**, review the changes and click **「保存して切り替える」**. See the [head fitting and export guide](docs/HEAD-XY.md).
