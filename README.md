@@ -27,6 +27,7 @@
 | 立体表現と描き足し支援 | [輪郭からの奥行き推定、遮蔽、接続部の不足範囲と補完候補](docs/GEOMETRY.md)をMCP / HTTP APIから検査。VRM不要 |
 | AI用変形 | smooth / relax / inflate / pinch / bend / contour-follow。ArtMesh以外のBlend Shapeにも対応（[APIと制限](docs/DEFORM.md)） |
 | 再生 | 透過再生ページ、スライダー・数値パラメータ入力、モーションJSON再生、ブラウザへのランタイム組み込み |
+| 頂点変形の高速化 | 標準描画とGPU描画の両方で、共有ワープのキー探索をまとめ、表情で使う頂点の索引を再利用。モデルの再読み込み時に索引を作り直します。 |
 | 表情・母音 | 表情と「あ・い・う・え・お・無音」の口形を登録・プレビューし、.srigへ保存。Live2Dの表情 `.exp3.json` と口形 `.motionsync3.json` を読み込み・書き出し（[使い方と互換範囲](docs/FACIAL.md)） |
 | ARKit表情の制作 | 「姿勢・再生」から52項目を一括追加し、個別にプレビュー。作成したBlend Shapeとパラメーターを画像込みモデル（.srig）に保存（[作成手順](docs/FACIAL.md#arkit-52項目の作成と確認)） |
 | 書き出し | モデルJSON、画像込みモデルJSON。Connectへの持ち出しには画像込みを使用 |
