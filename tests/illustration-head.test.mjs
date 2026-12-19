@@ -8,7 +8,7 @@ import { createRectArtMesh,resolveArtMesh } from "@standrig/core/artMesh";
 import { classifyHeadHair,fitHairCap,hairSurface,isHeadHair,measureSideLocks } from "@standrig/core/headHair";
 import { auditHeadXY } from "@standrig/core/headXYQa";
 import { auditRigArtMeshDistortion } from "@standrig/core/artMeshDistortion";
-import { frameAt,projector } from "@standrig/core/depthProjection";
+import { frameAt,inverseDelta,projector } from "@standrig/core/depthProjection";
 import { HEAD_GRID,contourTransfer,createIllustrationHead,fitIllustrationHead } from "@standrig/core/illustrationHead";
 import { HEAD_LAYER,anglesFor,bakeIllustrationHead,isPlainHeadGrid,readHeadSetup,restoreHeadFit,suggestHeadLayers } from "@standrig/core/headTransfer";
 import { CUBISM_PARAMETERS,defaultParameterValues } from "@standrig/core/parameters";
@@ -52,7 +52,36 @@ function layers(r){
 }
 const projected=(r,id)=>get(r,id).artMesh.multiBindings.filter(b=>b.layerId===HEAD_LAYER);
 
-test("a closed eye can pass in front and fail at a diagonal after the neutral 81-pose bake passes",()=>{
+test("head transfer recovers a shared warp inverse when local steps oscillate across grid cells",()=>{
+  const rig=model(), part=get(rig,"eye");
+  part.deformerId="turn";
+  part.artMesh=createRectArtMesh(160,124,{preset:"eye",columns:4,rows:4});
+  // Three adjacent cells map x = 0, 10, 20, 30 to 0, 4, 16, 20.
+  // Full Newton steps for a target of 10 alternate between 25 and 5.
+  const controlPoints=[0,1].flatMap(row=>[0,-6,-4,-10].map((offsetX,column)=>({
+    id:row+"-"+column,row,column,offsetX,offsetY:0,enabled:true
+  })));
+  rig.deformers=[{id:"turn",name:"Turn",kind:"warp",parentId:null,visible:true,origin:{x:0,y:0},
+    transform:{...DEFAULT_TRANSFORM},sharedWarp:{version:1,enabled:true,controlPoints,
+      bounds:{left:210,top:430,width:30,height:124},grid:{columns:3,rows:1}}}];
+  const view=projector(rig,part,frameAt(rig,defaultParameterValues(rig)));
+  const v=view.vertices[0],goal={x:220,y:430};
+  assert.throws(()=>inverseDelta(v,view.project,goal),/could not be inverted/);
+  const delta=inverseDelta(v,view.project,goal,view.sharedWarpMatrix);
+  const p=view.project({...v,x:v.x+delta.x,y:v.y+delta.y});
+  assert.ok(Math.hypot(p.x-goal.x,p.y-goal.y)<1e-5);
+  assert.ok(Math.abs(delta.x-15)<1e-5);
+  assert.throws(()=>inverseDelta(v,()=>({x:0,y:0}),goal,view.sharedWarpMatrix),/could not be inverted/);
+});
+
+test("PSD iris and lid crease layers follow the eye even without a role or folder",()=>{
+  const rig=model();
+  for(const [i,name] of ["虹彩右","虹彩左","二重線右","二重線左"].entries())
+    rig.parts.push({...get(rig,"eye"),id:"part-"+i,name});
+  assert.deepEqual(layers(rig).filter(l=>l.id.startsWith("part-")).map(l=>l.kind),Array(4).fill("eye"));
+});
+
+test("head turns follow a closed eye while QA still detects an additive fold at a diagonal",()=>{
   const source=model(), eye=get(source,"eye");
   const mesh=eye.artMesh=createRectArtMesh(160,124,{preset:"eye",columns:6,rows:4});
   mesh.enabled=true;
@@ -62,6 +91,19 @@ test("a closed eye can pass in front and fail at a diagonal after the neutral 81
   assert.deepEqual(failed,[]);
   assert.ok(auditRigArtMeshDistortion(rig,{...defaultParameterValues(rig),ParamEyeLOpen:0}).pass);
   const settings={samples:9,partIds:["eye"],minJumpPx:1e5};
+  const [turn]=projected(rig,"eye");
+  assert.equal(turn.composition,"surface");
+  const composed=auditHeadXY(rig,settings);
+  assert.equal(composed.poseCount,162);
+  assert.equal(composed.distortionCount,0);
+  for(const {yaw,pitch} of HEAD_GRID){
+    const values={...defaultParameterValues(rig),...anglesFor(rig,yaw,pitch),ParamEyeLOpen:0};
+    const audit=auditRigArtMeshDistortion(rig,values);
+    assert.equal(audit.composed.invertedTriangleCount,0);
+    assert.equal(audit.composed.degenerateTriangleCount,0);
+  }
+  // Simulate a legacy additive head layer on the same expression.
+  delete turn.composition;
   assert.ok(auditHeadXY(rig,{...settings,expressions:[]}).pass);
   const report=auditHeadXY(rig,settings);
   assert.equal(report.poseCount,162);
@@ -72,6 +114,21 @@ test("a closed eye can pass in front and fail at a diagonal after the neutral 81
   assert.equal(hit.partId,"eye");
   assert.equal(hit.expressionId,"blink");
   assert.ok(hit.points[0].x && hit.points[0].y);
+});
+
+test("a hidden scaled mouth interior is registered at its visible size",()=>{
+  const source=model(),mouth=get(source,"lip"),fit=illustration();
+  const expected=bakeIllustrationHead(source,layers(source),fit).rig;
+  mouth.bindings=[
+    {parameter:"ParamMouthOpenY",property:"scaleY",additive:false,keys:[{input:0,value:.28},{input:1,value:1}]},
+    {parameter:"ParamMouthOpenY",property:"opacity",additive:false,keys:[{input:0,value:0},{input:1,value:1}]}
+  ];
+  const {rig,failed}=bakeIllustrationHead(source,layers(source),fit);
+  assert.deepEqual(failed,[]);
+  assert.deepEqual(get(rig,"lip").bindings,mouth.bindings);
+  assert.deepEqual(projected(rig,"lip"),projected(expected,"lip"));
+  const front=frameAt(rig,defaultParameterValues(rig));
+  assert.equal(front.parts.get("lip").opacity,0);
 });
 
 test("registration follows skin alpha, landmarks, aspect ratio and a closed head surface",()=>{
@@ -346,6 +403,8 @@ test("cheek mattes and optional chin shade follow regeneration without replacing
 
 test("hair detection uses child names in mixed PSD folders and respects scope",()=>{
   for(const [name,folder,want] of [
+    ["後ろ髪ベース","","backHair"],["前髪のベース","","frontHair"],["髪ベース","","crownHair"],
+    ["paint","Back Hair Base","backHair"],["頭頂部","前髪","crownHair"],
     ["頭頂と分け目","前髪・横髪","crownHair"],["中央の前髪","前髪・横髪","frontHair"],
     ["後頭部と襟足","","backHair"],["赤いメッシュ","前髪・横髪","frontHair"],
     ["paint","Front Hair","frontHair"],["Bangs L","","frontHair"],["Hair_Cap","","crownHair"],

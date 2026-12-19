@@ -2,7 +2,7 @@
 import { validateAlphaReveal } from "./alphaReveal.js";
 import { resolveArtMesh } from "./artMesh.js";
 import type { TriangleKernel } from "./artMeshDistortion.js";
-import { identityMatrix, resolveRigFrame, transformMatrixPoint } from "./evaluator.js";
+import { identityMatrix, resolveRigFrame, transformMatrixPoint, type Matrix2D } from "./evaluator.js";
 import { geometryPart, meshKey, previewGeometry, rankGeometry } from "./geometryCandidates.js";
 import { projectArtMeshVertex } from "./glueVertex.js";
 import { resolveGlueWarpForPart } from "./glueWarp.js";
@@ -11,6 +11,7 @@ import type { ModelingOperation } from "./modelingOps.js";
 import { defaultParameterValues, facePitchUpSign, parameterDefinitionsForRig } from "./parameters.js";
 import { createSharedWarpProjector } from "./sharedWarpProjection.js";
 import { applySkinningToVertex } from "./skinning.js";
+import { hasWarpEffect } from "./warp.js";
 import type { ParameterValues, RigAlphaReveal, RigArtMeshVertex, RigDocument, RigPart } from "./types.js";
 
 type Point = {x:number; y:number};
@@ -71,22 +72,54 @@ export function projector(rig: RigDocument, part: RigPart, frame: ReturnType<typ
     projectShared:state.sharedWarps?.length ? createSharedWarpProjector(state.matrix,baseMatrix,state.sharedWarps) : undefined,
     warp, sourceWidth:size.width, sourceHeight:size.height };
   const skin = part.artMesh?.skinning;
-  return { vertices:mesh.vertices, project:(v:RigArtMeshVertex) =>
+  const sharedWarpMatrix = context.projectShared && !skin && !hasWarpEffect(warp) ? state.matrix : undefined;
+  return { vertices:mesh.vertices, sharedWarpMatrix, project:(v:RigArtMeshVertex) =>
     projectArtMeshVertex(skin ? applySkinningToVertex(v,skin,frame.skinningTransforms):v,context) };
 }
 
-// Invert the actual posed transform with a local Jacobian. Fail on singular or folded fields.
-export function inverseDelta(vertex: RigArtMeshVertex, project: (v:RigArtMeshVertex)=>Point, target:Point) {
-  const v={...vertex}, h=0.01;
+// Newton iteration from a local seed. On a retry, reject roots in folded cells.
+function solveDelta(vertex: RigArtMeshVertex, project: (v:RigArtMeshVertex)=>Point, target:Point,
+    seed:RigArtMeshVertex, orientation?:number) {
+  const v={...seed}, h=0.01;
   for(let step=0;step<8;step++) {
     const p=project(v), dx=target.x-p.x, dy=target.y-p.y;
-    if (Math.hypot(dx,dy)<1e-5) return {vertexId:v.id,x:v.x-vertex.x,y:v.y-vertex.y};
+    const converged=Math.hypot(dx,dy)<1e-5;
+    if (converged && orientation===undefined) return {vertexId:v.id,x:v.x-vertex.x,y:v.y-vertex.y};
     const x=project({...v,x:v.x+h}), y=project({...v,y:v.y+h});
     const a=(x.x-p.x)/h, b=(x.y-p.y)/h, c=(y.x-p.x)/h, d=(y.y-p.y)/h;
     const det=a*d-b*c;
     if (!Number.isFinite(det) || Math.abs(det)<1e-9) break;
+    if (converged) {
+      if (Math.sign(det)!==orientation) break;
+      return {vertexId:v.id,x:v.x-vertex.x,y:v.y-vertex.y};
+    }
     v.x+=(d*dx-c*dy)/det;
     v.y+=(a*dy-b*dx)/det;
+  }
+}
+
+export function inverseDelta(vertex: RigArtMeshVertex, project: (v:RigArtMeshVertex)=>Point, target:Point,
+    sharedWarpMatrix?: Matrix2D) {
+  const first=solveDelta(vertex,project,target,vertex);
+  if (first) return first;
+  // A full Newton step can bounce between two grid cells with different slopes.
+  // Walk the residual through the unwarped part matrix, then refine against
+  // the actual projection. Keep the same stage-space tolerance for every root.
+  if (sharedWarpMatrix) {
+    const {a,b,c,d}=sharedWarpMatrix, det=a*d-b*c;
+    const seed={...vertex};
+    if (Number.isFinite(det) && Math.abs(det)>=1e-9) {
+      for(let step=1;step<=128;step++) {
+        const p=project(seed), dx=target.x-p.x, dy=target.y-p.y;
+        if (!Number.isFinite(dx) || !Number.isFinite(dy)) break;
+        seed.x+=(d*dx-c*dy)/det;
+        seed.y+=(a*dy-b*dx)/det;
+        if (step%16===0) {
+          const retry=solveDelta(vertex,project,target,seed,Math.sign(det));
+          if (retry) return retry;
+        }
+      }
+    }
   }
   throw Error("Projection could not be inverted at " + vertex.id);
 }

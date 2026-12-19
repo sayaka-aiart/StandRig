@@ -15,7 +15,8 @@ export function isHeadHair(kind:string):kind is HairKind{
 const normalize=(s:string)=>s.normalize("NFKC").toLowerCase();
 const sideLock=/横髪|横の髪|前髪の?(?:両)?(?:脇|横|サイド)|サイド(?:ヘア|バング|の髪|髪|毛)|もみあげ|モミアゲ|触角|顔(?:周り|まわり)の?髪|髪[ _-]*(?:横|サイド)|side[-_ ]?(?:hair|lock|bang|burn)|hair[-_ ]?side|temple[-_ ]?hair|face[-_ ]?framing/;
 const other=/おくれ毛|後れ毛|アホ毛|あほ毛|跳ね毛|ツイン|ポニー|テール|結び|三つ編|お団子|リボン|ピン|飾り|アクセ|王冠|髪留|髪どめ|ヘアピン|帽子|遮蔽|マスク|落ち影|落影|影落|twin|ponytail|pigtail|ahoge|wisp|bun\b|braid|ribbon|accessor|crosspin|hair[-_ ]?(pin|clip|shade)|occlusion|mask|cast[-_ ]?shadow|drop[-_ ]?shadow/;
-const top=/頭頂|頭のてっぺん|分け目|つむじ|頭の上の髪|上髪|かぶせ髪|髪ベース|髪のベース|crown|scalp|hair[-_ ]?(cap|top|base)|top[-_ ]?hair/;
+const top=/頭頂|頭のてっぺん|分け目|つむじ|頭の上の髪|上髪|かぶせ髪|crown|scalp|hair[-_ ]?(cap|top)|top[-_ ]?hair/;
+const hairBase=/髪の?ベース|hair[-_ ]?base/;
 const back=/後頭|後ろ髪|うしろ髪|後髪|襟足|えりあし|バックヘア|髪[ _-]*後|(?:back|rear)[-_ ]?hair|hair[-_ ]?(?:back|rear)|nape/;
 const fringe=/前髪|まえがみ|前がみ|前毛|髪[ _-]*前|前の髪|フロントヘア|fringe|bangs?|forelock|front[-_ ]?hair|hair[-_ ]?front/;
 export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined{
@@ -26,9 +27,11 @@ export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined
   if(other.test(name)||/twin|pigtail|ponytail|ツイン|テール|結び髪|髪飾|髪留|accessor|リボン/.test(context))return;
   const sideInFolder=/^(?:サイド|side)(?:[ _-]?[lr左右])?$/.test(normalize(part.name))&&/hair|髪/.test(context);
   if(part.role==="hair-side"||sideLock.test(name)||sideInFolder)return "sideHair";
+  // A generic hair base can also be a named section, e.g. 後ろ髪ベース.
   if(top.test(name))return "crownHair";
   if(back.test(name))return "backHair";
   if(fringe.test(name))return "frontHair";
+  if(hairBase.test(name))return "crownHair";
   if(part.role==="hair-back")return "backHair";
   if(part.role==="hair-front")return "frontHair";
   if(other.test(context)&&!fringe.test(context)&&!back.test(context))return;
@@ -36,6 +39,7 @@ export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined
   if(top.test(context))return "crownHair";
   if(back.test(context))return "backHair";
   if(fringe.test(context))return "frontHair";
+  if(hairBase.test(context))return "crownHair";
   if(/hair|髪/.test(context+" "+name)&&/streak|sheen|メッシュ|前束|ハイライト|つや|ツヤ/.test(name))return "frontHair";
 }
 
