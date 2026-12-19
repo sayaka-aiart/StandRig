@@ -1,0 +1,33 @@
+.xy-qa {
+  width:min(880px,94vw); max-width:94vw; max-height:92dvh; padding:22px;
+  border:1px solid #415265; border-radius:14px; background:#19222e; color:#eff5fc;
+  font:14px/1.6 "Yu Gothic UI","Meiryo",sans-serif; overflow:auto; color-scheme:dark;
+}
+.xy-qa::backdrop { background:#060b14bb }
+.xy-qa [hidden] { display:none!important }
+.xy-qa h2 { font-size:18px; margin:0; color:#f3f7ff }
+.xy-qa p { font-size:13px; margin:10px 0; white-space:normal; overflow-wrap:anywhere; color:#c7d4e6 }
+.xy-qa .xy-title,.xy-qa .xy-run { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+.xy-qa .xy-title { justify-content:space-between }
+.xy-qa .xy-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 }
+.xy-qa label { display:block; min-width:0; margin:0; font-size:13px; color:#c7d4e6 }
+.xy-qa select,.xy-qa input[type=number],.xy-qa button {
+  padding:8px 10px; height:auto; color:#ecf4fb; border-radius:7px; border:1px solid #47576c;
+  font:inherit; background:#253141; margin:0; max-width:100%; min-width:0; box-sizing:border-box;
+}
+.xy-qa select,.xy-qa input[type=number] { display:block; margin-top:3px; width:100% }
+.xy-qa button { cursor:pointer; width:auto; min-height:36px }
+.xy-qa button[data-start] { color:#10282a; background:#8ee9d2; font-weight:600 }
+.xy-qa button:hover { filter:brightness(1.12) }
+.xy-qa progress { flex:1; min-width:90px; accent-color:#88e3cd }
+.xy-qa [data-result] { color:#a6ebdd; font-weight:600 }
+.xy-qa .xy-frames { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:10px; margin-bottom:8px }
+.xy-qa figure { margin:0; min-width:0; text-align:center; max-width:300px; width:100%; justify-self:center }
+.xy-qa canvas { position:static; width:100%; height:auto; max-height:none; aspect-ratio:1; display:block; background:#334255; border-radius:8px; cursor:default }
+.xy-qa figcaption { font-size:12px; margin:6px 0 0; font-variant-numeric:tabular-nums }
+.xy-qa .xy-half { display:flex; align-items:center; gap:5px; margin:0 0 14px; cursor:pointer }
+.xy-qa .xy-marker { display:flex; flex-wrap:wrap; gap:6px; align-items:center; cursor:pointer }
+.xy-qa .xy-marker label { display:flex; align-items:center; gap:4px; margin-right:12px; cursor:pointer }
+.xy-qa .xy-marker input[type=range] { width:118px; accent-color:#8ee9d2 }
+.xy-qa .xy-hint { color:#a8b9cd; margin-bottom:0; font-size:12px }
+@media (max-width:600px) { .xy-qa { padding:14px } .xy-qa .xy-fields { grid-template-columns:1fr; gap:8px } }

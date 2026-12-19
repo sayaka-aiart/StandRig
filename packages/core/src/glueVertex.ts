@@ -86,6 +86,8 @@ export interface GlueVertexProjectionContext {
   matrix: Matrix2D;
   baseMatrix: Matrix2D;
   sharedWarps?: readonly RigSharedWarpField[];
+  /** Optional frame-local projection shared by the vertices of one part. */
+  projectShared?: (point: GlueVertexPoint) => GlueVertexPoint;
   warp?: ResolvedWarpDeformer;
   sourceWidth: number;
   sourceHeight: number;
@@ -102,7 +104,7 @@ export function projectArtMeshVertex(vertex: { x: number; y: number }, context: 
   const local = { x: left + vertex.x, y: top + vertex.y };
   const bounds = { left, top, width: context.sourceWidth, height: context.sourceHeight };
   const warped = context.warp && hasWarpEffect(context.warp) ? warpPoint(local.x, local.y, bounds, context.warp) : local;
-  return projectSharedWarpPoint(warped, context.matrix, context.baseMatrix, context.sharedWarps);
+  return context.projectShared ? context.projectShared(warped) : projectSharedWarpPoint(warped, context.matrix, context.baseMatrix, context.sharedWarps);
 }
 
 export function isStitchGlue(glue: RigGlue): boolean {

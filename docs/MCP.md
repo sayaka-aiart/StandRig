@@ -42,7 +42,7 @@ After saving, reconnect/restart the MCP connection in your client. Confirm that 
 | `standrig_changes` | Poll changes since a known stored revision |
 | `standrig_inspect` | Parts/deformers, definitions, validation, modeling audit, poses, techniques, suggested roles, reference sets |
 | `standrig_modeling_transaction` | Dry-run or QA-gated commit; automatic pre-commit checkpoint |
-| `standrig_qa_check` | Numeric QA on the stored revision |
+| `standrig_qa_check` | Numeric QA on the stored revision with optional [head XY and expression checks](API.md#head-xy-and-expressions) |
 | `standrig_render` | One 240px snapshot/failure PNG, or a required reference contact sheet after QA |
 | `standrig_checkpoint` | Create/list persistent checkpoints |
 | `standrig_restore` | Revision-checked restore; first saves the current model as another checkpoint |

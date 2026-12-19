@@ -176,6 +176,9 @@ test('real stdio MCP, transaction rollback, transient input and SSE', async () =
     const deformCommit=await invoke('standrig_modeling_transaction',{...deformInput,commit:true});
     assert.equal(deformCommit.structuredContent.committed,true,JSON.stringify(deformCommit));
     assert.ok(deformCommit.structuredContent.operationResults[2].deformReports[0].maxDisplacement<=3);
+    const xy=await invoke('standrig_qa_check',{headXY:{samples:9,partIds:['body'],expressions:[],minJumpPx:100}});
+    assert.equal(xy.structuredContent?.headXY?.poseCount,81,JSON.stringify(xy));
+    assert.equal(xy.structuredContent.headXY.checkedParts,1);
     const deformExport=(await invoke('standrig_export')).structuredContent;
     const deformBundle=JSON.parse(await readFile(deformExport.path,'utf8'));
     assert.equal(deformBundle.rig.parts.find(p=>p.id==='body').blendShapes[0].id,'smile');

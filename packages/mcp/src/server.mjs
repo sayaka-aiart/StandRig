@@ -1,6 +1,6 @@
 import { bridgeReadSchema, bridgePoseSchema } from '@standrig/contracts/bridge';
 import { geometryRequestSchema } from '@standrig/contracts/geometry';
-import { transactionSchema, motionRequestSchema, facialRequestSchema } from '@standrig/contracts';
+import { transactionSchema, qaSchema, motionRequestSchema, facialRequestSchema } from '@standrig/contracts';
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { readFile } from 'node:fs/promises';
@@ -12,6 +12,7 @@ const documents = {
 };
 const values = z.record(z.string(), z.number().finite());
 const qa = z.looseObject({
+  headXY: qaSchema.shape.headXY.describe('Check head XY with expressions for sudden vertex movement and mesh distortion.'),
   poses: z.array(z.string()).optional(),
   poseSamples: z.array(z.object({ poseId: z.string(), values })).optional(),
   regions: z.array(z.string()).default(['full']),
@@ -29,8 +30,12 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
   let sequence = Date.now();
   const source = `mcp_${process.pid}`;
   async function request(endpoint, method = 'GET', data) {
+    // Full XY grids with expressions can exceed two minutes on production rigs.
+    // Match the QA worker deadline for these requests only.
+    const headScan = endpoint === '/api/qa/check' ? data?.headXY :
+      endpoint === '/api/modeling/transaction' && data?.qa?.headXY;
     const response = await fetch(new URL(endpoint, url), {
-      method, redirect: 'error', signal: AbortSignal.timeout(120000),
+      method, redirect: 'error', signal: AbortSignal.timeout(headScan ? 30 * 60 * 1000 : 120000),
       headers: data === undefined ? undefined : { 'content-type': 'application/json' },
       body: data === undefined ? undefined : JSON.stringify(data)
     });

@@ -10679,6 +10679,86 @@
               }
             ]
           },
+          "headXY": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": false
+              },
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "samples": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 9
+                      },
+                      {
+                        "type": "number",
+                        "const": 17
+                      },
+                      {
+                        "type": "number",
+                        "const": 33
+                      }
+                    ]
+                  },
+                  "minJumpPx": {
+                    "type": "number"
+                  },
+                  "partIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "includeHalf": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    ]
+                  },
+                  "expressions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "values"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
           "supersample": {
             "type": "number"
           }
@@ -23857,6 +23937,86 @@
                             "type": "array",
                             "items": {
                               "type": "string"
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "headXY": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "const": false
+                      },
+                      {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "samples": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 9
+                              },
+                              {
+                                "type": "number",
+                                "const": 17
+                              },
+                              {
+                                "type": "number",
+                                "const": 33
+                              }
+                            ]
+                          },
+                          "minJumpPx": {
+                            "type": "number"
+                          },
+                          "partIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "includeHalf": {
+                            "anyOf": [
+                              {
+                                "type": "boolean",
+                                "const": false
+                              },
+                              {
+                                "type": "boolean",
+                                "const": true
+                              }
+                            ]
+                          },
+                          "expressions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "number"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
                           }
                         },

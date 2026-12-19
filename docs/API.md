@@ -25,7 +25,7 @@ The API runs with `npm start` after `npm run build`. `npm run dev` starts only t
 | GET | `/api/rig/inspect` | Rig inspection |
 | POST | `/api/modeling/geometry-candidates` | [Rank mesh, 3D skinning and IK, pose corrections, local lighting, multi-view depth fitting, silhouette depth, occlusion, join, artwork extension, reference-image fitting, sway and constrained dynamics proposals](GEOMETRY.md) without writing |
 | POST | `/api/modeling/transaction` | Bounded operation list; detailed below |
-| POST | `/api/qa/check` | Numeric renders / triangle and optional motion QA |
+| POST | `/api/qa/check` | Numeric renders, triangle checks, optional motion and head XY checks |
 | POST | `/api/qa/failure-image` | Returned failure imageRequest → PNG comparison |
 | POST | `/api/qa/exposure` | Source coverage/exposure diagnosis; `packages/core/src/exposureQa.ts` |
 | POST | `/api/qa/joins` | Connection QA; `packages/core/src/joinQa.ts` |
@@ -115,6 +115,30 @@ Use actual ranges from `/api/params`; 30 is only an example. The response includ
 Pass the returned `imageRequest` intact: it includes sampled `values`, `beforeValues` and physics settings needed to reproduce custom `poseSamples`. Pose IDs in custom samples are labels, not necessarily registered modeling poses. Duplicate sample labels and unknown named poses/regions are rejected. The comparison panels are neutral/baseline pose, failed pose and pixel difference of the **same stored model**, not revisions before and after an edit.
 
 `GET /api/screenshot?width=240&height=240&physics=0&ParamAngleX=30` renders the stored model. Query parameters support `set`, `detail`, `partIds`, `focusParts`, `forceParts`, `width`, `height`, `padding`, `transparent`, `physics`, `physicsTime`, `physicsSteps`, `supersample`, and parameter IDs. Read available sets/details from `/api/modeling` and `/api/reference`. Dimensions refer to panels for contact-sheet modes. Do numeric QA before diagnostic images; do not repeatedly request large full-body renders.
+
+### Head XY and expressions
+
+Opt in with `headXY: true` on `POST /api/qa/check` or MCP `standrig_qa_check`. The regular pose renders still run. For example, this request checks a default pose, half-blink and full blink at 289 XY positions each.
+
+```json
+{
+  "headXY": {
+    "samples": 17,
+    "minJumpPx": 3,
+    "includeHalf": true,
+    "expressions": [
+      {"id": "eyes-closed", "values": {"ParamEyeLOpen": 0, "ParamEyeROpen": 0}}
+    ]
+  }
+}
+```
+
+- `samples` accepts 9, 17 (default) or 33 per axis. The grid covers the model ranges of `ParamAngleX` and `ParamAngleY` with physics off. Use `partIds` to restrict evaluation to specific enabled image meshes. Parts hidden at a grid point are skipped there.
+- For a large model, start with 9 samples per axis, or select one part and one expression. The MCP bridge allows up to 30 minutes for a head scan. Client timeouts can be shorter.
+- The base case always uses parameter defaults. Omit `expressions` to pick up to 16 bound expressions automatically, pass `[]` for the base alone, or provide up to 16 nonempty sets of in-range parameter values excluding the two head axes. Give each a unique ID. `neutral` and the `half:` prefix for midpoint cases are reserved. `includeHalf` adds the midpoint of each set relative to defaults.
+- The jump check compares consecutive vertex displacements along rows, columns and both diagonals, including motion relative to the part. `minJumpPx` is the lower bound on the change in displacement in stage pixels. The default is 1% of the shorter side rounded and clamped to 2–12 px. The triangle check uses the same distortion thresholds as regular mesh QA.
+- Read `headXY.expressions`, `poseCount` and `findings` in the response. A jump gives three XY positions and the corresponding stage coordinates of the vertex. A distortion gives a triangle index and a single pose. `jumpCount` counts affected part and three-pose windows, `jumpPartCount` counts distinct affected parts and `distortionCount` counts affected poses. The report keeps the strongest examples per part, expression and issue type up to 64. Pass a single ID in `partIds` to keep separate findings at different XY angles on the same part. Narrow the scope for `omittedFindings` or `omittedExpressions`.
+- Either issue sets `ok` to false with `head-xy-jump` or `head-xy-distortion` in top-level `issues`. The grid is numeric. Only ordinary render failures appear in `failed` and `failureRegions`. Review the reported points in StandRig to distinguish visible defects from intentional changes.
 
 ## Errors and persistence
 
