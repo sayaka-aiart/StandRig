@@ -1,10 +1,10 @@
 # StandRig
 
-[日本語](README.md) | [English](README.en.md)
+[**v0.3.0 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.0) · [日本語](README.md) | [English](README.en.md)
 
 **AIから編集できる2Dモデリングコアと、組み込み可能な再生ランタイム。**
 
-パーツ分け済みPSDを読み込み、MCP対応のAIクライアントからメッシュ・デフォーマー・キーフォームを編集し、数値パラメータで動かせます。PSD読込と動作確認用のブラウザUIも付属します。開発者向け初期版 **0.2.0** です。
+パーツ分け済みPSDを読み込み、MCP対応のAIクライアントからメッシュ・デフォーマー・キーフォームを編集し、数値パラメータで動かせます。PSD読込と動作確認用のブラウザUIも付属します。
 
 ![パーツ分け済みキャラクターPSDを読み込んだStandRigの実画面](docs/images/character-preview.jpg)
 
@@ -215,7 +215,7 @@ npm start -- --data-dir "C:/Models/My Character"
 
 ### StandRig Connect：トラッキング・配信
 
-[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect)は、StandRigで作ったモデルをカメラで動かし、OBSへ出力する別のWindowsアプリです。**0.1.0 開発プレビューのソース公開版**として提供しています。導入にはビルドが必要で、手順と顔推論モデルのセットアップは[ConnectのREADME](https://github.com/sayaka-aiart/standrig-connect#readme)を参照してください。
+[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect)は、StandRigで作ったモデルをカメラで動かし、OBSへ出力する別のWindowsアプリです。[Connect v0.3.0 のWindows版ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.0)を利用できます。初回セットアップやソースからのビルド手順は[ConnectのREADME](https://github.com/sayaka-aiart/standrig-connect#readme)を参照してください。
 
 - 顔の向き・目・視線・口のトラッキングと調整、中立校正。
 - モデルとトラッキング調整のアプリ内スロット保存。

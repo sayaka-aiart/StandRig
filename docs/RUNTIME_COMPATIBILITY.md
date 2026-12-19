@@ -1,6 +1,6 @@
 # Runtime compatibility policy
 
-Status: decided for the next public release; enforcement is not implemented yet.
+This document describes the planned compatibility policy. StandRig 0.3.0 keeps rig schema `0.1.0` and the existing loading behavior.
 
 This policy replaces the exploratory compatibility notes in ARCHITECTURE.md. The project has not been promoted yet, but its GitHub history is already public: existing unversioned files must remain recoverable. Production-character E2E has been completed according to the project owner; this decision does not reopen that completed work.
 
@@ -10,7 +10,7 @@ The corrected evaluator is runtime compatibility **1**. The reversed negative-ta
 
 There will be no compatibility 0 evaluator. Missing compatibility metadata means **unversioned**, not 0, 1 or “latest”. Never infer it from filenames, modification times, application versions or the presence/absence of negative shapes.
 
-Target the next promoted release as **StandRig 0.3.0**, after the implementation and release gates below pass. Do not retag or replace previously published source history. Do not claim that today's 0.2.0 runtime enforces this policy.
+Introduce compatibility 1 only after the implementation and release gates below pass. Preserve previously published source history.
 
 ## 2. Three separate versions
 
@@ -84,6 +84,6 @@ Future upgrades follow explicit candidate -> QA/visual acceptance -> revision-ch
 3. Implement explicit unversioned adoption through the application transaction service and MCP, with dry-run, source revision, provenance, acceptance and rollback. No global “ignore compatibility” flag.
 4. Pin compatibility-1 fixtures for negative/positive shape weights, Part/Deformer composition, ArtMesh/Warp keyforms, shared fields, Glue and physics. Test save/export/import/reload/restore and unknown/missing versions across HTTP, real MCP and embedded/browser runtime.
 5. Associate the already-completed production-character E2E evidence with the relevant baseline hashes. Review any actually changed candidate poses; do not mark all existing E2E work incomplete.
-6. Validate a fresh source archive, update Japanese/English onboarding and migration documentation, pass Windows/Linux CI and publish 0.3.0. Promotion should follow these gates.
+6. Validate a fresh source archive, update Japanese/English onboarding and migration documentation, pass Windows/Linux CI and publish the first version that enforces compatibility 1.
 
 This document settles the intended behavior. Until the implementation lands, runtimeCompatibility is not a supported API field and must not be manually added as if it enabled these guarantees.

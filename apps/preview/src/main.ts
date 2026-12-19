@@ -15,12 +15,13 @@ import './styles.css';
 import { openHeadXYQa } from './headXYQa';
 import { createRigFromPsdFile } from '@standrig/core/importers';
 import { fetchRigDocument, downloadRigDocument } from '@standrig/core/io';
+import { version } from '../package.json';
 import { StandRigPlayer, type PlaybackSnapshot } from '@standrig/runtime';
 import { facePitchUpSign, mouthOpenParameterForRig, parameterDefinitionsForRig, previewParameterValuesForRig } from '@standrig/core/parameters';
 import type { ParameterValues, RigDocument } from '@standrig/core/types';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<header><div><span class="eyebrow">AI MODELING WORKSPACE</span><h1>StandRig <span>Modeling & Playback</span></h1></div><a id="player-link" href="/player" target="_blank" class="badge">再生画面を開く ↗</a></header>
+<header><div><span class="eyebrow">AI MODELING WORKSPACE · v${version}</span><h1>StandRig <span>Modeling & Playback</span></h1></div><a id="player-link" href="/player" target="_blank" class="badge">再生画面を開く ↗</a></header>
 <main><section class="stage-panel"><div class="stage-heading"><h2 id="model-name">読み込み中…</h2><button id="reload">再読み込み</button></div><div class="motion-controls"><label>描画 <select id="renderer" aria-label="描画方式"><option value="canvas">標準</option><option value="webgl">GPU（試験版）</option></select></label><span id="renderer-status" role="status"></span><label>動作デモ <select id="demo-mode" aria-label="動作デモの種類"><option value="showcase-active">Showcase — Fast &amp; Wide</option><option value="mouse-expression">Mouse + Expressions</option></select></label><button id="demo" aria-pressed="false" disabled>デモを開始</button><p id="demo-status" role="status">モデルを読み込んでください。</p></div><div class="canvas-wrap"><canvas width="800" height="900" aria-label="モデルプレビュー"></canvas><div id="empty"><b>素材から、動くモデルへ。</b><p>パーツ分け済みPSDを読み込んで始めます。</p></div></div><p class="caption">動作デモはこの画面と「再生画面」に反映されます。パラメータ操作はモデルの保存内容を変更しません。</p></section>
 <aside><section><h2>Cubism Bridge</h2><p>設定方法: docs/CUBISM-BRIDGE.md</p><button id="bridge-check">接続状態を確認</button><pre id="bridge-status" role="status">未確認</pre></section><section><h2>素材を読み込む</h2><p>対応素材：パーツ分け済みPSD。読み込み前のモデルは自動でチェックポイントに保存します。</p><label class="file-label">PSDを選択<input id="files" type="file" accept=".psd"></label><p id="selection">ファイル未選択</p><button id="import" class="primary" disabled>PSDを読み込む</button><button id="export">モデルJSONを書き出す</button><button id="export-portable">画像込みモデルを書き出す（.srig）</button><p>別アプリへの持ち出しには「画像込み」を使用します。保存済みのモデルとパーツ画像を1ファイルにまとめます。PSDは不要です。</p><button id="sample">サンプルを試す</button></section>
 <section><h2>AIへ渡す入口</h2><code id="api-url"></code><p>MCP接続の設定は <b>docs/MCP.md</b>、操作手順は <b>AI_OPERATING_GUIDE.md</b> を参照してください。</p><button id="qa">数値QAを実行</button><button id="head-qa" disabled>頭部XY・表情を検査</button><pre id="status" role="status" aria-live="polite">起動中…</pre></section>

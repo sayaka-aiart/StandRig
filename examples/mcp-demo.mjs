@@ -1,9 +1,10 @@
 // Run after loading Sample Bot. Changes only transient playback parameters.
+import standRig from '../package.json' with { type: 'json' };
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { fileURLToPath } from 'node:url';
 const transport=new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL('../packages/mcp/src/cli.mjs',import.meta.url))],env:{...process.env},stderr:'pipe'});
-const client=new Client({name:'standrig-demo',version:'0.2.0'});
+const client=new Client({name:'standrig-demo',version:standRig.version});
 try {
   await client.connect(transport);
   for (const [name,args] of [

@@ -1,4 +1,10 @@
-# Validation — 0.2.0
+# Validation
+
+## StandRig 0.3.0
+
+The Windows build with Node.js 24 passed 16 isolated smoke checks and 292 automated tests. The browser header, HTTP health endpoint, MCP server and generated OpenAPI document all reported 0.3.0. The geometry crate passed `cargo check --locked --offline` with Rust 1.95.0. The rig schema remains 0.1.0.
+
+## StandRig 0.2.0 and earlier checks
 
 Date: 2026-09-09. Local environment: Windows, Node.js 24.14.0. Source dependencies installed with TLS verification enabled, using the OS certificate store in this environment.
 

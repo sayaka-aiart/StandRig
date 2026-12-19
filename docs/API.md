@@ -155,7 +155,7 @@ Opt in with `headXY: true` on `POST /api/qa/check` or MCP `standrig_qa_check`. T
 Data lives under the selected data directory (default `workspace/`): `public/rig.json`, `public/assets`, `public/assets-manifest.json`, `public/goldens`, and generation evidence directories as created by the relevant handlers. Restart clears the in-memory transaction journal. Model changes notify the preview/player; save external evidence before committing.
 
 
-## Playback, checkpoints and export (0.2.0)
+## Playback, checkpoints and export
 
 | Method | Path | Body / result |
 | --- | --- | --- |

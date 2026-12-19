@@ -601,7 +601,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 33,
+      "line": 34,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -614,7 +614,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 43,
+      "line": 44,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -627,7 +627,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 53,
+      "line": 54,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -640,7 +640,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 96,
+      "line": 97,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -653,7 +653,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 157,
+      "line": 158,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -666,7 +666,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 170,
+      "line": 171,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -682,7 +682,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 182,
+      "line": 183,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -698,7 +698,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 195,
+      "line": 196,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -713,7 +713,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 207,
+      "line": 208,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -726,7 +726,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 208,
+      "line": 209,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -739,7 +739,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 258,
+      "line": 259,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -752,7 +752,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 282,
+      "line": 283,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -765,7 +765,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 296,
+      "line": 297,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -778,7 +778,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 348,
+      "line": 349,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -792,7 +792,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 392,
+      "line": 393,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -807,7 +807,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 451,
+      "line": 452,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -821,7 +821,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 554,
+      "line": 555,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -835,7 +835,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 593,
+      "line": 594,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -848,7 +848,7 @@
       ],
       "legacyWriteOptIn": false,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 633,
+      "line": 634,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -862,7 +862,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 646,
+      "line": 647,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
@@ -877,7 +877,7 @@
       ],
       "legacyWriteOptIn": true,
       "source": "apps/service/src/routes/rigRoutes.ts",
-      "line": 669,
+      "line": 670,
       "methodNotes": "Legacy writes require explicit --allow-legacy-writes; defaultMethods is the supported default boundary."
     },
     {
