@@ -24,11 +24,12 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Artwork import | Image layers, positions, hierarchy and other supported properties from a parts-separated PSD |
 | 3D head fitting | [Fit a head to layered artwork](docs/HEAD-XY.md), select which hair layers to include, and compare the projected head with 25 editable 2D poses covering ±40° yaw and ±30° pitch. Reuse [shape settings](templates/head-xy.head.json) across drawings while fitting each face separately. |
 | Modeling | Edit, dry-run, run numeric QA, commit and restore through MCP / HTTP APIs. AI operation requires a separate MCP-compatible client |
+| Reference images | [Generate candidate keyforms from reference images](docs/GEOMETRY.md#参照画像から変形を調整する) using Rust feature matching and compare images in the WebGL 2 preview. |
+| Shading, motion and warps | [Set up neck shading, XPBD hair and cloth physics, per-part warps and local UV lighting](#add-shading-motion-and-warps) |
 | AI deformation | Six deterministic Brush effects and Blend Shapes beyond ArtMesh ([API and limits](docs/DEFORM.md)) |
 | 3D projection | [Preview 25 poses and generate mesh keys](docs/GEOMETRY.md#3d骨格を使った変形) with 3D skinning, two-bone IK, surface attachments, gaze, local lighting, strand dynamics and multi-view silhouette fitting |
 | Playback | Transparent player page, sliders and numeric parameter input, motion JSON playback and an embeddable browser runtime |
-| Audio lip sync | Estimate five speaker-calibrated vowels from recording input and play authored mouth targets; gain/gate and additional mouth delay |
-| Expressions and visemes | Register and preview expressions and A/I/U/E/O/Silence mouth presets, saved inside .srig; import/export Live2D `.exp3.json` expressions ([usage and compatibility limits](docs/FACIAL.md)) |
+| Expressions and visemes | Register and preview expressions and A/I/U/E/O/Silence mouth poses in `.srig`. Import and export Live2D `.exp3.json` expressions and `.motionsync3.json` mouth profiles ([usage and compatibility limits](docs/FACIAL.md)). |
 | ARKit expression authoring | Add and preview all 52 parameters. Author character-specific Blend Shapes and export them with the parameters in an embedded-image .srig model ([authoring guide](docs/FACIAL.md#arkit-52項目の作成と確認)) |
 | Export | Model JSON and model JSON with embedded images; use embedded images for Connect |
 | External input | APIs accepting numeric values produced by other tools; no camera tracking included |
@@ -36,15 +37,13 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 
 **Importing a PSD does not automatically create a finished rig or its movements.** Ask your AI client to create the required settings, then inspect the actual result. Automatic part separation, AI models and image generation services are not provided.
 
-#
-
 ### StandRig Connect: camera tracking and native streaming (separate app)
 
 | Feature | Provided by Connect |
 | --- | --- |
 | Camera tracking | Head, eyelids, gaze and mouth tracking, adjustment and calibration. Optional upper-body tracking estimates body motion from shoulders/hips |
 | Perfect Sync | Receive iFacialMocap over UDP and VBridger face output over VMC. Edit custom VMC output mappings in Connect or through its local HTTP API ([setup](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md#perfect-sync-tracking)) |
-| Standalone Windows playback | Load embedded-image model JSON and render without running StandRig or a browser |
+| Standalone Windows playback | Open an embedded-image `.srig` to play head turns and [authored shading, physics and warps](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/MODEL-FORMATS.md#spatial-playback) without running StandRig or a browser. |
 | Motion and idle | StandRig motion playback, breathing, sway and smooth random micro-movement |
 | External parameter API | Local HTTP discovery, temporary overrides and clear; call Connect directly without running StandRig |
 | Audio lip sync | Estimate five speaker-calibrated vowels from recording input and play authored mouth targets; gain/gate and additional mouth delay |
@@ -116,6 +115,25 @@ Only parts with authored bindings move. The sample demonstrates basic movements 
 
 Input is **PSD only**, with at least two image layers containing artwork. Direct PNG import, flattened or single-layer PSDs, PSB files and automatic part separation are unsupported. Layer count alone cannot establish whether artwork is separated appropriately. Not all Photoshop features are reproduced. See the [PSD input guide](docs/PSD.md).
 
+## Create head turns with the 3D head tool
+
+1. Click **「汎用3Dヘッドで頭部XYを作る ↗」** to open the current model. To try it without your own artwork, start StandRig and open the [sample head](http://127.0.0.1:5180/head.html).
+2. Select the face base and hair layers, then click **「原画に合わせる」 (Fit to artwork)**. Adjust the depth and chin position, then click **「25姿勢のXYを生成」 (Generate 25 poses)**. Drag the face to compare the 3D projection on the left with the 2D mesh on the right. Check the outer corners of the eyes and the hairline at diagonal angles.
+3. Click **「.srig を書き出す」** to save the artwork and the yaw (`ParamAngleX`) and pitch (`ParamAngleY`) keyforms in one file. Open this file in Connect. To reuse the head and hair settings on another drawing, use **「設定を書き出す」** to save a `.head.json` preset.
+
+Previewing and exporting leave the current model unchanged. To continue editing the result in StandRig, choose **「StandRigに反映」**, review the changes and click **「保存して切り替える」**. See the [head fitting and export guide](docs/HEAD-XY.md).
+
+### Add shading, motion and warps
+
+Configure these four features separately from head fitting. Save the settings in the model and export an embedded-image `.srig` for playback in Connect.
+
+| Feature | What to set up in StandRig |
+| --- | --- |
+| [Neck shading](docs/GEOMETRY.md#輪郭から立体形状と遮蔽を推定する) | Use the `neck` profile of `contourShade` on the neck layer so the shadow under the chin follows the head angle. |
+| [XPBD hair and cloth physics](docs/GEOMETRY.md#髪と衣服の奥行き) | Bind bending, depth and twist to hair or cloth deformations. Set up contacts with the shoulders or other surfaces. |
+| Per-part warps | Combine `part.warp` and animated pins with the parent’s deformation. For example, bend the tip of a lock of hair while the whole head turns. |
+| [Local UV lighting](docs/GEOMETRY.md#パーツ内の明暗を変える) | Use `light.local` to record how light varies across a part for each pose. Examples include a shadow cast by bangs across the face and highlights on a strand of hair. |
+
 ## Connect an AI client
 
 Use a separate AI client that supports stdio MCP. AI subscriptions, fees and tool execution settings are managed by that client. Keep the StandRig service running.
@@ -157,7 +175,7 @@ The player accepts StandRig motion JSON. See [motion format and API](docs/MOTION
 - Imports and committed edits are saved on the server. Slider values and playback state are transient and do not edit the model.
 - The default data directory is **`workspace/`**: the model is stored in `workspace/public/rig.json`, recovery checkpoints in `workspace/checkpoints/`, and exported bundles in `workspace/exports/`.
 - The service creates a checkpoint after validation passes and immediately before saving PSD/sample imports, HTTP/MCP edits and restores. List checkpoints with `standrig_checkpoint`, then call `standrig_restore` with the checkpoint ID and current revision.
-- **「モデルJSONを書き出す」 (Export model JSON)** exports JSON alone. To include images, use `standrig_export` with the **bundle** format. See the [API guide's bundle reimport instructions](docs/API.md#bundleの再読み込み).
+- For Connect, [export a `.srig` with embedded images](#export-a-model-with-embedded-images). With MCP, `standrig_export` can also package the model and its artwork as a **bundle**. See the [bundle import instructions](docs/API.md#portable-bundle-import).
 - Back up the original PSD and reference images separately. `workspace/` is excluded from Git and distribution ZIPs, so pushing the repository does not back up your model data.
 
 To use a separate data directory for another model:
@@ -191,7 +209,9 @@ The following setup is optional and requires separate applications.
 - StandRig motion playback and breathing, sway and smooth random idle presets.
 - OBS Game Capture / Window Capture and optional Spout2 output.
 
-After modeling and checking the movement in StandRig, click **「画像込みモデルを書き出す（.srig）」 (Export model JSON with embedded images)** and open that JSON in Connect's Model tab. This single file includes the artwork, so StandRig, a browser and the original PSD are not needed during Connect playback. Use the embedded-image export, rather than the ordinary JSON export that omits image data.
+After modeling and checking the movement in StandRig, click **「画像込みモデルを書き出す（.srig）」 (Export model JSON with embedded images)** and open the `.srig` in Connect’s Model tab. To preview head turns without a camera, choose **「自動動作デモ（顔・体・目・口）」** in the Motion (`モーション`) tab.
+
+The `.srig` includes the artwork. Connect can play it without the original PSD, StandRig or a browser.
 
 Processing continues while Connect's control window is minimized or in the system tray. Keep the output window visible for OBS Game Capture / Window Capture. Spout2 allows it to be hidden, but requires a Spout-enabled build and a separately installed OBS receiver plugin. Optional upper-body tracking estimates body orientation from shoulders/hips; arms and full-body tracking are not supported.
 
