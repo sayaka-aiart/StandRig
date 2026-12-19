@@ -1,6 +1,6 @@
 # Runtime compatibility policy
 
-This document describes the planned compatibility policy. StandRig 0.3.0 keeps rig schema `0.1.0` and the existing loading behavior.
+This document describes the planned compatibility policy. StandRig 0.3.1 keeps rig schema `0.1.0` and the existing loading behavior.
 
 This policy replaces the exploratory compatibility notes in ARCHITECTURE.md. The project has not been promoted yet, but its GitHub history is already public: existing unversioned files must remain recoverable. Production-character E2E has been completed according to the project owner; this decision does not reopen that completed work.
 
@@ -26,7 +26,7 @@ The intended model header is:
 
 This is a header excerpt, not a complete importable model.
 
-- Application/package version (`0.3.0`): shipped software release.
+- Application/package version (`0.3.1`): shipped software release.
 - Rig `schemaVersion` (`0.2.0`): data-format contract. This increments because the new compatibility field is required. Existing rigs currently use `0.1.0`.
 - Rig `runtimeCompatibility` (`1`): integer identifying evaluation semantics, independent of software release numbering.
 

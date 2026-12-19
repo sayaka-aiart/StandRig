@@ -1,5 +1,11 @@
 # Validation
 
+## StandRig 0.3.1
+
+The Windows build with Node.js 24 passed 16 isolated smoke checks and 298 automated tests. The browser header, HTTP health endpoint, MCP server and generated OpenAPI document reported 0.3.1. The geometry crate passed `cargo check --locked --offline` with Rust 1.95.0. The rig schema remains 0.1.0.
+
+During development, the optimized playback code matched the previous evaluator across 301 frames of an animated model. We checked vertex positions, UV coordinates, triangle indices, shared warp offsets and part transforms. The browser player also matched the reference images at four poses in WebGL and software Canvas. Camera and OBS output were outside these checks.
+
 ## StandRig 0.3.0
 
 The Windows build with Node.js 24 passed 16 isolated smoke checks and 292 automated tests. The browser header, HTTP health endpoint, MCP server and generated OpenAPI document all reported 0.3.0. The geometry crate passed `cargo check --locked --offline` with Rust 1.95.0. The rig schema remains 0.1.0.
