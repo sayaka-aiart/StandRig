@@ -1,6 +1,6 @@
 # StandRig
 
-[**Download the v0.3.0 source ZIP**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.0) · [日本語](README.md) | [English](README.en.md)
+[**Download the v0.3.1 source ZIP**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.1) · [日本語](README.md) | [English](README.en.md)
 
 **A 2D modeling core that AI can edit, with an embeddable playback runtime.**
 
@@ -211,7 +211,7 @@ The following setup is optional and requires separate applications.
 
 ### StandRig Connect: tracking and streaming
 
-[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect) is a separate Windows app that animates StandRig models with a camera and sends output to OBS. Download the [Connect v0.3.0 Windows ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.0) and follow the [Connect setup and build instructions](https://github.com/sayaka-aiart/standrig-connect/blob/main/README.en.md).
+[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect) is a separate Windows app that animates StandRig models with a camera and sends output to OBS. Download the [Connect v0.3.1 Windows ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.1) and follow the [Connect setup and build instructions](https://github.com/sayaka-aiart/standrig-connect/blob/main/README.en.md).
 
 - Head, eyelid, gaze and mouth tracking, adjustment and neutral calibration.
 - Local slots containing a model copy and tracking settings.

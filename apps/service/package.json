@@ -1,12 +1,12 @@
 {
   "name": "@standrig/service",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@standrig/core": "0.3.0",
-    "@standrig/runtime": "0.3.0",
-    "@standrig/contracts": "0.3.0"
+    "@standrig/core": "0.3.1",
+    "@standrig/runtime": "0.3.1",
+    "@standrig/contracts": "0.3.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"

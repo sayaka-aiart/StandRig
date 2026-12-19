@@ -1,6 +1,6 @@
 # StandRig
 
-[**v0.3.0 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.0) · [日本語](README.md) | [English](README.en.md)
+[**v0.3.1 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.1) · [日本語](README.md) | [English](README.en.md)
 
 **AIから編集できる2Dモデリングコアと、組み込み可能な再生ランタイム。**
 
@@ -216,7 +216,7 @@ npm start -- --data-dir "C:/Models/My Character"
 
 ### StandRig Connect：トラッキング・配信
 
-[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect)は、StandRigで作ったモデルをカメラで動かし、OBSへ出力する別のWindowsアプリです。[Connect v0.3.0 のWindows版ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.0)を利用できます。初回セットアップやソースからのビルド手順は[ConnectのREADME](https://github.com/sayaka-aiart/standrig-connect#readme)を参照してください。
+[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect)は、StandRigで作ったモデルをカメラで動かし、OBSへ出力する別のWindowsアプリです。[Connect v0.3.1 のWindows版ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.1)を利用できます。初回セットアップやソースからのビルド手順は[ConnectのREADME](https://github.com/sayaka-aiart/standrig-connect#readme)を参照してください。
 
 - 顔の向き・目・視線・口のトラッキングと調整、中立校正。
 - モデルとトラッキング調整のアプリ内スロット保存。
