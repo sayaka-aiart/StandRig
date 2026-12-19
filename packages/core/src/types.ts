@@ -420,6 +420,9 @@ export type RigPartRole =
   | "hair-tail-right"
   | "neck"
   | "torso"
+  | "upper-arm"
+  | "forearm"
+  | "hand"
   | "soft-tissue"
   | "clothing"
   | "accessory";

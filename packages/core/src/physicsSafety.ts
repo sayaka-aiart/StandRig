@@ -1,6 +1,6 @@
 import { independentSamples,validStrandChain } from "./strandPhysics.js";
-import { partParameterTrackUses } from "./drawOrder.js";
-import { downstreamParameters, partUsesPhysicsParameter } from "./physicsTargets.js";
+import { inferPartRole } from "./partRoles.js";
+import { downstreamParameters, partUsesMeshParameter, partUsesNonMeshParameter, partUsesPhysicsParameter } from "./physicsTargets.js";
 import { pendulumPhysicsIssues } from "./pendulumPhysics.js";
 import { runPhysicsTemporalQa, type PhysicsTemporalQaResult } from "./physicsQa.js";
 import type { RigDeformer, RigDocument, RigPart, RigPartRole } from "./types.js";
@@ -29,30 +29,25 @@ export const PHYSICS_ALLOWED_ROLES: ReadonlySet<RigPartRole> = new Set([
   "accessory"
 ]);
 
-function partUsesOnlyArtMeshPhysicsParameter(part: RigPart, parameter: string): boolean {
-  const mesh = part.artMesh?.enabled ? part.artMesh : undefined;
-  const usesMesh = Boolean(
-    (mesh?.bindings ?? []).some((b) => b.parameter === parameter) ||
-    (mesh?.multiBindings ?? []).some((b) => b.parameters.includes(parameter)) ||
-    (mesh?.blendShapes ?? []).some((s) => s.parameter === parameter)
-  );
-  if (!usesMesh) return false;
-  const usesNonMesh = Boolean(
-    part.alphaReveal?.parameter === parameter ||
-    part.contourShade?.yawParameter === parameter ||
-    part.contourShade?.pitchParameter === parameter ||
-    partParameterTrackUses(part, parameter) ||
-    (part.bindings ?? []).some((b) => b.parameter === parameter) ||
-    (part.multiBindings ?? []).some((b) => b.parameters.includes(parameter)) ||
-    (part.blendShapes ?? []).some((s) => s.parameter === parameter) ||
-    (part.affineBindings ?? []).some((b) => b.parameters.includes(parameter)) ||
-    (part.artPaths ?? []).some((p) => p.enabled !== false && (
-      (p.bindings ?? []).some((b) => b.parameter === parameter) ||
-      (p.blendShapes ?? []).some((s) => s.parameter === parameter) ||
-      (p.points ?? []).some((pt) => (pt.bindings ?? []).some((b) => b.parameter === parameter))
-    ))
-  );
-  return !usesNonMesh;
+/** Limb follow-through is restricted to ArtMesh parameter bindings. */
+export const PHYSICS_ARM_MESH_ROLES: ReadonlySet<RigPartRole> = new Set(["upper-arm", "forearm", "hand"]);
+
+/**
+ * Older arm rigs predate limb roles. Accept only a matching side, dedicated
+ * arm output, canonical part ID and independent layer name. Never write a
+ * role back or override a suggested, rejected or explicitly assigned role.
+ */
+function legacyArmMeshRole(part: RigPart, parameter: string): RigPartRole | undefined {
+  if (part.role !== undefined || part.roleStatus !== undefined) return;
+  const output = /^ParamPhys(Arm|Hand)([LR])\d+$/.exec(parameter);
+  if (!output) return;
+  const side = output[2].toLowerCase();
+  const id = /^(upper-arm|forearm|hand|sleeve(?:-body)?)-(?:screen-)?([lr])$/.exec(part.id);
+  if (!id || side !== id[2] || (output[1] === "Hand" && id[1] !== "hand")) return;
+  if (side === "l" ? /画面右|\bright\b/i.test(part.name) : /画面左|\bleft\b/i.test(part.name)) return;
+  const role = inferPartRole({kind:part.kind, name:part.name})?.role;
+  if (id[1].startsWith("sleeve")) return role === "clothing" && /袖|\bsleeve\b/i.test(part.name) ? role : undefined;
+  return role === id[1] ? role : undefined;
 }
 
 export interface PhysicsSafetyOptions {
@@ -69,6 +64,8 @@ export interface PhysicsSafetyTarget {
   name: string;
   role?: RigPartRole;
   roleStatus?: string;
+  /** Read-only compatibility decision for a pre-role arm mesh. */
+  legacyMeshRole?: RigPartRole;
   structural: boolean;
   allowed: boolean;
   source: "part" | "deformer" | "parameter";
@@ -100,6 +97,7 @@ export interface PhysicsSafetyReport {
   policy: {
     structuralRoles: RigPartRole[];
     allowedRoles: RigPartRole[];
+    armMeshRoles: RigPartRole[];
     directPartOutput: "forbidden-for-structural";
   };
 }
@@ -136,9 +134,16 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
         const drivesGlue = (rig.glue??[]).some(g=>g.enabled && g.status==="active" &&
           (g.partAId===part.id||g.partBId===part.id) && (g.blendShapes??[]).some(s=>s.parameter===id));
         if(drivesGlue || partUsesPhysicsParameter(part,id)) {
-          const meshOnlyFace = !drivesGlue && part.role === "face" && part.roleStatus === "confirmed" && partUsesOnlyArtMeshPhysicsParameter(part, id);
+          const meshOnly = !drivesGlue && part.kind === "image" && partUsesMeshParameter(part,id) && !partUsesNonMeshParameter(part,id);
+          const meshOnlyFace = meshOnly && part.role === "face" && part.roleStatus === "confirmed";
           const softFaceFeature = part.role === "face-feature" && part.roleStatus === "confirmed";
-          targets.push(makeTarget(part,"parameter",undefined,id,structuralIds,meshOnlyFace || softFaceFeature));
+          const target = makeTarget(part,"parameter",undefined,id,structuralIds,meshOnlyFace || softFaceFeature);
+          if (meshOnly && !target.structural && !target.allowed) {
+            const legacyRole = legacyArmMeshRole(part,id);
+            if (legacyRole) target.legacyMeshRole = legacyRole;
+            target.allowed = !!legacyRole || (part.roleStatus === "confirmed" && !!part.role && PHYSICS_ARM_MESH_ROLES.has(part.role));
+          }
+          targets.push(target);
         }
       }
       for(const deformer of deformers) {
@@ -241,7 +246,7 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
     chains: reports,
     temporal,
     issues,
-    policy: { structuralRoles: [...PHYSICS_STRUCTURAL_ROLES], allowedRoles: [...PHYSICS_ALLOWED_ROLES], directPartOutput: "forbidden-for-structural" }
+    policy: { structuralRoles: [...PHYSICS_STRUCTURAL_ROLES], allowedRoles: [...PHYSICS_ALLOWED_ROLES], armMeshRoles: [...PHYSICS_ARM_MESH_ROLES], directPartOutput: "forbidden-for-structural" }
   };
 }
 

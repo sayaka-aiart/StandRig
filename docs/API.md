@@ -29,7 +29,7 @@ The API runs with `npm start` after `npm run build`. `npm run dev` starts only t
 | POST | `/api/qa/failure-image` | Returned failure imageRequest → PNG comparison |
 | POST | `/api/qa/exposure` | Source coverage/exposure diagnosis; `packages/core/src/exposureQa.ts` |
 | POST | `/api/qa/joins` | Connection QA; `packages/core/src/joinQa.ts` |
-| GET | `/api/modeling/physics-safety` | Structural/temporal safety. Physics output is accepted on confirmed hair, soft-tissue, clothing, accessory, eye and brow roles; face, neck and torso are structural; `packages/core/src/physicsSafety.ts` |
+| GET | `/api/modeling/physics-safety` | Structural and temporal safety, including [arm and hand mesh outputs](#arm-and-hand-physics). See `packages/core/src/physicsSafety.ts`. |
 | GET | `/api/qa/golden` | List existing golden sets |
 | POST | `/api/qa/golden` | Legacy POST actions disabled by default (403), including check/propose |
 | GET | `/api/reference` | Available sheet IDs, detail IDs, URLs |
@@ -96,6 +96,14 @@ After browser PSD parsing, or extracting `rig` from a portable bundle, send:
 ```
 
 Replace `{}` with the complete compatible RigDocument. Inspect the dry-run before sending the same request with `commit:true`. Restore uses `{"kind":"restore","checkpointId":"CHECKPOINT_UUID","expectedRevision":"CURRENT_REVISION","commit":true}` at the same endpoint. Restore validates structure but can return to an empty checkpoint without QA. `/api/checkpoints/restore` delegates to this same application service. All three kinds share revision checks, serialization, rollback checkpoints and atomic persistence.
+
+## Arm and hand physics
+
+Use `role-confirm` with explicit part IDs for the `upper-arm`, `forearm` and `hand` image roles. Left and right sides use separate output parameters. Sleeves retain the `clothing` role. An output may drive enabled ArtMesh keys, multi-parameter keys or blend shapes on these limbs. A direct part or deformer output, or reuse of the same output in a rigid transform, pin, glue, draw order or appearance track, fails the arm check. The usual structural checks still protect the root, face, neck and torso.
+
+For existing meshes with both `role` and `roleStatus` absent, the audit recognizes a narrow naming convention. A numbered `ParamPhysArmL` or `ParamPhysArmR` channel must match the side of an ID such as `upper-arm-screen-l`, `forearm-r`, `hand-screen-l` or `sleeve-body-r`. The `screen-` segment is optional. The layer name must identify the same part. Numbered `ParamPhysHandL` and `ParamPhysHandR` channels can only match hands. The audit never confirms roles implicitly. Explicit or suggested roles take precedence.
+
+Inspect `GET /api/modeling/physics-safety` for `safety.policy.armMeshRoles`, `safety.chains[].targets[].legacyMeshRole` on compatible older meshes, and `safety.rootLock.violations`. Check the actual motion and settling before exporting.
 
 ## Numeric QA and screenshots
 

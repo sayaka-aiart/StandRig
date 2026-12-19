@@ -136,6 +136,12 @@ Configure these four features separately from head fitting. Save the settings in
 | Per-part warps | Combine `part.warp` and animated pins with the parent’s deformation. For example, bend the tip of a lock of hair while the whole head turns. |
 | [Local UV lighting](docs/GEOMETRY.md#パーツ内の明暗を変える) | Use `light.local` to record how light varies across a part for each pose. Examples include a shadow cast by bangs across the face and highlights on a strand of hair. |
 
+### Arm and hand physics
+
+Confirm the parts as `upper-arm`, `forearm` and `hand`. Use `clothing` for sleeves. Bind spring or pendulum output parameters to ArtMesh keys or blend shapes. Check continuity at the shoulder, elbow and wrist while turning and watch the arm settle after the turn.
+
+Arm and hand physics is limited to mesh deformation. Direct part transforms and shared deformer outputs remain restricted. Compatible older meshes load without rewriting roles. See [arm and hand physics](docs/API.md#arm-and-hand-physics) for the matching rules.
+
 ## Connect an AI client
 
 Use a separate AI client that supports stdio MCP. AI subscriptions, fees and tool execution settings are managed by that client. Keep the StandRig service running.

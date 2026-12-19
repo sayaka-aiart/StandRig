@@ -298,7 +298,7 @@ function recipeForRig(rig: RigDocument): RigReadinessReport["recipe"] {
 }
 
 const ROLE_LABELS: Record<Exclude<RigPartRole, "unknown">, string> = {
-  face: "Face", "eye-left": "Left eye", "eye-right": "Right eye", "brow-left": "Left brow", "brow-right": "Right brow", "face-feature": "Face feature", mouth: "Mouth", "hair-front": "Front hair", "hair-back": "Back hair", "hair-side": "Side hair", "hair-tail-left": "Left hair tail", "hair-tail-right": "Right hair tail", neck: "Neck", torso: "Torso", "soft-tissue": "Soft tissue", clothing: "Clothing", accessory: "Accessory"
+  face: "Face", "eye-left": "Left eye", "eye-right": "Right eye", "brow-left": "Left brow", "brow-right": "Right brow", "face-feature": "Face feature", mouth: "Mouth", "hair-front": "Front hair", "hair-back": "Back hair", "hair-side": "Side hair", "hair-tail-left": "Left hair tail", "hair-tail-right": "Right hair tail", neck: "Neck", torso: "Torso", "upper-arm": "Upper arm", forearm: "Forearm", hand: "Hand", "soft-tissue": "Soft tissue", clothing: "Clothing", accessory: "Accessory"
 };
 
 export function evaluateRigReadiness(rig: RigDocument, options: { level?: ReadinessLevel } = {}): RigReadinessReport {
