@@ -1,6 +1,7 @@
 import { sampleArtMeshBlendShapeWeight } from './artMeshBlendShape.js';
 import { isParameterInterpolation, sampleBinding } from './bindings.js';
 import { evaluationCache } from './evaluationCache.js';
+import { prepareLinearControls } from './preparedDeformation.js';
 import { sampleParameterGrid } from './parameterGrid.js';
 import type { BlendWeight, DeformerBlendShape, ExtendedBlendShape, TransformDelta } from './deformTypes.js';
 import type { ParameterValues, RigDocument, RigSharedWarpField, Transform2D } from './types.js';
@@ -51,11 +52,15 @@ export function resolveSharedShape(field: RigSharedWarpField | undefined, shapes
         grid: { ...field.grid },
         controlPoints: field.controlPoints.map(point => ({ ...point }))
     };
-    for (const point of result.controlPoints) for(const binding of (point.bindings??[]).slice(0,16)) {
-        const value=sampleBinding(binding,values[binding.parameter]??0);
-        point[binding.property]=binding.additive===false?value:point[binding.property]+value;
+    const cache = evaluationCache();
+    const linear = cache?.get("shared-linear-controls", field, () => prepareLinearControls(field));
+    if (!linear?.(result.controlPoints, values)) {
+        for (const point of result.controlPoints) for (const binding of (point.bindings ?? []).slice(0, 16)) {
+            const value = sampleBinding(binding, values[binding.parameter] ?? 0);
+            point[binding.property] = binding.additive === false ? value : point[binding.property] + value;
+        }
     }
-    const template = evaluationCache()?.get("shared-grid-template", field, () => sharedGridTemplate(field));
+    const template = cache?.get("shared-grid-template", field, () => sharedGridTemplate(field));
     const weights = template && sampleParameterGrid(template.first.parameters, template.first.keyforms, values, template.first.interpolation)
         .map(corner => ({ index: template.indices.get(corner.key)!, weight: corner.weight }));
     for (const point of result.controlPoints) for (const binding of (point.multiBindings ?? []).slice(0,16)) {

@@ -29,6 +29,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | AI deformation | Six deterministic Brush effects and Blend Shapes beyond ArtMesh ([API and limits](docs/DEFORM.md)) |
 | 3D projection | [Preview 25 poses and generate mesh keys](docs/GEOMETRY.md#3d骨格を使った変形) with 3D skinning, two-bone IK, surface attachments, gaze, local lighting, strand dynamics and multi-view silhouette fitting |
 | Playback | Transparent player page, sliders and numeric parameter input, motion JSON playback and an embeddable browser runtime |
+| Faster vertex deformation | Canvas and WebGL playback share key searches across warp controls and reuse vertex indices for additive blend shapes. Reloading the model rebuilds these indices. |
 | Expressions and visemes | Register and preview expressions and A/I/U/E/O/Silence mouth poses in `.srig`. Import and export Live2D `.exp3.json` expressions and `.motionsync3.json` mouth profiles ([usage and compatibility limits](docs/FACIAL.md)). |
 | ARKit expression authoring | Add and preview all 52 parameters. Author character-specific Blend Shapes and export them with the parameters in an embedded-image .srig model ([authoring guide](docs/FACIAL.md#arkit-52項目の作成と確認)) |
 | Export | Model JSON and model JSON with embedded images; use embedded images for Connect |

@@ -5,6 +5,7 @@ import { sampleArtMeshBlendShape } from "./artMeshBlendShape.js";
 import { applyArtMeshSurface } from "./artMeshSurface.js";
 import { validGridParameters } from "./parameterGrid.js";
 import { evaluationCache } from "./evaluationCache.js";
+import { prepareAdditiveShapes } from "./preparedDeformation.js";
 import { sampleDenseMulti } from './denseOffsets.js';
 import type { ParameterInterpolation, ParameterValues, RigArtMesh, RigArtMeshBinding, RigArtMeshQuality, RigArtMeshVertex, RigPart } from "./types.js";
 
@@ -266,8 +267,11 @@ function resolveArtMeshInternal(part: RigPart, width: number, height: number, va
     if (binding.composition === "surface") continue;
     applyOffsets(offsets, sampleDenseMulti(mesh, binding, values), binding.additive);
   }
-  for (const shape of mesh.blendShapes ?? []) {
-    applyOffsets(offsets, sampleArtMeshBlendShape(shape, values[shape.parameter] ?? shape.neutralInput), shape.additive);
+  const blend = evaluationCache()?.get("artmesh-additive-shapes", mesh, () => prepareAdditiveShapes(mesh));
+  if (!blend?.(offsets, values)) {
+    for (const shape of mesh.blendShapes ?? []) {
+      applyOffsets(offsets, sampleArtMeshBlendShape(shape, values[shape.parameter] ?? shape.neutralInput), shape.additive);
+    }
   }
   const vertices = () => mesh.vertices.map(vertex => { const offset = offsets.get(vertex.id); return { ...vertex, x: vertex.x + (offset?.x ?? 0), y: vertex.y + (offset?.y ?? 0) }; });
   onStage?.("bindings", vertices());

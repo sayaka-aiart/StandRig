@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {EvaluationCache,withEvaluationCache} from '@standrig/core/evaluationCache';
 import {sampleParameterGrid} from '@standrig/core/parameterGrid';
 import {sampleMultiArtMeshBinding} from '@standrig/core/artMeshMulti';
-import {isValidArtMesh,resolveArtMesh} from '@standrig/core/artMesh';
+import {isValidArtMesh,resolveArtMesh,resolveArtMeshDeformationStages} from '@standrig/core/artMesh';
+import {resolveSharedShape} from '@standrig/core/extendedBlendShape';
 import {sampleBinding} from '@standrig/core/bindings';
 import {RigRuntime} from '@standrig/runtime/renderer';
 
@@ -82,4 +83,132 @@ test('runtime reload invalidates prepared indexes even when the rig object is re
  for(const k of binding.keyforms)if(k.inputs.X===2)k.inputs.X=4;
  assert.equal(withEvaluationCache(outer,()=>mutable.render({},{})),2.5);
  runtime.dispose();mutable.dispose();
+});
+
+const warpField = bindings => ({
+ version:1, enabled:true, grid:{columns:1,rows:1}, bounds:{left:0,top:0,width:10,height:10},
+ controlPoints:[{id:'p',column:0,row:0,offsetX:1,offsetY:-1,bindings}]
+});
+const linear = (parameter, property, values) => ({
+ parameter, property, additive:true,
+ keys:values.map((value,i)=>({input:(i-1)/2,value}))
+});
+
+test('shared linear controls preserve axis identity, accumulation order, endpoints and grid corrections',()=>{
+ const field=warpField([
+  linear('X','offsetX',[-4,0,6]), linear('X','offsetY',[9,0,-6]),
+  linear('Y','offsetX',[2,0,4]), linear('Y','offsetY',[3]),
+  linear('X','offsetX',[1e16,1,3,4])
+ ]);
+ const point=field.controlPoints[0];
+ point.multiBindings=[{parameters:['X','Y'],property:'offsetY',keyforms:[
+  {inputs:{X:-1,Y:-1},value:-2},{inputs:{X:1,Y:-1},value:3},
+  {inputs:{X:-1,Y:1},value:4},{inputs:{X:1,Y:1},value:1}
+ ]}];
+ field.controlPoints.push({...point,id:'q',column:1,bindings:Array.from({length:17},()=>linear('X','offsetX',[1]))});
+ const shapes=[{id:'smile',parameter:'Y',targetInput:1,neutralInput:0,sharedPoints:[{id:'p',x:.25,y:-.5}]}];
+ const source=structuredClone(field),cache=new EvaluationCache();
+ const sample=v=>resolveSharedShape(field,shapes,v).controlPoints;
+ const first=withEvaluationCache(cache,()=>sample({X:1,Y:.5}));
+ const saved=structuredClone(first);
+ assert.equal(first[1].offsetX,17);
+ for(const X of [-2,-.5,-.27,0,.125,.5,1,2,NaN])for(const Y of [-1,0,.25,1]){
+  const expected=sample({X,Y});
+  assert.deepEqual(withEvaluationCache(cache,()=>sample({X,Y})),expected);
+ }
+ assert.deepEqual(first,saved);
+ assert.deepEqual(field,source);
+});
+
+test('unusual warp channels keep the original interpolation and replacement rules',()=>{
+ const base=linear('X','offsetX',[1,3,9]);
+ const [left,middle,right]=base.keys;
+ for(const binding of [
+  {...base,additive:false}, {...base,keys:[right,left,middle]},
+  {...base,keys:[left,middle,{input:0,value:6},right]}, {...base,keys:[]},
+  {...base,interpolation:'smoothstep'}, {...base,interpolation:'hold'},
+  {...base,interpolation:'curve',curve:{controlPoints:[{t:.5,value:.2}]}}
+ ]){
+  const field=warpField([base,binding]),cache=new EvaluationCache();
+  for(const X of [-1,-.33,0,.125,.5,1]){
+   const run=()=>resolveSharedShape(field,undefined,{X});
+   assert.deepEqual(withEvaluationCache(cache,run),run());
+  }
+ }
+});
+
+const shape = (id,parameter,targetInput,x,y) => ({
+ id,parameter,targetInput,neutralInput:0,offsets:[{vertexId:'a',x,y}]
+});
+
+test('warm playback reads new inputs without rescanning linear keys or blend vertex IDs',()=>{
+ const cache=new EvaluationCache(),m=mesh();
+ let keysRead=0,idsRead=0;
+ const channel=linear('X','offsetX',[0,1,2]);
+ channel.keys[1]={get input(){keysRead++;return 0;},value:1};
+ const field=warpField([channel]);
+ m.blendShapes=[{...shape('expr','A',1,2,1),offsets:[{get vertexId(){idsRead++;return 'b';},x:2,y:1}]}];
+ const draw=v=>withEvaluationCache(cache,()=>[
+  resolveSharedShape(field,undefined,{X:v}).controlPoints[0].offsetX,
+  resolveArtMesh({artMesh:m},10,10,{X:0,Y:0,Z:0,A:v}).vertices[1].x
+ ]);
+ assert.deepEqual(draw(0),[2,10]);
+ assert.ok(keysRead>0&&idsRead>0);
+ const afterLoad=[keysRead,idsRead];
+ for(const v of [.125,.25,.375,0])assert.deepEqual(draw(v),[2+2*v,10+2*v]);
+ assert.deepEqual([keysRead,idsRead],afterLoad);
+});
+
+test('sparse additive shapes preserve 1D, grid and surface stages and never retain the last pose',()=>{
+ const m=mesh(),cache=new EvaluationCache();
+ m.bindings=[
+  {parameter:'X',keys:[{input:0,offsets:[]},{input:1,offsets:[{vertexId:'a',x:.2,y:-.7}]}]},
+  {parameter:'Y',composition:'surface',keys:[{input:0,offsets:[]},{input:1,offsets:[{vertexId:'c',x:.8,y:.5}]}]}
+ ];
+ m.blendShapes=[shape('positive','X',1,6,-1),shape('negative','Y',-1,-2,4),
+  {...shape('smooth','Z',1,2,3),interpolation:'smoothstep'}];
+ m.blendShapes[0].offsets.push({vertexId:'b',x:-.5,y:1});
+ const source=structuredClone(m);
+ const sample=values=>resolveArtMeshDeformationStages({artMesh:m},10,10,values);
+ const first=withEvaluationCache(cache,()=>sample({X:1,Y:-1,Z:.5}));
+ const saved=structuredClone(first);
+ assert.ok(first.mesh&&first.stages.length===2);
+ for(const values of [{X:.25,Y:-.4,Z:1},{X:-1,Y:1,Z:.5},{X:0,Y:0,Z:0},{},{X:1,Y:-1,Z:.5}]){
+  assert.deepEqual(withEvaluationCache(cache,()=>sample(values)),sample(values));
+ }
+ assert.deepEqual(first,saved);
+ assert.deepEqual(m,source);
+});
+
+test('duplicate offsets, replacements and nonfinite inputs fall back without partial writes',()=>{
+ for(const mode of ['duplicate','replace','invalid']){
+  const m=mesh(),cache=new EvaluationCache();
+  m.blendShapes=[shape('first','A',1,3,4),shape('second','B',1,8,9)];
+  if(mode==='duplicate')m.blendShapes[1].offsets.unshift({vertexId:'a',x:75,y:-3});
+  if(mode==='replace')m.blendShapes[1].additive=false;
+  for(const B of [1,mode==='invalid'?NaN:.5,0,1]){
+   const run=()=>resolveArtMesh({artMesh:m},10,10,{X:1,Y:1,Z:1,A:1,B});
+   assert.ok(run());
+   assert.deepEqual(withEvaluationCache(cache,run),run());
+  }
+ }
+});
+
+test('reloading the same objects refreshes warp keys and shape deltas, while editing is always live',async()=>{
+ const m=mesh(),field=warpField([linear('X','offsetX',[0,1,2])]);
+ m.blendShapes=[shape('expression','A',1,3,4)];
+ const rig={schemaVersion:'0.1.0',name:'reload',stage:{width:10,height:10},assets:[],parameters:[],parts:[],physics:{enabled:false,chains:[]}};
+ const run=()=>[
+  resolveSharedShape(field,undefined,{X:.5}).controlPoints[0].offsetX,
+  resolveArtMesh({artMesh:m},10,10,{A:1,X:0,Y:0,Z:0}).vertices[0].x
+ ];
+ const runtime=new RigRuntime(rig,{cacheEvaluation:true});
+ runtime.renderFrame=run;
+ assert.deepEqual(runtime.render({},{}),[3,3]);
+ field.controlPoints[0].bindings[0].keys[2].value=6;
+ m.blendShapes[0].offsets[0].x=12;
+ assert.deepEqual(run(),[7,12]);
+ await runtime.setRig(rig);
+ assert.deepEqual(runtime.render({},{}),[7,12]);
+ runtime.dispose();
 });
