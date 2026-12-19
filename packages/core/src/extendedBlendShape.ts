@@ -1,5 +1,6 @@
 import { sampleArtMeshBlendShapeWeight } from './artMeshBlendShape.js';
 import { isParameterInterpolation, sampleBinding } from './bindings.js';
+import { evaluationCache } from './evaluationCache.js';
 import { sampleParameterGrid } from './parameterGrid.js';
 import type { BlendWeight, DeformerBlendShape, ExtendedBlendShape, TransformDelta } from './deformTypes.js';
 import type { ParameterValues, RigDocument, RigSharedWarpField, Transform2D } from './types.js';
@@ -18,6 +19,27 @@ export function applyTransformShapes(pose: Transform2D, shapes: Array<BlendWeigh
         }
     }
 }
+// Large XY warps often use the very same input grid for every control point.
+// In an immutable evaluation snapshot compare those layouts once, then sample
+// only the weights per frame. Mixed grids and custom curves use the full path.
+function sharedGridTemplate(field: RigSharedWarpField) {
+    const bindings = field.controlPoints.flatMap(p => (p.multiBindings ?? []).slice(0,16));
+    const first = bindings[0];
+    if (bindings.length < 2 || first.curve || !first.keyforms.length) return;
+    for (const binding of bindings) {
+        if (binding.curve || binding.interpolation !== first.interpolation ||
+            binding.parameters.length !== first.parameters.length ||
+            binding.keyforms.length !== first.keyforms.length) return;
+        for (const [axis, parameter] of first.parameters.entries()) {
+            if (binding.parameters[axis] !== parameter) return;
+            for (let i=0; i<first.keyforms.length; i++) {
+                if (binding.keyforms[i].inputs[parameter] !== first.keyforms[i].inputs[parameter]) return;
+            }
+        }
+    }
+    return { first, indices: new Map(first.keyforms.map((key,i)=>[key,i])) };
+}
+
 export function resolveSharedShape(field: RigSharedWarpField | undefined, shapes: DeformerBlendShape[] | undefined, values: ParameterValues) {
     if (!field || (!shapes?.some(s => s.sharedPoints?.length) && !field.controlPoints.some(p=>p.bindings?.length || p.multiBindings?.length)))
         return field;
@@ -33,10 +55,19 @@ export function resolveSharedShape(field: RigSharedWarpField | undefined, shapes
         const value=sampleBinding(binding,values[binding.parameter]??0);
         point[binding.property]=binding.additive===false?value:point[binding.property]+value;
     }
+    const template = evaluationCache()?.get("shared-grid-template", field, () => sharedGridTemplate(field));
+    const weights = template && sampleParameterGrid(template.first.parameters, template.first.keyforms, values, template.first.interpolation)
+        .map(corner => ({ index: template.indices.get(corner.key)!, weight: corner.weight }));
     for (const point of result.controlPoints) for (const binding of (point.multiBindings ?? []).slice(0,16)) {
-        const corners = sampleParameterGrid(binding.parameters, binding.keyforms, values, binding.interpolation, binding.curve);
-        if (!corners.length) continue;
-        const value = corners.reduce((sum, corner) => sum + corner.key.value * corner.weight, 0);
+        let value = 0;
+        if (weights) {
+            if (!weights.length) continue;
+            for (const {index, weight} of weights) value += binding.keyforms[index].value * weight;
+        } else {
+            const corners = sampleParameterGrid(binding.parameters, binding.keyforms, values, binding.interpolation, binding.curve);
+            if (!corners.length) continue;
+            for (const corner of corners) value += corner.key.value * corner.weight;
+        }
         point[binding.property] = binding.additive === false ? value : point[binding.property] + value;
     }
     // Keep the first matching id, as Array.find did, including malformed input

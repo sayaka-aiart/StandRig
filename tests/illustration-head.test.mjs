@@ -5,6 +5,8 @@ import { makeHeadPreset,readHeadPreset,applyHeadPreset } from "@standrig/core/he
 import assert from "node:assert/strict";
 import { createRectArtMesh,resolveArtMesh } from "@standrig/core/artMesh";
 import { classifyHeadHair,fitHairCap,hairSurface,isHeadHair,measureSideLocks } from "@standrig/core/headHair";
+import { auditHeadXY } from "@standrig/core/headXYQa";
+import { auditRigArtMeshDistortion } from "@standrig/core/artMeshDistortion";
 import { frameAt,projector } from "@standrig/core/depthProjection";
 import { HEAD_GRID,contourTransfer,createIllustrationHead,fitIllustrationHead } from "@standrig/core/illustrationHead";
 import { HEAD_LAYER,anglesFor,bakeIllustrationHead,readHeadSetup,restoreHeadFit,suggestHeadLayers } from "@standrig/core/headTransfer";
@@ -48,6 +50,28 @@ function layers(r){
   return a;
 }
 const projected=(r,id)=>get(r,id).artMesh.multiBindings.filter(b=>b.layerId===HEAD_LAYER);
+
+test("a closed eye can pass in front and fail at a diagonal after the neutral 81-pose bake passes",()=>{
+  const source=model(), eye=get(source,"eye");
+  const mesh=eye.artMesh=createRectArtMesh(160,124,{preset:"eye",columns:6,rows:4});
+  mesh.enabled=true;
+  const offsets=mesh.vertices.map(v=>({vertexId:v.id,x:0,y:(62-v.y)*.6}));
+  mesh.bindings=[{parameter:"ParamEyeLOpen",additive:true,keys:[{input:0,offsets},{input:1,offsets:[]}]}];
+  const {rig,failed}=bakeIllustrationHead(source,layers(source),illustration());
+  assert.deepEqual(failed,[]);
+  assert.ok(auditRigArtMeshDistortion(rig,{...defaultParameterValues(rig),ParamEyeLOpen:0}).pass);
+  const settings={samples:9,partIds:["eye"],minJumpPx:1e5};
+  assert.ok(auditHeadXY(rig,{...settings,expressions:[]}).pass);
+  const report=auditHeadXY(rig,settings);
+  assert.equal(report.poseCount,162);
+  assert.equal(report.pass,false);
+  assert.ok(report.distortionCount>0);
+  const [hit]=report.findings;
+  assert.equal(hit.kind,"distortion");
+  assert.equal(hit.partId,"eye");
+  assert.equal(hit.expressionId,"blink");
+  assert.ok(hit.points[0].x && hit.points[0].y);
+});
 
 test("registration follows skin alpha, landmarks, aspect ratio and a closed head surface",()=>{
   const a=illustration(),b=fitIllustrationHead(mask(150),rect,{nose:[{x:408,y:542}]});

@@ -104,7 +104,7 @@ async function execute(rig: RigDocument, publicDir: string, request: QaCheckRequ
       const fail = (error: unknown) => { if (!settled) { settled = true; reject(error); } };
       worker.once('error',fail); worker.once('exit',code => { if (!settled) fail(Error(`QA worker exited (${code})`)); });
       worker.on('message', message => {
-        if (message.ready) worker.postMessage({...request, poses:undefined, poseSamples:group.some(p=>p.poseId==='neutral') ? group : [neutral,...group], motionSweep:index===0?request.motionSweep:false});
+        if (message.ready) worker.postMessage({...request, poses:undefined, poseSamples:group.some(p=>p.poseId==='neutral') ? group : [neutral,...group], motionSweep:index===0?request.motionSweep:false, headXY:index===0?request.headXY:false});
         else if (message.error) fail(Error(message.error));
         else if (message.result && !settled) { settled=true;completed+=group.length;progress({stage:'qa',completed,total:samples.length,workers:count});resolve(message.result); }
       });
@@ -117,9 +117,9 @@ async function execute(rig: RigDocument, publicDir: string, request: QaCheckRequ
     const failed = entries.filter(e=>!e.pass), failedKeys = new Set(failed.map(e=>`${e.poseId}:${e.region}`));
     const failureRegions = results.flatMap(r=>r.failureRegions).filter((e,i,all)=>failedKeys.has(`${e.poseId}:${e.region}`)&&all.findIndex(a=>a.poseId===e.poseId&&a.region===e.region)===i);
     failureRegions.sort((a,b)=>entries.findIndex(e=>e.poseId===a.poseId&&e.region===a.region)-entries.findIndex(e=>e.poseId===b.poseId&&e.region===b.region));
-    const motionSweep = results[0].motionSweep, issues = motionSweep && !motionSweep.pass ? ['motion-sweep'] : undefined;
+    const {motionSweep, headXY, issues} = results[0];
     if(await assetsStamp(rig,publicDir)!==assetsBefore)throw Error('Assets changed during QA; retry against a stable model');
-    const result:QaCheckResult={ok:!failed.length&&!issues?.length,entries,failed,failureRegions,renderedCount:entries.length+(samples.some(s=>s.poseId==='neutral')?0:regions.length),imagePolicy:'numeric-only',cache:'miss',motionSweep,issues};
+    const result:QaCheckResult={ok:!failed.length&&!issues?.length,entries,failed,failureRegions,renderedCount:entries.length+(samples.some(s=>s.poseId==='neutral')?0:regions.length),imagePolicy:'numeric-only',cache:'miss',motionSweep,headXY,issues};
     const resultBytes=Buffer.byteLength(JSON.stringify(result));
     if(resultBytes<=16*1048576){while(resultsCache.size>=24||cachedBytes+resultBytes>32*1048576){const oldest=resultsCache.keys().next().value!;cachedBytes-=resultsCache.get(oldest)!.bytes;resultsCache.delete(oldest);}resultsCache.set(cacheKey,{result:structuredClone(result),bytes:resultBytes});cachedBytes+=resultBytes;}
     return result;

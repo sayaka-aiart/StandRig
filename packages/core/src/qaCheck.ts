@@ -7,16 +7,17 @@ import { geometryBackend } from "./nodeGeometry.js";
 import { EvaluationCache, withEvaluationCache } from "./evaluationCache.js";
 import { previewParameterValuesForRig } from "./parameters.js";
 import { auditRigArtMeshDistortion, type ArtMeshDistortionAudit } from "./artMeshDistortion.js";
+import { auditHeadXY, type HeadXYAudit, type HeadXYRequest } from "./headXYQa.js";
 import { auditMotionSweep, type MotionSweepAudit, type MotionSweepRequest } from "./motionSweep.js";
 import { resolvePartAffine } from "./partAffine.js";
 import type { ParameterValues, RigDocument } from "./types.js";
 import type { QaFailureImageRequest } from "./qaFailureImage.js";
 
 export interface QaCheckPoseSample { poseId: string; values: ParameterValues; }
-export interface QaCheckRequest { poses?: string[]; poseSamples?: QaCheckPoseSample[]; regions?: string[]; width?: number; height?: number; physics?: boolean; physicsTime?: number; physicsSteps?: number; minCoverage?: number; failOnEdgeContact?: boolean; expectedHashes?: Record<string, string>; checkTriangleDistortion?: boolean; maxTriangleStretchRatio?: number; maxTriangleCompressionRatio?: number; maxTriangleAnisotropy?: number; motionSweep?: boolean | MotionSweepRequest; supersample?: number; }
+export interface QaCheckRequest { poses?: string[]; poseSamples?: QaCheckPoseSample[]; regions?: string[]; width?: number; height?: number; physics?: boolean; physicsTime?: number; physicsSteps?: number; minCoverage?: number; failOnEdgeContact?: boolean; expectedHashes?: Record<string, string>; checkTriangleDistortion?: boolean; maxTriangleStretchRatio?: number; maxTriangleCompressionRatio?: number; maxTriangleAnisotropy?: number; motionSweep?: boolean | MotionSweepRequest; headXY?: boolean | HeadXYRequest; supersample?: number; }
 export interface QaCheckEntry { poseId: string; region: DetailRegionId; pass: boolean; issues: string[]; audit: RgbaImageAudit; coverage: number; motionDiffPixelRatio: number | null; baselineHash: string; expectedHash?: string; baselineMatch?: boolean; artMeshDistortion?: ArtMeshDistortionAudit; }
 export interface QaFailureRegion { poseId: string; region: DetailRegionId; issues: string[]; imageRequest: QaFailureImageRequest; }
-export interface QaCheckResult { ok: boolean; entries: QaCheckEntry[]; failed: QaCheckEntry[]; failureRegions: QaFailureRegion[]; renderedCount: number; imagePolicy: "numeric-only"; cache: "hit" | "miss"; motionSweep?: MotionSweepAudit; issues?: string[]; }
+export interface QaCheckResult { ok: boolean; entries: QaCheckEntry[]; failed: QaCheckEntry[]; failureRegions: QaFailureRegion[]; renderedCount: number; imagePolicy: "numeric-only"; cache: "hit" | "miss"; motionSweep?: MotionSweepAudit; headXY?: HeadXYAudit; issues?: string[]; }
 const QA_CACHE = new Map<string, QaCheckResult>();
 
 export async function runQaCheck(rig: RigDocument, publicDir: string, request: QaCheckRequest = {}): Promise<QaCheckResult> {
@@ -40,6 +41,11 @@ export async function runQaCheck(rig: RigDocument, publicDir: string, request: Q
   const physics = request.physics === true; const physicsTime = finite(request.physicsTime, 0); const physicsSteps = clamp(request.physicsSteps ?? 18, 0, 240);
   const minCoverage = Math.max(0, Math.min(1, finite(request.minCoverage, 0.001))); const failOnEdgeContact = request.failOnEdgeContact === true;
   const motionSweep = request.motionSweep ? auditMotionSweep(rig, typeof request.motionSweep === "object" ? request.motionSweep : {}) : undefined;
+  const headXY = request.headXY === undefined || request.headXY === false ? undefined :
+    auditHeadXY(rig, request.headXY === true ? {} : request.headXY, {
+      maxStretchRatio:request.maxTriangleStretchRatio, maxCompressionRatio:request.maxTriangleCompressionRatio,
+      maxAnisotropy:request.maxTriangleAnisotropy
+    });
   const entries: QaCheckEntry[] = [];
   const artMeshDistortionByPose = new Map<string, ArtMeshDistortionAudit>();
   const poseCache = new EvaluationCache();
@@ -82,9 +88,13 @@ export async function runQaCheck(rig: RigDocument, publicDir: string, request: Q
     }
   }
   const failed = entries.filter((entry) => !entry.pass);
-  const issues = motionSweep && !motionSweep.pass ? ["motion-sweep"] : undefined;
+  const failures: string[] = [];
+  if (motionSweep && !motionSweep.pass) failures.push("motion-sweep");
+  if (headXY?.jumpCount) failures.push("head-xy-jump");
+  if (headXY?.distortionCount) failures.push("head-xy-distortion");
+  const issues = failures.length ? failures : undefined;
   const failureRegions: QaFailureRegion[] = failed.map((entry) => ({ poseId: entry.poseId, region: entry.region, issues: entry.issues, imageRequest: { poseId: entry.poseId, region: entry.region, beforePoseId: "neutral", values: poseSamples.find(sample => sample.poseId === entry.poseId)!.values, beforeValues: poseSamples.find(sample => sample.poseId === "neutral")?.values ?? previewParameterValuesForRig(rig), width, height, physics, physicsTime, physicsSteps, supersample: clamp(request.supersample ?? 1, 1, 2) } }));
-  const result: QaCheckResult = { ok: failed.length === 0 && !issues?.length, entries, failed, failureRegions, renderedCount: entries.length + regions.filter(() => !poseSamples.some((sample) => sample.poseId === "neutral")).length, imagePolicy: "numeric-only", cache: "miss", motionSweep, issues };
+  const result: QaCheckResult = { ok: failed.length === 0 && !issues?.length, entries, failed, failureRegions, renderedCount: entries.length + regions.filter(() => !poseSamples.some((sample) => sample.poseId === "neutral")).length, imagePolicy: "numeric-only", cache: "miss", motionSweep, headXY, issues };
   QA_CACHE.set(cacheKey, structuredClone(result)); if (QA_CACHE.size > 24) QA_CACHE.delete(QA_CACHE.keys().next().value!);
   return result;
 }

@@ -12,6 +12,7 @@ import type { VisemeId } from '@standrig/core/facialTypes';
 import { createFacialPanel } from './facialPanel';
 import { parseModelFile } from './modelFile';
 import './styles.css';
+import { openHeadXYQa } from './headXYQa';
 import { createRigFromPsdFile } from '@standrig/core/importers';
 import { fetchRigDocument, downloadRigDocument } from '@standrig/core/io';
 import { StandRigPlayer, type PlaybackSnapshot } from '@standrig/runtime';
@@ -22,7 +23,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <header><div><span class="eyebrow">AI MODELING WORKSPACE</span><h1>StandRig <span>Modeling & Playback</span></h1></div><a id="player-link" href="/player" target="_blank" class="badge">再生画面を開く ↗</a></header>
 <main><section class="stage-panel"><div class="stage-heading"><h2 id="model-name">読み込み中…</h2><button id="reload">再読み込み</button></div><div class="motion-controls"><label>描画 <select id="renderer" aria-label="描画方式"><option value="canvas">標準</option><option value="webgl">GPU（試験版）</option></select></label><span id="renderer-status" role="status"></span><label>動作デモ <select id="demo-mode" aria-label="動作デモの種類"><option value="showcase-active">Showcase — Fast &amp; Wide</option><option value="mouse-expression">Mouse + Expressions</option></select></label><button id="demo" aria-pressed="false" disabled>デモを開始</button><p id="demo-status" role="status">モデルを読み込んでください。</p></div><div class="canvas-wrap"><canvas width="800" height="900" aria-label="モデルプレビュー"></canvas><div id="empty"><b>素材から、動くモデルへ。</b><p>パーツ分け済みPSDを読み込んで始めます。</p></div></div><p class="caption">動作デモはこの画面と「再生画面」に反映されます。パラメータ操作はモデルの保存内容を変更しません。</p></section>
 <aside><section><h2>Cubism Bridge</h2><p>設定方法: docs/CUBISM-BRIDGE.md</p><button id="bridge-check">接続状態を確認</button><pre id="bridge-status" role="status">未確認</pre></section><section><h2>素材を読み込む</h2><p>対応素材：パーツ分け済みPSD。読み込み前のモデルは自動でチェックポイントに保存します。</p><label class="file-label">PSDを選択<input id="files" type="file" accept=".psd"></label><p id="selection">ファイル未選択</p><button id="import" class="primary" disabled>PSDを読み込む</button><button id="export">モデルJSONを書き出す</button><button id="export-portable">画像込みモデルを書き出す（.srig）</button><p>別アプリへの持ち出しには「画像込み」を使用します。保存済みのモデルとパーツ画像を1ファイルにまとめます。PSDは不要です。</p><button id="sample">サンプルを試す</button></section>
-<section><h2>AIへ渡す入口</h2><code id="api-url"></code><p>MCP接続の設定は <b>docs/MCP.md</b>、操作手順は <b>AI_OPERATING_GUIDE.md</b> を参照してください。</p><button id="qa">数値QAを実行</button><pre id="status" role="status" aria-live="polite">起動中…</pre></section>
+<section><h2>AIへ渡す入口</h2><code id="api-url"></code><p>MCP接続の設定は <b>docs/MCP.md</b>、操作手順は <b>AI_OPERATING_GUIDE.md</b> を参照してください。</p><button id="qa">数値QAを実行</button><button id="head-qa" disabled>頭部XY・表情を検査</button><pre id="status" role="status" aria-live="polite">起動中…</pre></section>
 <section><div class="stage-heading"><h2>姿勢・再生</h2><button id="reset">初期値</button></div><button id="play">再生</button> <button id="pause">一時停止</button><div id="params"></div></section><section id="motion-panel"><h2>モーション</h2><p>StandRigモーションJSONを読み込みます。</p><label class="file-label">モーションJSONを選択<input id="motion-file" type="file" accept=".json"></label><p id="motion-status" role="status">未読込</p><button id="motion-play" disabled>モーション再生</button><button id="motion-pause" disabled>モーション一時停止</button><button id="motion-stop" disabled>モーション停止</button><label>再生位置 <input id="motion-time" aria-label="モーション再生位置" type="range" min="0" max="1" step="0.01" value="0" disabled></label><label>速度 <input id="motion-speed" aria-label="モーション速度" type="number" min="0.1" max="4" step="0.1" value="1" disabled></label><label><input id="motion-loop" type="checkbox" disabled>ループ</label><button id="motion-export" disabled>モーションJSONを書き出す</button></section></aside></main>`;
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector<HTMLPreElement>('#status')!;
@@ -35,6 +36,9 @@ document.querySelector('#export')!.before(modelImport);
 const modelFile = document.querySelector<HTMLInputElement>('#model-file')!;
 const modelImportButton = document.querySelector<HTMLButtonElement>('#model-import')!;
 const qaButton = document.querySelector<HTMLButtonElement>('#qa')!;
+const headQaButton = document.querySelector<HTMLButtonElement>('#head-qa')!;
+let headQaDialog: HTMLDialogElement | undefined;
+headQaButton.onclick = () => { headQaDialog = openHeadXYQa(rig,{current:values}); };
 let rig: RigDocument;
 let runtime: StandRigPlayer;
 const previewZoomControls = document.createElement('div');
@@ -325,6 +329,8 @@ function reload() {
   reloadQueue = reloadQueue.catch(() => {}).then(async () => {
     const version = latest?.modelVersion ?? -1;
     const session = latest?.sessionId;
+    headQaDialog?.close();
+    headQaButton.disabled = true;
     rig = await fetchRigDocument(); values = previewParameterValuesForRig(rig);
     headTool.href = rig.assets.length ? '/head.html?model=current' : '/head.html';
     endPreviewDrag();
@@ -343,7 +349,7 @@ function reload() {
     sessionId = session; physicsEpoch = undefined;
     document.querySelector('#model-name')!.textContent = rig.name;
     document.querySelector<HTMLElement>('#empty')!.hidden = rig.assets.length > 0;
-    qaButton.disabled = rig.assets.length === 0;
+    headQaButton.disabled = qaButton.disabled = rig.assets.length === 0;
     parameters(); facialPanel.refresh(); applyState(); render();
     status.textContent = rig.assets.length ? `${rig.parts.length} parts / ${rig.assets.length} assets\n読み込み完了` : 'パーツ分け済みPSDを読み込むか、サンプルを試してください。';
   });

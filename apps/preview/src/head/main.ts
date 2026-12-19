@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import "./head.css";
+import { openHeadXYQa } from "../headXYQa";
 import { createRigFromPsdFile } from "@standrig/core/importers";
 import { defaultParameterValues } from "@standrig/core/parameters";
 import { parseModelFile } from "../modelFile";
@@ -36,7 +37,7 @@ function buttons(){
   for(const id of ["points","undo","bake"])btn(id).disabled=busy||!drawing;
   for(const id of ["fit","auto","loadPreset","standard"])btn(id).disabled=busy||!source;
   btn("savePreset").disabled=input("reuse").disabled=busy||!drawing;
-  for(const id of ["apply","save"])btn(id).disabled=busy||!candidate;
+  for(const id of ["apply","save","head-qa"])btn(id).disabled=busy||!candidate;
   for(const v of document.querySelectorAll<HTMLSelectElement>("aside select"))v.disabled=busy;
   for(const x of ["depth","jaw","noseDepth","all","light","hair"])input(x).disabled=busy||!drawing;
   el("curveControl").hidden=el("smoothControl").hidden=el("setbackControl").hidden=!drawing?.fit.hair?.sides;
@@ -320,6 +321,11 @@ function download(data:unknown,name:string){
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 btn("savePreset").onclick=()=>download(preset(),"StandRig_頭部XY.head.json");
+btn("head-qa").onclick=()=>{
+  if (!candidate || !drawing) return;
+  pause();
+  openHeadXYQa(candidate,{generatedIds:drawing.layers.map(l=>l.id)});
+};
 btn("save").onclick=()=>{
   if(candidate)download(candidate,candidate.name.replace(/[\\/:*?"<>|]/g,"_")+"_頭部XY.srig");
 };

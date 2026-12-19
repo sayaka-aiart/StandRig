@@ -150,6 +150,23 @@ export function parameterDefinitionsForRig(rig: RigDocument): ParameterDefinitio
   return Array.from(merged.values());
 }
 
+/** Identify controls used by the model without walking image data or saved presets. */
+export function authoredParameterIds(rig: RigDocument): Set<string> {
+  const ids = new Set<string>();
+  function visit(value: unknown) {
+    if (Array.isArray(value)) { value.forEach(visit); return; }
+    if (!value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if (record.enabled === false) return;
+    if (typeof record.parameter === 'string') ids.add(record.parameter);
+    if (Array.isArray(record.parameters)) for (const id of record.parameters) if (typeof id === 'string') ids.add(id);
+    for (const key of ['yawParameter', 'pitchParameter']) if (typeof record[key] === 'string') ids.add(record[key] as string);
+    for (const key of ['bindings', 'multiBindings', 'blendShapes', 'warp', 'sharedWarp', 'controlPoints', 'pins', 'artMesh', 'artPaths', 'points', 'alphaReveal', 'contourShade']) visit(record[key]);
+  }
+  visit(rig.parts); visit(rig.deformers); visit((rig.glue??[]).filter(g=>g.status==="active"));
+  return ids;
+}
+
 export function defaultParameterValues(rig: RigDocument): ParameterValues {
   const values: ParameterValues = {};
   for (const parameter of parameterDefinitionsForRig(rig)) {

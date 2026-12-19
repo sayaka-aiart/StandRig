@@ -123,6 +123,8 @@ Input is **PSD only**, with at least two image layers containing artwork. Direct
 
 Previewing and exporting leave the current model unchanged. To continue editing the result in StandRig, choose **「StandRigに反映」**, review the changes and click **「保存して切り替える」**. See the [head fitting and export guide](docs/HEAD-XY.md).
 
+In the editor or after generating head turns, open **「頭部XY・表情を検査」 (Check head XY and expressions)**. Test blinks, mouth poses and saved expressions at straight and diagonal angles. Compare three consecutive poses around a sudden vertex movement or compare a distorted triangle against the neutral expression at the same angle. See the [QA API example](docs/API.md#head-xy-and-expressions).
+
 ### Add shading, motion and warps
 
 Configure these four features separately from head fitting. Save the settings in the model and export an embedded-image `.srig` for playback in Connect.

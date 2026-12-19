@@ -9,6 +9,7 @@ import { resolveGlueWarpForPart } from "./glueWarp.js";
 import { fitHeadProxy, type HeadProxyBounds } from "./headProxy.js";
 import type { ModelingOperation } from "./modelingOps.js";
 import { defaultParameterValues, facePitchUpSign, parameterDefinitionsForRig } from "./parameters.js";
+import { createSharedWarpProjector } from "./sharedWarpProjection.js";
 import { applySkinningToVertex } from "./skinning.js";
 import type { ParameterValues, RigAlphaReveal, RigArtMeshVertex, RigDocument, RigPart } from "./types.js";
 
@@ -65,7 +66,9 @@ export function projector(rig: RigDocument, part: RigPart, frame: ReturnType<typ
   const mesh = resolveArtMesh(part,size.width,size.height,frame.values);
   if (!mesh) throw Error("Invalid mesh for " + part.id);
   const warp = resolveGlueWarpForPart(rig,part,state,size,frame.parts,p=>sizeOf(rig,p));
-  const context = { pose:state.pose, matrix:state.matrix, baseMatrix:identityMatrix(), sharedWarps:state.sharedWarps,
+  const baseMatrix = identityMatrix();
+  const context = { pose:state.pose, matrix:state.matrix, baseMatrix, sharedWarps:state.sharedWarps,
+    projectShared:state.sharedWarps?.length ? createSharedWarpProjector(state.matrix,baseMatrix,state.sharedWarps) : undefined,
     warp, sourceWidth:size.width, sourceHeight:size.height };
   const skin = part.artMesh?.skinning;
   return { vertices:mesh.vertices, project:(v:RigArtMeshVertex) =>
