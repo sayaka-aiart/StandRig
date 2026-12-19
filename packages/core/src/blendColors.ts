@@ -1,3 +1,4 @@
+import {validTone} from "./toneMap.js";
 import { keyformGridIssues, sampleKeyformGrid } from "./multiBindings.js";
 import type { ParameterValues, RigBlendColorKeyform, RigPart, RigPartBlendColors, RigRgb } from "./types.js";
 
@@ -66,6 +67,9 @@ export function blendColorIssues(colors: RigPartBlendColors | undefined, knownPa
   if ((colors.parameters === undefined) !== (colors.keyforms === undefined)) issues.push("parameters and keyforms go together");
   if (colors.parameters !== undefined) {
     issues.push(...keyformGridIssues(colors.parameters, colors.keyforms, () => 0, knownParameters));
+    if(colors.keyforms?.some(k=>k?.toneMap!==undefined) && (colors.parameters.length!==2 ||
+      colors.keyforms.length>25 || !colors.keyforms.every(k=>k && validTone(k.toneMap!))))
+      issues.push("Use complete 32 by 32 light maps on at most 25 two-axis keys");
     for (const keyform of colors.keyforms ?? []) {
       if ((keyform.multiply !== undefined && !validRgb(keyform.multiply)) || (keyform.screen !== undefined && !validRgb(keyform.screen))) {
         issues.push("keyform colors must be three numbers in 0..1");

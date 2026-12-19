@@ -51,6 +51,7 @@ export class WebGLArtMeshRenderer {
   private textures = new Set<WebGLTexture>();
   private vertexData = new Float32Array(0);
   private indexData = new Uint32Array(0);
+  private uploadedIndexCount = -1;
   private vertexCapacity = 0;
   private indexCapacity = 0;
   private textureByImage = new WeakMap<HTMLImageElement, WebGLTexture>();
@@ -92,6 +93,7 @@ export class WebGLArtMeshRenderer {
         this.opacityLocation = restored.opacityLocation;
         this.vertexCapacity = 0;
         this.indexCapacity = 0;
+        this.uploadedIndexCount = -1;
         this.textureByImage = new WeakMap<HTMLImageElement, WebGLTexture>();
         this.statusValue = "ready";
       } catch {
@@ -111,6 +113,7 @@ export class WebGLArtMeshRenderer {
     this.textureByImage = new WeakMap();
     this.vertexData = new Float32Array(0);
     this.indexData = new Uint32Array(0);
+    this.uploadedIndexCount = -1;
     this.contextLossExtension?.loseContext();
   }
 
@@ -154,7 +157,11 @@ export class WebGLArtMeshRenderer {
     if (this.vertexData.length < vertexLength) this.vertexData = new Float32Array(vertexLength);
     if (this.indexData.length < triangles.length) this.indexData = new Uint32Array(triangles.length);
     const interleaved = this.vertexData;
-    this.indexData.set(triangles);
+    // The mesh can be edited in place. Compare with the last GPU upload, not array identity.
+    let topologyChanged = this.uploadedIndexCount !== triangles.length;
+    for (let index = 0; !topologyChanged && index < triangles.length; index++) {
+      topologyChanged = this.indexData[index] !== triangles[index];
+    }
     for (let index = 0; index < vertices.length; index += 1) {
       const vertex = vertices[index];
       const offset = index * 4;
@@ -187,8 +194,13 @@ export class WebGLArtMeshRenderer {
     if (this.indexCapacity < this.indexData.byteLength) {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.indexData.byteLength, gl.STREAM_DRAW);
       this.indexCapacity = this.indexData.byteLength;
+      topologyChanged = true;
     }
-    gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, this.indexData, 0, triangles.length);
+    if (topologyChanged) {
+      this.indexData.set(triangles);
+      gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, this.indexData, 0, triangles.length);
+      this.uploadedIndexCount = triangles.length;
+    }
     const texture = this.textureFor(image);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);

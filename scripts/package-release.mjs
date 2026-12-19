@@ -10,6 +10,8 @@ const roots=['packages','apps','scripts','tests','examples','templates','docs','
 const rootFiles=['package.json','package-lock.json','tsconfig.json','README.md','README.en.md','AI_OPERATING_GUIDE.md','AGENTS.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md','CONTRIBUTING.md','SECURITY.md','SOURCE-PROVENANCE.json','.gitignore','.gitattributes','start-modeling-tools.cmd'];
 const omitted=new Set(['node_modules','dist','workspace','reports','releases','public','.git','.vite','.vite-temp','backups','checkpoints','exports']);
 const names=[...rootFiles];
+// Ship rebuildable sources. Local platform binaries, notices and build caches stay out of the source archive.
+names.push(...['Cargo.toml','Cargo.lock','build.rs','LICENSE.napi-rs'].map(file=>'native/geometry/'+file));
 async function walk(relative) {
   for(const entry of await readdir(path.join(root,relative),{withFileTypes:true})) {
     if(omitted.has(entry.name))continue;
@@ -23,6 +25,7 @@ async function walk(relative) {
   }
 }
 for(const folder of roots)await walk(folder);
+await walk('native/geometry/src');
 names.sort();
 const files=[];
 const payloads=new Map();
@@ -36,6 +39,10 @@ for(const name of names) {
 }
 const manifest=Buffer.from(JSON.stringify({format:'standrig-source-release-v2',version:pkg.version,files},null,2)+'\n');
 await writeFile(path.join(root,'DISTRIBUTION-MANIFEST.json'),manifest);
+if (process.argv.includes('--manifest-only')) {
+  console.log(JSON.stringify({files:files.length,manifestOnly:true}));
+  process.exit(0);
+}
 payloads.set('DISTRIBUTION-MANIFEST.json',manifest);
 
 // ZIP32 writer using only Node built-ins; deterministic timestamps and UTF-8 names.

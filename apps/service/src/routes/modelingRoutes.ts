@@ -1,4 +1,17 @@
+import { prepareCalibration } from "@standrig/core/fitDepth";
+import { spatialCandidates, spatialScene } from "@standrig/core/spatialCandidates";
 import { generateArtMeshKeyCandidates, modelingOperationsForArtMeshCandidates } from "@standrig/core/artMeshCandidates";
+import { geometryRequestSchema } from "@standrig/contracts/geometry";
+import { geometryBackend } from "@standrig/core/nodeGeometry";
+import { dynamicsCandidates } from "@standrig/core/dynamicsCandidates";
+import { referenceCandidates } from "@standrig/core/referenceCandidates";
+import { handleCandidates } from "@standrig/core/geometryCandidates";
+import { extensionCandidates } from "@standrig/core/extensionCandidates";
+import { joinCandidates } from "@standrig/core/joinCandidates";
+import { surfaceProjectionCandidates } from "@standrig/core/surfaceProjection";
+import { projectionCandidates } from "@standrig/core/depthProjection";
+import { occlusionCandidate } from "@standrig/core/occlusionCandidates";
+import { swayCandidates } from "@standrig/core/swayCandidates";
 import { artMeshGenerationProfiles, artMeshProfileCandidates } from "@standrig/core/artMeshPresets";
 import { runArtPathQa, type ArtPathQaRequest } from "@standrig/core/artPathQa";
 import { applyArtPathTransactionOperations, type ArtPathTransactionOperation } from "@standrig/core/artPathTransaction";
@@ -47,6 +60,38 @@ export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
         }
     };
     server.middlewares.use("/api/modeling/audit", sendModelingAudit);
+    server.middlewares.use("/api/modeling/geometry-candidates", async (req, res) => {
+        try {
+            if (req.method !== "POST") return sendJson(res, 405, {ok:false,error:"POST required"});
+            const parsed=geometryRequestSchema.safeParse(parseJsonObject(await readBody(req)));
+            if (!parsed.success) return sendJson(res,400,{ok:false,error:"Invalid geometry request",issues:parsed.error.issues.slice(0,5)});
+            const {proposal,expectedRevision,candidateId}=parsed.data;
+            const current=await readRigFile(rigPath), revision=fullRigRevision(current);
+            if (candidateId && !expectedRevision) return sendJson(res,400,{ok:false,error:"Request operations with expectedRevision"});
+            if (expectedRevision && expectedRevision!==revision) return sendJson(res,409,{ok:false,error:"Stale geometry revision",revision});
+            if (proposal.mode==="spatial" && proposal.calibrate?.searchOnly) {
+                if(candidateId)throw Error("Search returns projections only");
+                const scene=await spatialScene(current,publicDir,proposal);
+                const {batch}=await prepareCalibration(scene,proposal,publicDir);
+                return sendJson(res,200,{ok:true,readOnly:true,revision,search:batch,candidates:[]});
+            }
+            const report=proposal.mode==="handles" ? {candidates:handleCandidates(current,proposal,geometryBackend.measure)}
+                : proposal.mode==="spatial" ? await spatialCandidates(current,publicDir,proposal,geometryBackend.measure)
+                : proposal.mode==="reference" ? await referenceCandidates(current,publicDir,proposal,geometryBackend)
+                : proposal.mode==="dynamics" ? dynamicsCandidates(current,proposal,geometryBackend.measure)
+                : proposal.mode==="extension" ? await extensionCandidates(current,publicDir,proposal,geometryBackend.measure)
+                : proposal.mode==="join" ? await joinCandidates(current,publicDir,proposal,geometryBackend.measure)
+                : proposal.mode==="occlusion" ? {candidates:[occlusionCandidate(current,proposal)]}
+                : proposal.mode==="sway" ? swayCandidates(current,proposal,geometryBackend.measure)
+                : proposal.surface ? await surfaceProjectionCandidates(current,publicDir,proposal,geometryBackend.measure)
+                : projectionCandidates(current,proposal,geometryBackend.measure);
+            const selected=candidateId ? report.candidates.find(c=>c.id===candidateId) : undefined;
+            if (candidateId && !selected) return sendJson(res,400,{ok:false,error:"Unknown geometry candidate"});
+            const candidates=report.candidates.map(({operations,...item})=>({...item,operationCount:operations.length}));
+            sendJson(res,200,{ok:true,revision,readOnly:true,requiresVisualCheck:true,
+                ...report,backend:geometryBackend.active,...("backend" in report ? {referenceBackend:report.backend} : {}),candidates,...(selected?.pass ? {operations:selected.operations} : {})});
+        } catch (error) { sendJson(res,400,{ok:false,error:String(error)}); }
+    });
     server.middlewares.use("/api/modeling/symmetry-artmesh-candidates", async (req, res) => {
         try {
             if (req.method !== "GET") {

@@ -7,7 +7,7 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function parseMotion(value: unknown): MotionClip {
     object(value, ['format', 'version', 'name', 'duration', 'tracks']);
     if (value.format !== 'standrig-motion' || value.version !== 1)
-        throw Error('unsupported motion format/version; Live2D conversion is not installed');
+        throw Error('unsupported motion format/version, expected standrig-motion v1');
     if (typeof value.name !== 'string' || !value.name.trim() || value.name.length > 160 || !finite(value.duration) || value.duration <= 0 || value.duration > 3600)
         throw Error('invalid motion name/duration');
     if (!Array.isArray(value.tracks) || !value.tracks.length || value.tracks.length > 256)
@@ -118,7 +118,7 @@ export interface MotionImportIssue {
 export interface MotionImportContext {
     parameterMap: Readonly<Record<string, string>>;
 }
-/** Future motion3 adapter converts to this representation; it must report every unsupported/lossy feature. */
+/** Importers must report any unsupported features or data loss. */
 export interface MotionImporter {
     readonly format: string;
     convert(source: unknown, context: MotionImportContext): {

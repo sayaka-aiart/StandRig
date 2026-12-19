@@ -1,3 +1,4 @@
+import {applyTone,sampleTone} from "./toneMap.js";
 import { readFile, realpath } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { decodeTexturePng, MAX_DECODED_TEXTURE_BYTES } from "./serverPng.js";
@@ -12,13 +13,12 @@ import { resolveArtMesh, type ResolvedArtMesh } from "./artMesh.js";
 import { readRigArtPaths, resolveArtPath } from "./artPath.js";
 import { applySkinningToVertices } from "./skinning.js";
 import { applyPartGlueStitchOffset, hasGlueStitches, glueStitchRestScale, projectArtMeshVertex, resolveGlueStitchOffsets, type GlueVertexOffset } from "./glueVertex.js";
-import { prepareRigBindingOrder } from "./bindingPreparation.js";
 import { expandTriangleForCoverage } from "./triangleCoverage.js";
 import { resolvePartClip, sameResolvedPartClip } from "./mask.js";
 import { modelingPosePresetsForRig } from "./modeling.js";
 import { isReferenceSheetSet, referenceSheetColumns, referenceSheetPresetsForRig, type ReferenceSheetSet } from "./reference.js";
 import { clampParameterValue, facePitchUpSign, normalizeParameterKey, parameterDefinitionsForRig, poseFromLegacyParameters, previewParameterValuesForRig } from "./parameters.js";
-import { createBlankRgba, decodePng, encodePng, type RgbaImage } from "./png.js";
+import { createBlankRgba, encodePng, type RgbaImage } from "./png.js";
 import { applyTintChannel, parseTintColor } from "./tint.js";
 import { applyContourShade } from "./contourShade.js";
 import { applyAlphaReveal } from "./alphaReveal.js";
@@ -28,6 +28,8 @@ import { applyBlendColorsToRgba, blendColorsCacheKey, resolvePartBlendColors, ty
 import type { AssetDefinition, ParameterValues, RigDocument, RigPart, RigPartTint, RigSharedWarpField, Transform2D, RigBlendMode } from "./types.js";
 
 export interface ScreenshotOptions {
+  /** Stage-space crop for internal connection QA. Never accepted from a URL. */
+  stageRect?: { x: number; y: number; width: number; height: number };
   width: number;
   height: number;
   fitPadding: number;
@@ -61,7 +63,9 @@ export interface ScreenshotResult {
   supersample: number;
 }
 
+export type RenderAssets = Map<string, DecodedAsset>;
 interface DecodedAsset {
+  externalDigest?: string;
   image: RgbaImage;
   asset: AssetDefinition;
 }
@@ -126,17 +130,25 @@ export function screenshotOptionsFromUrl(rig: RigDocument, url: URL): Screenshot
 }
 
 export async function renderRigScreenshot(rig: RigDocument, publicDir: string, options: ScreenshotOptions): Promise<ScreenshotResult> {
-  const supersample = clampInteger(options.supersample ?? 1, 1, 2);
-  if (supersample > 1) {
-    const highResolution = await renderRigScreenshotBase(rig, publicDir, { ...options, width: options.width * supersample, height: options.height * supersample, fitPadding: options.fitPadding * supersample, supersample: 1 });
-    const downsampled = downsampleRgbaImage(decodePng(highResolution.png), options.width, options.height);
-    return { ...highResolution, png: encodePng(downsampled), width: downsampled.width, height: downsampled.height, supersample };
-  }
-  return renderRigScreenshotBase(rig, publicDir, { ...options, supersample: 1 });
+  const { image, ...metadata } = await renderRigPixels(rig, publicDir, options);
+  return { ...metadata, png: encodePng(image) };
 }
 
-async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, options: ScreenshotOptions): Promise<ScreenshotResult> {
-  prepareRigBindingOrder(rig);
+type PixelResult = Omit<ScreenshotResult, "png"> & {image: RgbaImage};
+/** Numeric QA consumes RGBA directly. Only the screenshot boundary needs a PNG. */
+export async function renderRigPixels(rig: RigDocument, publicDir: string, options: ScreenshotOptions, snapshot?: RenderAssets): Promise<PixelResult> {
+  const assets = snapshot ?? await loadRenderAssets(rig, publicDir, options.forceParts);
+  const supersample = clampInteger(options.supersample ?? 1, 1, 2);
+  if (supersample > 1) {
+    const highResolution = await renderRigScreenshotBase(rig, assets, { ...options, width: options.width * supersample, height: options.height * supersample, fitPadding: options.fitPadding * supersample, supersample: 1 });
+    const downsampled = downsampleRgbaImage(highResolution.image, options.width, options.height);
+    return { ...highResolution, image: downsampled, width: downsampled.width, height: downsampled.height, supersample };
+  }
+  return renderRigScreenshotBase(rig, assets, { ...options, supersample: 1 });
+}
+
+/** Keep the bytes used for the cache key and all rendered poses in the same snapshot. */
+export async function loadRenderAssets(rig: RigDocument, publicDir: string, forceParts = false): Promise<RenderAssets> {
   // Hidden costume/expression folders in large PSDs must not evict every live texture on each pose.
   // Opacity is intentionally not pruned: parameter keys and ignore-opacity masks can reveal it.
   const byId = new Map(rig.parts.map(part=>[part.id,part]));
@@ -145,16 +157,19 @@ async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, opti
     seen.add(part.id);const parent=part.parentId?byId.get(part.parentId):undefined;
     return !parent||visible(parent,seen);
   };
-  const needed = new Set(rig.parts.filter(part=>options.forceParts||visible(part)).map(part=>part.assetId));
+  const needed = new Set(rig.parts.filter(part=>forceParts||visible(part)).map(part=>part.assetId));
   for(const part of rig.parts)if(part.clip?.maskOpacity==='ignore')for(const id of [part.clip.maskPartId,...(part.clip.maskPartIds??[])])needed.add(id?byId.get(id)?.assetId:undefined);
-  for(const part of rig.parts)if(part.rasterMaskPartId&&(options.forceParts||visible(part)))needed.add(byId.get(part.rasterMaskPartId)?.assetId);
-  const assets = await loadAssets(rig.assets.filter(asset=>needed.has(asset.id)), publicDir);
+  for(const part of rig.parts)if(part.rasterMaskPartId&&(forceParts||visible(part)))needed.add(byId.get(part.rasterMaskPartId)?.assetId);
+  return loadAssets(rig.assets.filter(asset=>needed.has(asset.id)), publicDir);
+}
+
+async function renderRigScreenshotBase(rig: RigDocument, assets: RenderAssets, options: ScreenshotOptions): Promise<PixelResult> {
   const presets = screenshotPresets(rig, options.values, options.set);
 
   if (options.set === "single") {
     const image = renderRigToImage(rig, assets, options.values, options);
     return {
-      png: encodePng(image),
+      image,
       width: image.width,
       height: image.height,
       parameters: options.values,
@@ -174,7 +189,7 @@ async function renderRigScreenshotBase(rig: RigDocument, publicDir: string, opti
 
   const sheet = renderContactSheet(rig, assets, presets, options);
   return {
-    png: encodePng(sheet),
+    image: sheet,
     width: sheet.width,
     height: sheet.height,
     parameters: options.values,
@@ -281,7 +296,7 @@ function renderRigToImage(
   const availableWidth = Math.max(1, options.width - options.fitPadding * 2);
   const availableHeight = Math.max(1, options.height - options.fitPadding * 2);
   const detailRegion = detailRegionForRig(rig, options.detail);
-  const detailRect = detailRegion.rect;
+  const detailRect = options.stageRect ?? detailRegion.rect;
   const explicitPartIds = options.partIds.length ? new Set(options.partIds) : undefined;
   const focusedPartIds = !explicitPartIds && options.focusParts && detailRegion.partIds.length ? new Set(detailRegion.partIds) : undefined;
   const allowedPartIds = explicitPartIds ?? focusedPartIds;
@@ -370,7 +385,8 @@ function renderRigToImage(
     }
     const pitchUp = part.contourShade?.pitchParameter === "ParamAngleY" ? facePitchUpSign(rig) : -1;
     const coloredImage = ignoreVisualAlpha ? geometry.sourceImage : applyContourShade(geometry.sourceImage, part.contourShade, effectiveValues, pitchUp);
-    const sourceImage = applyAlphaReveal(coloredImage, part.alphaReveal, effectiveValues);
+    const revealed = applyAlphaReveal(coloredImage, part.alphaReveal, effectiveValues);
+    const sourceImage=ignoreVisualAlpha?revealed:applyTone(revealed,sampleTone(part.blendColors,effectiveValues));
     const warp = geometry.warp;
     const blendMode: PartBlendMode = ignoreVisualAlpha ? "normal" : modeOverride ?? part.blendMode ?? 'normal';
     const opacity = ignoreVisualAlpha ? 1 : Math.min(1, state.opacity * opacityScale);
@@ -448,11 +464,13 @@ async function loadAssets(assets: AssetDefinition[], publicDir: string): Promise
     try {
       const external = asset.src.startsWith("data:") ? undefined : await readAssetBytes(asset, publicDir);
       const cacheKey = external ? createHash("sha256").update(external).digest("hex") : asset.src;
+      const externalDigest = external ? cacheKey : undefined;
+      if (externalDigest && asset.sha256 && externalDigest !== asset.sha256) throw Error("External PNG checksum mismatch");
       const cachedImage = DECODED_ASSET_CACHE.get(cacheKey);
       if (cachedImage) {
         DECODED_ASSET_CACHE.delete(cacheKey);
         DECODED_ASSET_CACHE.set(cacheKey,cachedImage);
-        decoded.set(asset.id, { asset, image: cachedImage });
+        decoded.set(asset.id, { asset, image: cachedImage, externalDigest });
         continue;
       }
       const bytes = external ?? await readAssetBytes(asset, publicDir);
@@ -465,7 +483,7 @@ async function loadAssets(assets: AssetDefinition[], publicDir: string): Promise
         decodedAssetBytes -= DECODED_ASSET_CACHE.get(oldestKey)!.data.byteLength;
         DECODED_ASSET_CACHE.delete(oldestKey);
       }
-      decoded.set(asset.id, { asset, image });
+      decoded.set(asset.id, { asset, image, externalDigest });
     } catch (error) {
       throw new Error(`Cannot render PNG asset ${asset.id}: ${String(error)}`);
     }
@@ -536,7 +554,9 @@ function drawArtMeshTriangle(
     [b, c] = [c, b];
     area = -area;
   }
-  const coverage = expandTriangleForCoverage([a, b, c]);
+  // A shared edge must contribute only once to a fading mesh. Pixel-centre
+  // rasterization already has an exact top-left ownership rule.
+  const coverage = opacity < 1 ? [a, b, c] : expandTriangleForCoverage([a, b, c]);
   const minX = clampInteger(Math.floor(Math.min(...coverage.map((point) => point.x))) - 1, 0, target.width);
   const maxX = clampInteger(Math.ceil(Math.max(...coverage.map((point) => point.x))) + 1, 0, target.width);
   const minY = clampInteger(Math.floor(Math.min(...coverage.map((point) => point.y))) - 1, 0, target.height);

@@ -7,7 +7,7 @@ import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import os from 'node:os';import path from 'node:path';
 import {executeModelingOperation} from '@standrig/core/modelingOps';
 import {defaultWarpDeformer,resolveDeformerWarp} from '@standrig/core/warp';
-import {evaluateDeformers} from '@standrig/core/evaluator';
+import {evaluateDeformers,evaluateRigParts,identityMatrix} from '@standrig/core/evaluator';
 import {sampleBinding} from '@standrig/core/bindings';
 import {normalizeSharedWarpField,resizeSharedWarpField} from '@standrig/core/sharedWarp';
 import {createLocalService} from '../apps/service/dist/service.js';
@@ -85,4 +85,25 @@ test('HTTP/MCP Warp keyform transaction saves and restores both surfaces under Q
   const stored=JSON.parse(await readFile(path.join(dir,'public/rig.json'),'utf8'));assert.ok(stored.deformers[0].warp.pins[0].bindings.length);assert.ok(stored.deformers[0].sharedWarp.controlPoints[0].bindings.length);
   const restored=await call('/api/modeling/transaction',{kind:'restore',checkpointId:saved.data.rollbackCheckpoint.id,expectedRevision:saved.data.revisionAfter,commit:true});assert.equal(restored.status,200,JSON.stringify(restored));assert.equal(restored.data.revisionAfter,input.expectedRevision);
  }finally{await client?.close();await transport?.close();await service?.close();assert.equal(path.dirname(dir),os.tmpdir());assert.ok(path.basename(dir).startsWith('standrig-warp-key-'));await rm(dir,{recursive:true,force:true});}
+});
+
+test("part warp composes bend, taper and pins with existing deformer warp without mutation",()=>{
+ const {rig,d}=fixture(false);
+ const body=rig.parts.find(p=>p.id==="body");
+ d.warp.bendX=2;
+ body.warp={...defaultWarpDeformer(),enabled:true,bendX:3,pins:[
+   {...d.warp.pins[0],id:"local",bindings:[{parameter:"ParamAngleX",property:"offsetY",additive:true,
+    keys:[{input:0,value:0},{input:30,value:5}]}]}
+ ]};
+ body.bindings=[{parameter:"ParamAngleX",property:"warp.taperX",additive:true,keys:[{input:0,value:0},{input:30,value:0.2}]}];
+ const before=structuredClone(rig);
+ const resolved=x=>evaluateRigParts(rig,{ParamAngleX:x},identityMatrix()).get(body.id).warp;
+ assert.equal(resolved(0).bendX,5);
+ assert.equal(resolved(30).taperX,0.2);
+ assert.equal(resolved(30).pins.find(p=>p.id==="local").offsetY,8);
+ assert.equal(resolved(30).pins.find(p=>p.id==="a").offsetY,3);
+ assert.deepEqual(rig,before);
+ body.warp.enabled=false;
+ assert.equal(resolved(30).bendX,2);
+ assert.equal(resolved(30).pins.length,1);
 });

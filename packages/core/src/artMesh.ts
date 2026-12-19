@@ -260,7 +260,7 @@ function resolveArtMeshInternal(part: RigPart, width: number, height: number, va
     if (binding.composition === "surface") continue;
     applyOffsets(offsets, sampleArtMeshBinding(binding, values[binding.parameter] ?? 0), binding.additive);
   }
-  // Apply 2D correction only after the legacy 1D stage. The sampler returns an
+  // Apply grid corrections only after the legacy 1D stage. The sampler returns an
   // empty map when its enclosing cell lacks any corner, leaving the 1D pose intact.
   for (const binding of mesh.multiBindings ?? []) {
     if (binding.composition === "surface") continue;
@@ -332,6 +332,7 @@ function validateArtMesh(mesh: RigArtMesh | undefined): mesh is RigArtMesh {
   }
   for (const binding of mesh.multiBindings ?? []) {
     if (binding?.composition !== undefined && binding.composition !== "surface") return false;
+    if (binding?.layerId !== undefined && (typeof binding.layerId !== "string" || !binding.layerId.trim())) return false;
     if (!binding || !validGridParameters(binding.parameters) || !Array.isArray(binding.keyforms)) return false;
     for (const keyform of binding.keyforms) {
       if (!keyform || !keyform.inputs || binding.parameters.some(parameter => !finite(keyform.inputs[parameter])) || !Array.isArray(keyform.offsets)) return false;

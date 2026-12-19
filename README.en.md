@@ -22,11 +22,14 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Feature | Included in StandRig |
 | --- | --- |
 | Artwork import | Image layers, positions, hierarchy and other supported properties from a parts-separated PSD |
+| 3D head fitting | [Fit a head to layered artwork](docs/HEAD-XY.md), select which hair layers to include, and compare the projected head with 25 editable 2D poses covering ±40° yaw and ±30° pitch. Reuse [shape settings](templates/head-xy.head.json) across drawings while fitting each face separately. |
 | Modeling | Edit, dry-run, run numeric QA, commit and restore through MCP / HTTP APIs. AI operation requires a separate MCP-compatible client |
 | AI deformation | Six deterministic Brush effects and Blend Shapes beyond ArtMesh ([API and limits](docs/DEFORM.md)) |
+| 3D projection | [Preview 25 poses and generate mesh keys](docs/GEOMETRY.md#3d骨格を使った変形) with 3D skinning, two-bone IK, surface attachments, gaze, local lighting, strand dynamics and multi-view silhouette fitting |
 | Playback | Transparent player page, sliders and numeric parameter input, motion JSON playback and an embeddable browser runtime |
 | Audio lip sync | Estimate five speaker-calibrated vowels from recording input and play authored mouth targets; gain/gate and additional mouth delay |
 | Expressions and visemes | Register and preview expressions and A/I/U/E/O/Silence mouth presets, saved inside .srig; import/export Live2D `.exp3.json` expressions ([usage and compatibility limits](docs/FACIAL.md)) |
+| ARKit expression authoring | Add and preview all 52 parameters. Author character-specific Blend Shapes and export them with the parameters in an embedded-image .srig model ([authoring guide](docs/FACIAL.md#arkit-52項目の作成と確認)) |
 | Export | Model JSON and model JSON with embedded images; use embedded images for Connect |
 | External input | APIs accepting numeric values produced by other tools; no camera tracking included |
 | OBS player page | A page usable as a Browser Source in a separately running OBS installation; no OBS control or Spout2 sender included |
@@ -40,6 +43,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Feature | Provided by Connect |
 | --- | --- |
 | Camera tracking | Head, eyelids, gaze and mouth tracking, adjustment and calibration. Optional upper-body tracking estimates body motion from shoulders/hips |
+| Perfect Sync | Receive iFacialMocap over UDP and VBridger face output over VMC. Edit custom VMC output mappings in Connect or through its local HTTP API ([setup](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md#perfect-sync-tracking)) |
 | Standalone Windows playback | Load embedded-image model JSON and render without running StandRig or a browser |
 | Motion and idle | StandRig motion playback, breathing, sway and smooth random micro-movement |
 | External parameter API | Local HTTP discovery, temporary overrides and clear; call Connect directly without running StandRig |
@@ -57,7 +61,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | Temporary operations from StandRig | Set and clear transient Cubism parameter values |
 | Independent Bridge API | The Bridge also exposes its own HTTP / Python API; its scope differs from StandRig's adapter |
 
-StandRig's Bridge adapter does not provide persistent editing, automatic synchronization or model conversion. StandRig itself does not create, convert or play cmo3/moc3 files. See [Bridge scope and setup](docs/CUBISM-BRIDGE.md).
+StandRig can read editor information and set or clear temporary parameter overrides. See [Bridge scope and setup](docs/CUBISM-BRIDGE.md).
 
 ## Quick start
 
@@ -146,7 +150,7 @@ MCP alone cannot paint new reference images or save arbitrary files. Use the AI 
 
 Load the sample model, choose `examples/sample.standrig-motion.json` using **「モーションJSONを選択」**, then click **「モーション再生」**. The UI supports pause, stop, seek, speed, loop and JSON export. AI clients use `standrig_motion`.
 
-Only native StandRig motion JSON is supported today. Live2D `.motion3.json` import is **not implemented**. A separate importer interface allows a future converter to use the same playback engine. See [motion format and API](docs/MOTION.md).
+The player accepts StandRig motion JSON. See [motion format and API](docs/MOTION.md).
 
 ## Save, restore and share models
 
@@ -218,7 +222,7 @@ npm start -- --bridge-session-file "$env:LOCALAPPDATA\StandRigCubismBridge\http-
 
 Use the UI's **Cubism Bridge** button to check status, or MCP tools `standrig_bridge_status`, `standrig_bridge_read`, and `standrig_bridge_pose`. Credentials stay in the service; never share or commit the session file. Restart StandRig after restarting the Bridge to reload its new credentials.
 
-The connection requires an idle Bridge with API 1.1.0. Persistent Cubism editing through StandRig, automatic synchronization, model conversion and motion import are not implemented. See the [connection guide and API examples](docs/CUBISM-BRIDGE.md).
+The connection requires an idle Bridge with API 1.1.0. See the [connection guide and API examples](docs/CUBISM-BRIDGE.md).
 
 ## Troubleshooting
 

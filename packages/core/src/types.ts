@@ -251,6 +251,8 @@ export interface RigArtMeshBinding {
 }
 
 export interface RigArtMeshMultiBinding {
+  /** Separate additive corrections from the original authored grid on the same axes. */
+  layerId?: string;
   parameters: MultiBindingParameters;
   /** Apply this rest-mesh surface to the already resolved expression/physics
    * position. Omitted retains legacy per-vertex offset addition. Surface stages
@@ -434,7 +436,7 @@ export interface RigContourShade {
   maxYaw: number;
   maxPitch: number;
   /** Optional cheek-shaped side plane; omitted retains the original edge band. */
-  profile?: "cheek";
+  profile?: "cheek" | "neck";
   /** Fade the far cheek's ink toward adjacent skin, without changing coverage. */
   farContourFade?: number;
   /** Soften the near cheek ink into its shaded side plane, retaining the chin tip. */
@@ -513,6 +515,8 @@ export interface RigDrawOrderBinding {
 export type RigRgb = [number, number, number];
 
 export interface RigBlendColorKeyform {
+  /** 32 x 32 signed UV lighting samples, hex bytes biased by 128. */
+  toneMap?:string;
   inputs: Record<string, number>;
   multiply?: RigRgb;
   screen?: RigRgb;
@@ -567,6 +571,54 @@ export interface PhysicsSegment {
   delay: number;
   damping: number;
 }
+/** Shoulder capsules are in local units (rest length = 1, tip down).
+ * A parameter may move a capsule in this frame with the upper body. */
+export interface StrandCapsule {
+  a: RigVector2;
+  b: RigVector2;
+  radius: number;
+  motion?: {parameter:string; dx:number; dy:number};
+}
+export interface StrandPoint3 { x:number; y:number; z:number }
+export interface DistanceBox {
+  center:StrandPoint3;
+  half:StrandPoint3;
+  round:number;
+}
+export interface StrandSample {
+  parameter:string;
+  at:number;
+  component:"bend"|"depth"|"twist";
+}
+export interface SpatialStrand {
+  outputs?:StrandSample[];
+  bend?:number;
+  twist?:number;
+  inertia?:number;
+  boxes?:DistanceBox[];
+  selfCollision?:boolean;
+  contactGroup?:{id:string;origin:StrandPoint3};
+  depthTravel:number;
+  /** Optional second input, in normalized drive per parameter unit. */
+  depthInput?:{parameter:string;scale:number};
+  viewYaw?:number;
+  cameraDistance?:number;
+  colliders?:{
+    a:StrandPoint3; b:StrandPoint3; radius:number;
+    attachment?:{parameter:string;pivot:StrandPoint3;degreesPerUnit:StrandPoint3};
+  }[];
+}
+export interface StrandConstraints {
+  spatial?:SpatialStrand;
+  segments: number;
+  travel: number;
+  compliance: number;
+  shapeCompliance: number;
+  tipMass: number;
+  radius: number;
+  obstacles?: StrandCapsule[];
+  coupling?: {group:string; strength:number};
+}
 export interface PhysicsChain {
   id: string;
   name: string;
@@ -583,6 +635,7 @@ export interface PhysicsChain {
   targetDeformerIds?: string[];
   parameterOutput?: PhysicsParameterOutput;
   segments?: PhysicsSegment[];
+  xpbd?: StrandConstraints;
 }
 
 export interface RigPhysics {

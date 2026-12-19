@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
@@ -20,6 +20,21 @@ test('revisions use SHA-256 across the full model document',()=>{
  assert.equal(fullRigRevision(sample),'rig-sha256-'+createHash('sha256').update(JSON.stringify(sample)).digest('hex'));
  for(const change of [r=>r.name+=' changed',r=>r.assets[0].src+='x',r=>r.parts[0].visible=!r.parts[0].visible]){const rig=structuredClone(sample);change(rig);assert.notEqual(fullRigRevision(rig),fullRigRevision(sample));}
 });
+
+test('ordinary operations reject a replaced content-addressed PNG before save',()=>harness(async(call,dir)=>{
+ const initial=(await call('/api/context')).data.context.revision;
+ const saved=await call('/api/modeling/transaction','POST',{kind:'import',rig:sample,qa,expectedRevision:initial,commit:true});
+ const model=(await call('/api/rig?includeAssets=1')).data;
+ const head=model.assets.find(a=>a.id==='head');
+ await writeFile(path.join(dir,'public',head.src),Buffer.from(sample.assets.find(a=>a.id==='body').src.split(',')[1],'base64'));
+ const before=await files(dir);
+ for(const commit of [false,true]){
+   const r=await call('/api/modeling/transaction','POST',{expectedRevision:saved.data.revisionAfter,operations:[move],qa,commit});
+   assert.equal(r.status,commit?422:200);
+   assert.ok(r.data.validation.issues.some(i=>i.code==='invalid-png-asset'&&i.message.includes('checksum')));
+ }
+ assert.deepEqual(await files(dir),before);
+}));
 
 test('an invalid texture fails dry-run and commit without replacing a working model',()=>harness(async(call,dir)=>{
  const initial=(await call('/api/context')).data.context.revision;
@@ -125,10 +140,10 @@ test('legacy writes need an explicit server-side opt-in',()=>harness(async(call)
  assert.equal((await call('/api/rig','POST',sample)).status,200);
 },{allowLegacyWrites:true}));
 
-test('all 36 operation variants are strict, including nested payloads',()=>{
+test('all 39 operation variants are strict, including nested payloads',()=>{
  const schema=z.toJSONSchema(operationSchema);
  const variants=schema.properties.action.oneOf;
- assert.equal(variants.length,36);
+ assert.equal(variants.length,39);
  function fixture(s){if(Array.isArray(s.type))return fixture({...s,type:s.type[0]});if('const'in s)return s.const;if(s.anyOf)return fixture(s.anyOf[0]);if(s.type==='string')return 'fixture';if(s.type==='number'||s.type==='integer'){const v=Math.max(s.minimum??0,s.exclusiveMinimum!==undefined?s.exclusiveMinimum+1:-Infinity);return s.type==='integer'?Math.ceil(v):v;}if(s.type==='boolean')return false;if(s.type==='null')return null;if(s.type==='array')return s.prefixItems?s.prefixItems.map(fixture):[];if(s.type==='object')return Object.fromEntries((s.required??[]).map(k=>[k,fixture(s.properties[k])]));return {};}
  function unknowns(s,value){if(value===null||typeof value!=='object')return;if(s.anyOf){unknowns(s.anyOf.find(v=>v.const===value||v.type===typeof value)||s.anyOf[0],value);return;}if(s.type==='object'&&s.additionalProperties===false){value.__unknown=true;}}
  for(const variant of variants){
@@ -152,4 +167,14 @@ test('discriminator selects the action and reports its invalid field directly',(
  assert.equal(invalid.success,false);
  assert.deepEqual(invalid.error.issues.map(i=>({code:i.code,path:i.path})),[{code:'invalid_type',path:['action','columns']}]);
  assert.equal(actionSchema.safeParse({type:'warp-create',divisionX:'five'}).success,false);
+});
+
+test("generated tracks accept two axes and validate the variadic parameter suffix",()=>{
+  for(const type of ["part-draw-order","part-blend-colors"]){
+    const payload=parameters=>type==="part-draw-order"
+      ?{type,drawOrder:1,binding:{parameters,keyforms:[]}}
+      :{type,colors:{parameters,keyforms:[]}};
+    for(const axes of [["x","y"],["x","y","z","w"]])assert.ok(actionSchema.safeParse(payload(axes)).success);
+    assert.equal(actionSchema.safeParse(payload(["x","y",4])).success,false);
+  }
 });

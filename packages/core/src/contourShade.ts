@@ -10,7 +10,7 @@ export function validateContourShade(shade: RigContourShade): boolean {
     && Number.isFinite(shade.width) && shade.width > 0 && shade.width <= 0.5
     && Number.isFinite(shade.strength) && shade.strength >= 0 && shade.strength <= 1
     && Number.isFinite(shade.axisStrength) && shade.axisStrength >= 0 && shade.axisStrength <= 1
-    && (shade.profile === undefined || shade.profile === "cheek")
+    && (shade.profile === undefined || shade.profile === "cheek" || shade.profile === "neck")
     && (shade.farContourFade === undefined || (Number.isFinite(shade.farContourFade) && shade.farContourFade >= 0 && shade.farContourFade <= 1))
     && (shade.nearContourFade === undefined || (Number.isFinite(shade.nearContourFade) && shade.nearContourFade >= 0 && shade.nearContourFade <= 1))
     && (shade.upContourFade === undefined || (Number.isFinite(shade.upContourFade) && shade.upContourFade >= 0 && shade.upContourFade <= 1))
@@ -38,11 +38,18 @@ export class ContourShadeProcessor {
   private jawInk?: Float32Array;
   private jawShadow?: Float32Array;
   private jawSkin?: Float32Array;
+  private neckTop?: Int32Array;
   constructor(private source: RgbaImage, private shade: RigContourShade) {
     this.left = new Float32Array(source.width * source.height);
     this.right = new Float32Array(this.left.length);
     this.color = [1, 3, 5].map(i => parseInt(shade.color.slice(i, i + 2), 16) / 255);
     this.lastImage = source;
+    if (shade.profile === "neck") {
+      this.neckTop=new Int32Array(source.width).fill(source.height);
+      for(let x=0;x<source.width;x++) for(let y=0;y<source.height;y++){
+        if(source.data[(y*source.width+x)*4+3]>=16){this.neckTop[x]=y;break;}
+      }
+    }
     if (shade.profile === "cheek") {
       this.volumeLeft = [-1, 0, 1].map(() => new Float32Array(this.left.length));
       this.volumeRight = [-1, 0, 1].map(() => new Float32Array(this.left.length));
@@ -160,7 +167,8 @@ export class ContourShadeProcessor {
     if (upFade > 0 || upShadow > 0) this.prepareJaw();
     const strength = this.shade.strength * smooth(Math.abs(yaw) / this.shade.maxYaw)
       * (this.shade.axisStrength + (1 - this.shade.axisStrength) * smooth(Math.abs(pitch) / this.shade.maxPitch));
-    if (strength <= 0 && fade <= 0 && nearFade <= 0 && upFade <= 0 && upShadow <= 0) return this.source;
+    const down=this.neckTop ? smooth(pitch/this.shade.maxPitch)*this.shade.strength : 0;
+    if (down<=0 && strength <= 0 && fade <= 0 && nearFade <= 0 && upFade <= 0 && upShadow <= 0) return this.source;
     const pitchWeight = Math.min(1, Math.abs(pitch) / this.shade.maxPitch);
     const key = `${yaw < 0}:${strength}:${fade}:${nearFade}:${upFade}:${upShadow}:${this.shade.profile ? pitch : 0}`;
     if (key === this.lastKey) return this.lastImage;
@@ -175,7 +183,15 @@ export class ContourShadeProcessor {
       const i = p * 4;
       if (!data[i + 3]) continue;
       const weight = volume ? volume[1][p] * (1 - pitchWeight) + volume[pitch < 0 ? 0 : 2][p] * pitchWeight : weights[p];
-      const a = weight * strength;
+      let a = weight * strength;
+      if (this.neckTop) {
+        const x=p%this.source.width, y=Math.floor(p/this.source.width);
+        const lateral=(x+.5)/this.source.width-.5;
+        const center=.14*Math.max(-1,Math.min(1,yaw/this.shade.maxYaw));
+        const fall=Math.max(0,y-this.neckTop[x])/Math.max(1,.22*this.source.height);
+        const shadow=Math.exp(-fall*fall-12*(lateral-center)**2);
+        a=1-(1-.35*a)*(1-shadow*Math.max(down,.65*strength));
+      }
       const ink = fade * (fadeWeights?.[p] ?? 0);
       const nearInk = nearFade * (nearFadeWeights?.[p] ?? 0);
       const jawInk = upFade * (this.jawInk?.[p] ?? 0);

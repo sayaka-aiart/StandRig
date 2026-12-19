@@ -1,15 +1,19 @@
 import type { DeformBrush, ExtendedBlendShape } from './deformTypes.js';
 import type { FacialPresets } from './facialTypes.js';
+import type { RigDrawOrderBinding, RigPartBlendColors, StrandConstraints } from "./types.js";
 import type { BindingProperty,ParameterCurve,ParameterDefinition,ParameterInterpolation,RigAlphaReveal,RigArtMeshPreset,RigArtMeshQuality,RigArtMeshTopology,RigArtMeshVertexOffset,RigBlendMode,RigClip,RigContourShade,RigDeformer,RigPartRole,RigPartTint,RigRotationDeformerMetadata,RigSymmetryContract,RigSymmetryLink,TransformProperty,WarpPinBindingProperty } from "./types.js";
 
 /** Authoritative action definitions. Registry keys must equal their type literals. */
 export interface ModelingActionRegistry {
+  "strand-constraints": { type: "strand-constraints"; chainId: string; constraints: StrandConstraints | null };
+  "artwork-extend": { type: "artwork-extend"; sourceAssetId: string; pixelHash: string; edge: "top" | "bottom" | "left" | "right"; start: number; lengths: number[] };
   "facial-presets-set": { type: "facial-presets-set"; presets: FacialPresets | null };
   "blend-shape-set": { type: "blend-shape-set"; shape: ExtendedBlendShape };
   "deform-brush": { type: "deform-brush"; brush: DeformBrush };
   "transform": { type: "transform"; property: TransformProperty; operator: "add" | "set" | "multiply"; value: number };
   "part-visibility": { type: "part-visibility"; visible: boolean };
-  "part-draw-order": { type: "part-draw-order"; drawOrder: number };
+  "part-blend-colors": { type: "part-blend-colors"; colors: RigPartBlendColors | null };
+  "part-draw-order": { type: "part-draw-order"; drawOrder: number; binding?: RigDrawOrderBinding | null };
   "part-blend-mode": { type: "part-blend-mode"; mode: RigBlendMode };
   "part-tint": { type: "part-tint"; tint: RigPartTint | null };
   "part-contour-shade": { type: "part-contour-shade"; shade: RigContourShade | null };
@@ -26,7 +30,7 @@ export interface ModelingActionRegistry {
   "deformer-transform": { type: "deformer-transform"; deformerId: string; property: TransformProperty; operator: "set" | "add" | "multiply"; value: number };
   "artmesh-offset": { type: "artmesh-offset"; x: number; y: number; uv?: { minU: number; maxU: number; minV: number; maxV: number } };
   "artmesh-binding-key": { type: "artmesh-binding-key"; parameter: string; input: number; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve };
-  "artmesh-multi-key": { type: "artmesh-multi-key"; parameters: [string, string]; inputs: Record<string, number>; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve };
+  "artmesh-multi-key": { type: "artmesh-multi-key"; parameters: [string, string] | [string, string, string]; layerId?: string; inputs: Record<string, number>; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve };
   "artmesh-blend-shape": { type: "artmesh-blend-shape"; id: string; parameter: string; neutralInput: number; targetInput: number; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve };
   "artmesh-mirror-key": { type: "artmesh-mirror-key"; parameter: string; sourceInput: number; targetInput: number; axisU?: number; tolerance?: number; protectVertexIds?: string[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve };
   "artmesh-generate": { type: "artmesh-generate"; preset: RigArtMeshPreset; topology?: RigArtMeshTopology; columns: number; rows: number; alphaThreshold?: number; quality?: RigArtMeshQuality };

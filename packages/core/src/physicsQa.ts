@@ -20,7 +20,8 @@ export function runPhysicsTemporalQa(rig: RigDocument, frames = 120, dt = 1 / 60
   let structuralMotion = 0;
   let changedOutputs = 0;
   const seenOutputs = new Map<string, number>();
-  const enabledChains = (rig.physics?.chains ?? []).filter((chain) => chain.enabled).length;
+  const enabledChains = rig.physics?.enabled ? (rig.physics.chains??[]).filter(c=>c.enabled).length +
+    (rig.physics.pendulum?.settings??[]).filter(s=>s.enabled!==false && s.outputs.some(o=>o.weight>0)).length : 0;
   const canEvaluateStructure = rig.parts.every((part) => Boolean(part.transform && part.kind));
   const baseline = canEvaluateStructure ? evaluateRigParts(rig, values, identityMatrix()) : undefined;
   for (let frame = 0; frame < safeFrames; frame += 1) {
@@ -75,6 +76,13 @@ function sourceDrivenValues(rig: RigDocument): ParameterValues {
     for (const source of chain.sourceParameters ?? []) {
       const parameter = rig.parameters?.find((entry) => entry.id === source.parameter);
       values[source.parameter] = parameter?.max ?? 1;
+    }
+  }
+  for(const setting of rig.physics?.pendulum?.settings??[]) {
+    if(setting.enabled===false)continue;
+    for(const input of setting.inputs??[]) if(input.weight>0) {
+      const p=rig.parameters?.find(p=>p.id===input.parameter);
+      if(p) values[p.id]=p.max===p.default?p.min:p.max;
     }
   }
   return values;

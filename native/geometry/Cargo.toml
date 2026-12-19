@@ -1,0 +1,16 @@
+[package]
+name = "standrig-geometry"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi6", "dyn-symbols"] }
+napi-derive = { version = "3", default-features = false, features = ["type-def"] }
+
+[build-dependencies]
+napi-build = "2"

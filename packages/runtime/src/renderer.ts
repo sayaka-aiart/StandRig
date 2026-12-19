@@ -1,3 +1,4 @@
+import {sampleTone,SIDE as LIGHT_SIZE} from "@standrig/core/toneMap";
 import { buildWebGLPartGeometry } from "./webglGeometry.js";
 import { prepareLivePhysicsStep } from "./physicsStepping.js";
 import { evaluateRigParts, resolveRigFrame, invertMatrix, multiplyMatrices, applyPhysicsParameterOffsets, resolvePhysicsFrame as resolveRuntimePhysicsFrame, scaleMatrix, transformMatrixPoint, translateMatrix, type EvaluatedPartState, type Matrix2D, type PhysicsValue } from "@standrig/core/evaluator";
@@ -130,6 +131,8 @@ function clampViewPan(pan: number, size: number): number {
 }
 
 export interface RenderOptions {
+  /** Fixed stage window for registered comparisons, as in the server renderer. */
+  stageRect?: { x: number; y: number; width: number; height: number };
   transparent?: boolean;
   showBounds?: boolean;
   fitPadding?: number;
@@ -160,11 +163,13 @@ export class RigRuntime {
   private tintedImages = new Map<string, HTMLCanvasElement>();
   private blendColoredImages = new Map<string, { source: HTMLImageElement; key: string; canvas: HTMLCanvasElement }>();
   private revealImages = new Map<string, { source: CanvasImageSource; key: string; processor: AlphaRevealProcessor; canvas: HTMLCanvasElement; last?: RgbaImage }>();
+  private localLights=new Map<string,{canvas:HTMLCanvasElement;mask:HTMLCanvasElement}>();
   private contourImages = new Map<string, { source: CanvasImageSource; key: string; processor: ContourShadeProcessor; canvas: HTMLCanvasElement; last?: RgbaImage }>();
   private alphaMasks = new Map<string, AlphaMask>();
   private physicsState = new Map<string, PhysicsValue>();
   private lastFrameTime = performance.now();
   private previousPhysicsInputs?: ParameterValues;
+  private opacityLayer?: HTMLCanvasElement;
   private clippingLayers: Array<HTMLCanvasElement | undefined> = [undefined, undefined];
   private clippingLayerAllocations = 0;
   private compositeLayers: HTMLCanvasElement[] = [];
@@ -188,7 +193,7 @@ export class RigRuntime {
   resumeClock() { this.lastFrameTime = performance.now(); this.previousPhysicsInputs = undefined; }
   resetPhysics() { this.physicsState.clear(); this.resumeClock(); }
 
-  dispose() { this.webglMeshRenderer?.dispose(); this.webglMeshRenderer = undefined; this.webglFrameRenderer?.dispose(); this.webglFrameRenderer = undefined; this.evaluationCache = undefined; }
+  dispose() { this.opacityLayer = undefined; this.webglMeshRenderer?.dispose(); this.webglMeshRenderer = undefined; this.webglFrameRenderer?.dispose(); this.webglFrameRenderer = undefined; this.evaluationCache = undefined; }
 
   async setRig(rig: RigDocument) {
     this.dispose();
@@ -199,6 +204,7 @@ export class RigRuntime {
     this.tintedImages.clear();
     this.blendColoredImages.clear();
     this.revealImages.clear();
+    this.localLights.clear();
     this.contourImages.clear();
     this.alphaMasks.clear();
     this.physicsState.clear();
@@ -935,6 +941,34 @@ export class RigRuntime {
     this.tintedImages.set(key, canvas);
     return canvas;
   }
+  private lightImage(part:RigPart,source:CanvasImageSource,width:number,height:number,params:ParameterValues){
+    const field=sampleTone(part.blendColors,params);
+    if(!field)return source;
+    let entry=this.localLights.get(part.id);
+    if(!entry){
+      const canvas=document.createElement("canvas"),mask=document.createElement("canvas");
+      mask.width=mask.height=LIGHT_SIZE;
+      entry={canvas,mask};
+      this.localLights.set(part.id,entry);
+    }
+    const {canvas,mask}=entry;
+    if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;}
+    // Match the other CPU image effects. Mixing an accelerated intermediate
+    // with the CPU mesh canvas can switch its raster path on the next pose.
+    const small=mask.getContext("2d",{willReadFrequently:true})!,ctx=canvas.getContext("2d",{willReadFrequently:true})!;
+    const pixels=small.createImageData(LIGHT_SIZE,LIGHT_SIZE);
+    for(let k=0;k<field.length;k++){
+      const y=field[k]>0?255:0;
+      pixels.data[4*k]=pixels.data[4*k+1]=pixels.data[4*k+2]=y;
+      pixels.data[4*k+3]=Math.abs(field[k]);
+    }
+    small.putImageData(pixels,0,0);
+    ctx.globalCompositeOperation="copy";
+    ctx.drawImage(source,0,0,width,height);
+    ctx.globalCompositeOperation="source-atop";
+    ctx.drawImage(mask,0,0,width,height);
+    return canvas;
+  }
   private resolveContourImage(part: RigPart, source: CanvasImageSource, width: number, height: number, params: ParameterValues): CanvasImageSource {
     if (!part.contourShade || !validateContourShade(part.contourShade)) return source;
     const yawActive = (params[part.contourShade.yawParameter] ?? 0) !== 0
@@ -1015,10 +1049,12 @@ export class RigRuntime {
     const colorKey = blendColorsCacheKey(blendColors);
     const tintedImage = this.resolveTintedImage(part.id, this.resolveBlendColoredImage(part.id, size.image, blendColors, colorKey), part.tint, colorKey);
     const coloredImage = ignoreVisualAlpha ? tintedImage : this.resolveContourImage(part, tintedImage, size.width, size.height, params);
-    const sourceImage = this.resolveRevealImage(part, coloredImage, size.width, size.height, params);
+    const revealed = this.resolveRevealImage(part, coloredImage, size.width, size.height, params);
+    const sourceImage=ignoreVisualAlpha?revealed:this.lightImage(part,revealed,size.width,size.height,params);
     const shape = this.resolvePartShape(part, partState, size, computed, params, baseMatrix, skinningTransforms, glueStitch);
     const { left, top, warp, mesh: artMesh, project, sharedGrid, stitchOffsets, hasSharedWarp } = shape;
-    const geometry=webglMeshRenderer||onBounds?buildWebGLPartGeometry(shape):undefined;
+    const flatten = ctx.globalAlpha < 1 && !!(artMesh || hasWarpEffect(warp) || hasSharedWarp);
+    const geometry=webglMeshRenderer||onBounds||flatten?buildWebGLPartGeometry(shape):undefined;
     if(onBounds&&geometry?.vertices.length){
       const xs=geometry.vertices.map(p=>p.x),ys=geometry.vertices.map(p=>p.y),x=Math.floor(Math.min(...xs))-2,y=Math.floor(Math.min(...ys))-2;
       onBounds({x,y,width:Math.ceil(Math.max(...xs))+2-x,height:Math.ceil(Math.max(...ys))+2-y});
@@ -1030,13 +1066,43 @@ export class RigRuntime {
         return;
       }
     }
-    if (artMesh) {
-      drawArtMesh(ctx, sourceImage as HTMLImageElement, left, top, size.width, size.height, artMesh, warp, project, stitchOffsets);
-    } else if (hasWarpEffect(warp) || hasSharedWarp) {
-      drawWarpedImage(ctx, sourceImage as HTMLImageElement, left, top, size.width, size.height, warp, project, sharedGrid);
-    } else {
-      ctx.drawImage(sourceImage, left, top, size.width, size.height);
-    }
+    const paint = (target: CanvasRenderingContext2D) => {
+      if (artMesh) {
+        drawArtMesh(target, sourceImage as HTMLImageElement, left, top, size.width, size.height, artMesh, warp, project, stitchOffsets);
+      } else if (hasWarpEffect(warp) || hasSharedWarp) {
+        drawWarpedImage(target, sourceImage as HTMLImageElement, left, top, size.width, size.height, warp, project, sharedGrid);
+      } else {
+        target.drawImage(sourceImage, left, top, size.width, size.height);
+      }
+    };
+    if (flatten && geometry) {
+      // Canvas clips overlap slightly to hide antialiasing seams. Blend the
+      // finished part once so its opacity doesn't build up along every edge.
+      let x=ctx.canvas.width,y=ctx.canvas.height,right=0,bottom=0;
+      for(const p of geometry.vertices){
+        x=Math.min(x,p.x); y=Math.min(y,p.y);
+        right=Math.max(right,p.x); bottom=Math.max(bottom,p.y);
+      }
+      x=Math.max(0,Math.floor(x)-2); y=Math.max(0,Math.floor(y)-2);
+      const w=Math.min(ctx.canvas.width,Math.ceil(right)+2)-x;
+      const h=Math.min(ctx.canvas.height,Math.ceil(bottom)+2)-y;
+      if(w>0 && h>0){
+        const layer=this.opacityLayer??=document.createElement("canvas");
+        if(layer.width<w)layer.width=w;
+        if(layer.height<h)layer.height=h;
+        const scratch=layer.getContext("2d")!;
+        scratch.setTransform(1,0,0,1,0,0);
+        scratch.clearRect(0,0,w,h);
+        const m=partState.matrix;
+        scratch.setTransform(m.a,m.b,m.c,m.d,m.e-x,m.f-y);
+        scratch.imageSmoothingEnabled=ctx.imageSmoothingEnabled;
+        paint(scratch);
+        ctx.save();
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.drawImage(layer,0,0,w,h,x,y,w,h);
+        ctx.restore();
+      }
+    }else paint(ctx);
     drawArtPathsCanvas(ctx, part, params, size.width, size.height, left, top, warp, project);
     ctx.restore();
   }
@@ -1084,7 +1150,7 @@ export class RigRuntime {
     const supportedTint = (part: RigPart) => !part.tint || (part.tint.mode !== "multiply" && part.tint.mode !== "screen") || !/^#[0-9a-fA-F]{6}$/.test(part.tint.color) || !Number.isFinite(part.tint.opacity) || part.tint.opacity <= 0;
     const value = !hasLayerCompositing(this.rig) && this.rig.parts.every((part) => part.kind !== "image" || (
       (part.blendMode === undefined || part.blendMode === "normal" || part.blendMode === "multiply" || part.blendMode === "screen" || part.blendMode === "additive")
-      && supportedTint(part) && !part.contourShade && !part.alphaReveal && readRigArtPaths(part).length === 0
+      && supportedTint(part) && !part.blendColors?.keyforms?.some(k=>k.toneMap) && !part.contourShade && !part.alphaReveal && readRigArtPaths(part).length === 0
     ));
     this.webglFrameEligible = { source: this.rig.parts, value };
     return value;
@@ -1606,15 +1672,17 @@ export class RigRuntime {
     const canvasZoom = Number(canvas.dataset.codexPreviewZoom ?? Number.NaN);
     const requestedZoom = options.zoom ?? canvasZoom;
     const zoom = Number.isFinite(requestedZoom) ? Math.min(5, Math.max(0.5, requestedZoom)) : 1;
-    const fittedScale = Math.max(MIN_SCALE, scale * zoom);
+    const crop = options.stageRect;
+    if (crop && (!(crop.width > 0 && crop.height > 0) || ![crop.x, crop.y, crop.width, crop.height].every(Number.isFinite))) throw Error("Invalid stage rectangle");
+    const fittedScale = Math.max(MIN_SCALE, crop ? Math.min(availableWidth / crop.width, availableHeight / crop.height) : scale * zoom);
     const canvasPanX = Number(canvas.dataset.codexPreviewPanX ?? Number.NaN);
     const canvasPanY = Number(canvas.dataset.codexPreviewPanY ?? Number.NaN);
     const requestedPanX = options.panX ?? canvasPanX;
     const requestedPanY = options.panY ?? canvasPanY;
     const panX = clampViewPan(requestedPanX, cssWidth);
     const panY = clampViewPan(requestedPanY, cssHeight);
-    const offsetX = (cssWidth - this.rig.stage.width * fittedScale) / 2 + panX;
-    const offsetY = (cssHeight - this.rig.stage.height * fittedScale) / 2 + panY;
+    const offsetX = crop ? cssWidth / 2 - (crop.x + crop.width / 2) * fittedScale : (cssWidth - this.rig.stage.width * fittedScale) / 2 + panX;
+    const offsetY = crop ? cssHeight / 2 - (crop.y + crop.height / 2) * fittedScale : (cssHeight - this.rig.stage.height * fittedScale) / 2 + panY;
 
     const cssBaseMatrix = multiplyMatrices(translateMatrix(offsetX, offsetY), scaleMatrix(fittedScale, fittedScale));
     const pixelBaseMatrix = multiplyMatrices(scaleMatrix(dpr, dpr), cssBaseMatrix);

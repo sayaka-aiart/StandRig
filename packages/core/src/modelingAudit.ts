@@ -1,4 +1,4 @@
-import { partParameterTrackUses } from "./drawOrder.js";
+import { downstreamParameters, partUsesPhysicsParameter } from "./physicsTargets.js";
 import { summarizeRig, validateRig } from "./inspect.js";
 import { analyzeParameterDistribution, type ParameterDistributionAudit } from "./parameterDistribution.js";
 import { mouthOpenParameterForRig, recommendedParameterIdsForRig } from "./parameters.js";
@@ -193,9 +193,16 @@ export function auditModelingRig(rig: RigDocument): ModelingAuditResult {
       addIssue({ id: `physics-segment-limit-${chain.id}`, severity: "warning", category: "physics", title: "Physics chain has too many stages", detail: `${chain.id} has ${chain.segments.length} stages; runtime evaluates at most eight.`, recommendation: "Reduce the chain to eight stages or fewer." });
     }
   }
-  const physicsOutputParameters = new Set(physicsChains.flatMap((chain) => chain.parameterOutput ? [chain.parameterOutput.parameter] : []));
-  for (const parameter of physicsOutputParameters) {
-    if (countBindingsForParameter(parts, deformers, parameter) === 0 && !(rig.glue??[]).some(g=>(g.blendShapes??[]).some(s=>s.parameter===parameter))) {
+  const settings=rig.physics?.pendulum?.settings??[];
+  const physicsOutputParameters = new Map<string,number>();
+  for(const chain of physicsChains) if(chain.parameterOutput) physicsOutputParameters.set(chain.parameterOutput.parameter,0);
+  settings.forEach((setting,index)=>{
+    if(setting.enabled!==false) for(const output of setting.outputs??[]) if(output.weight>0) physicsOutputParameters.set(output.parameter,index+1);
+  });
+  for (const [parameter,start] of physicsOutputParameters) {
+    const downstream=downstreamParameters(settings,parameter,start);
+    if (downstream.size && ![...downstream].some(id=>countBindingsForParameter(parts,deformers,id) ||
+        (rig.glue??[]).some(g=>g.enabled && g.status==="active" && (g.blendShapes??[]).some(s=>s.parameter===id)))) {
       addIssue({ id: `physics-output-unbound-${parameter}`, severity: "info", category: "physics", title: "Physics output has no model binding", detail: `${parameter} receives physics output but has no part, deformer, ArtMesh, or warp-pin binding.`, recommendation: `During model freeze, add ${parameter} keys only to tail/cloth meshes; do not bind it to structural roots.`, parameterIds: [parameter] });
     }
   }
@@ -622,14 +629,7 @@ function findDeformer(deformers: RigDeformer[], id: string, keywords: readonly s
 }
 
 function countBindingsForParameter(parts: RigPart[], deformers: RigDeformer[], parameter: string): number {
-  const partBindings = parts.filter((part) =>
-    (part.bindings??[]).some(b=>b.parameter===parameter) || (part.multiBindings??[]).some(b=>b.parameters.includes(parameter)) ||
-    (part.blendShapes??[]).some(s=>s.parameter===parameter) ||
-    (part.affineBindings??[]).some(b=>b.parameters.includes(parameter)) ||
-    partParameterTrackUses(part, parameter) ||
-    (part.artMesh?.enabled!==false && ((part.artMesh?.bindings??[]).some(b=>b.parameter===parameter) || (part.artMesh?.multiBindings??[]).some(b=>b.parameters.includes(parameter)) || (part.artMesh?.blendShapes??[]).some(s=>s.parameter===parameter))) ||
-    (part.artPaths??[]).some(p=>p.enabled!==false && ((p.bindings??[]).some(b=>b.parameter===parameter) || (p.blendShapes??[]).some(s=>s.parameter===parameter) || p.points.some(point=>(point.bindings??[]).some(b=>b.parameter===parameter))))
-  ).length;
+  const partBindings = parts.filter(part=>partUsesPhysicsParameter(part, parameter)).length;
   const deformerBindings = deformers.filter((deformer) => (deformer.bindings??[]).some(b=>b.parameter===parameter) || (deformer.multiBindings??[]).some(b=>b.parameters.includes(parameter)) || (deformer.blendShapes??[]).some(s=>s.parameter===parameter)).length;
   const pinBindings = countWarpPinBindingsForParameter(deformers, parameter);
   return partBindings + deformerBindings + pinBindings;

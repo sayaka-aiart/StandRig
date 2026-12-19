@@ -6,6 +6,18 @@ TypeScript action types and Zod schemas are derived from the same registry. HTTP
 
 Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional. Target is `{partIds?: string[], roles?: RigPartRole[], deformerIds?: string[]}`. Confirm IDs from this model. Some actions require matching target and action IDs. `facial-presets-set` is rig-wide and requires `target:{}`; see docs/FACIAL.md for the catalog type.
 
+## strand-constraints
+
+```ts
+{ type: "strand-constraints"; chainId: string; constraints: StrandConstraints | null }
+```
+
+## artwork-extend
+
+```ts
+{ type: "artwork-extend"; sourceAssetId: string; pixelHash: string; edge: "top" | "bottom" | "left" | "right"; start: number; lengths: number[] }
+```
+
 ## facial-presets-set
 
 ```ts
@@ -36,10 +48,16 @@ Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional.
 { type: "part-visibility"; visible: boolean }
 ```
 
+## part-blend-colors
+
+```ts
+{ type: "part-blend-colors"; colors: RigPartBlendColors | null }
+```
+
 ## part-draw-order
 
 ```ts
-{ type: "part-draw-order"; drawOrder: number }
+{ type: "part-draw-order"; drawOrder: number; binding?: RigDrawOrderBinding | null }
 ```
 
 ## part-blend-mode
@@ -141,7 +159,7 @@ Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional.
 ## artmesh-multi-key
 
 ```ts
-{ type: "artmesh-multi-key"; parameters: [string, string]; inputs: Record<string, number>; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve }
+{ type: "artmesh-multi-key"; parameters: [string, string] | [string, string, string]; layerId?: string; inputs: Record<string, number>; offsets: RigArtMeshVertexOffset[]; additive?: boolean; interpolation?: ParameterInterpolation; curve?: ParameterCurve }
 ```
 
 ## artmesh-blend-shape

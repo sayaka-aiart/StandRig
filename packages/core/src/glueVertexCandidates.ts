@@ -8,9 +8,9 @@ import type { ParameterValues, RigDocument, RigGlueVertexPair, RigPart } from ".
 /**
  * Seam pairing for vertex glue.
  *
- * Live2D authoring is "pick the two boundary vertices that should be the same point". This does the
- * same thing numerically: it evaluates both meshes at the neutral pose, keeps only vertices on the
- * outer boundary of each mesh, and matches each A boundary vertex to its nearest B boundary vertex
+ * Find boundary vertices that should share a position along the seam.
+ * Evaluate both meshes at the neutral pose, keep only vertices on the
+ * outer boundary of each mesh, and match each A boundary vertex to its nearest B boundary vertex
  * inside a distance budget. Matching happens once at neutral, so the pairing describes the intended
  * seam rather than whatever the current pose happens to look like.
  */

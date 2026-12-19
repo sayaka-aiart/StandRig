@@ -196,7 +196,7 @@ export function hasWarpEffect(warp: RigWarpDeformer | undefined): warp is RigWar
 }
 
 export function resolveDeformerWarp(
-  deformer: RigDeformer,
+  deformer: Pick<RigDeformer, "id" | "kind" | "warp" | "bindings" | "multiBindings" | "blendShapes">,
   values: ParameterValues,
   sampleBinding: (binding: ParameterBinding | RigWarpPinBinding, input: number) => number
 ): ResolvedWarpDeformer | undefined {

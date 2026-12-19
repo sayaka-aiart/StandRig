@@ -132,7 +132,7 @@ export function modelingTechniqueGuideForRig(rig: RigDocument): CodexModelingQua
     {
       id: "pose-closeup-cycle",
       title: "Pose and close-up QA cycle",
-      live2dTechnique: "Cubism workflows rely on checking key poses, parent-child effects, and problematic small regions repeatedly.",
+      live2dTechnique: "Review key poses, parent-child effects, and small problem areas after each change.",
       currentSupport: "supported",
       currentEvidence: "Reference sheets, detail closeups, per-pose PNG/stats reports, baseline diff, diff-overlay crops, multi-region detail-cycle remodeling queues, part-boundary diagnostics, and first-class glue candidate extraction are implemented.",
       qualityImpact: "Codex can tune more safely when it sees pose-by-pose before/after evidence instead of one full-body screenshot.",
@@ -241,7 +241,7 @@ export function modelingTechniqueGuideForRig(rig: RigDocument): CodexModelingQua
       },
       {
         step: "2. Run modeling technique audit",
-        purpose: "Ask which Live2D-style technique is missing before changing values.",
+        purpose: "Identify missing modeling techniques before changing parameter values.",
         automation: "`GET /api/modeling/techniques` or `npm run modeling:quality-plan`."
       },
       {

@@ -19,10 +19,15 @@
 | 機能 | 本体でできること |
 | --- | --- |
 | 素材の読み込み | パーツ分け済みPSDの画像レイヤー・位置・階層などを取り込む |
+| 汎用3Dヘッド | [パーツ分けした原画から頭部XYを作る](docs/HEAD-XY.md)。顔・耳から横髪まで生成範囲を選び、左右40°・上下30°の25姿勢をアートメッシュに転送。別の原画にも[立体の設定](templates/head-xy.head.json)を再利用できます |
 | モデリング | MCP / HTTP APIから編集、試行、数値QA、確定、復元。AI操作には別途MCP対応クライアントが必要 |
+| 参照画像と揺れの調整 | [画像に合わせた変形キーの候補生成と髪・服のXPBD物理](docs/GEOMETRY.md)。Rustでの特徴点探索、プレビューでのWebGL 2画像比較に対応 |
+| 3D投影 | [3D骨格とIKで変形を作る](docs/GEOMETRY.md#3d骨格を使った変形)。左右の参考画像による奥行き調整と25方向のプレビュー、顔の曲面追従、視線・瞬き、局所陰影、髪や服の3D物理に対応 |
+| 立体表現と描き足し支援 | [輪郭からの奥行き推定、遮蔽、接続部の不足範囲と補完候補](docs/GEOMETRY.md)をMCP / HTTP APIから検査。VRM不要 |
 | AI用変形 | smooth / relax / inflate / pinch / bend / contour-follow。ArtMesh以外のBlend Shapeにも対応（[APIと制限](docs/DEFORM.md)） |
 | 再生 | 透過再生ページ、スライダー・数値パラメータ入力、モーションJSON再生、ブラウザへのランタイム組み込み |
 | 表情・母音 | 表情と「あ・い・う・え・お・無音」の口形を登録・プレビューし、.srigへ保存。Live2Dの表情 `.exp3.json` と口形 `.motionsync3.json` を読み込み・書き出し（[使い方と互換範囲](docs/FACIAL.md)） |
+| ARKit表情の制作 | 「姿勢・再生」から52項目を一括追加し、個別にプレビュー。作成したBlend Shapeとパラメーターを画像込みモデル（.srig）に保存（[作成手順](docs/FACIAL.md#arkit-52項目の作成と確認)） |
 | 書き出し | モデルJSON、画像込みモデルJSON。Connectへの持ち出しには画像込みを使用 |
 | 外部入力の受信 | 外部ツールが生成した数値を受け取るAPI。カメラでの追跡処理は含まない |
 | OBS用の再生ページ | 別途起動したOBSのブラウザソースに指定できる。本体にOBS制御・Spout2送信は含まない |
@@ -36,6 +41,7 @@
 | 機能 | Connectでできること |
 | --- | --- |
 | カメラトラッキング | 顔・目・視線・口の追跡、調整、中立校正。任意の上半身追従にも対応（肩・腰からの推定） |
+| Perfect Sync | iFacialMocapのUDP入力とVBridgerのVMC表情出力を受信。VMC独自出力の割り当てを画面またはローカルHTTP APIで編集（[接続手順](https://github.com/sayaka-aiart/standrig-connect/blob/main/docs/FACIAL-API.md#perfect-syncのトラッキング)） |
 | Windowsでの単独再生 | 画像込みモデルJSONを読み込み、StandRig本体やブラウザを起動せずに描画 |
 | モーション・待機 | StandRigモーション再生、呼吸・揺れ・ランダム微動 |
 | 外部パラメータAPI | ローカルHTTPで一覧・値域取得、一時上書き、解除。Connectへ直接入力でき、本体の起動は不要 |
@@ -53,7 +59,7 @@
 | StandRigからの一時操作 | Cubismのパラメータ値を一時設定・解除 |
 | Bridge単独のAPI | Bridge自身のHTTP / Python APIも利用可能。StandRigの接続機能とは提供範囲が異なる |
 
-StandRig経由のBridge接続は、永続編集・自動同期・モデル変換を提供しません。StandRig本体はcmo3/moc3の作成・変換・再生に対応しません。[Bridge接続の範囲と設定](docs/CUBISM-BRIDGE.md)
+StandRigから操作できるのは情報の取得とパラメータの一時設定・解除です。[Bridge接続の範囲と設定](docs/CUBISM-BRIDGE.md)
 
 ## 最初に試す
 
@@ -148,7 +154,7 @@ MCPだけでは参照画像の新規作画や任意ファイルの保存はで�
 
 サンプルを読み込み、画面の「モーションJSONを選択」で `examples/sample.standrig-motion.json` を選び、「モーション再生」を押してください。一時停止・停止・再生位置・速度・ループ・JSON書き出しを操作できます。AIからは `standrig_motion` を使います。
 
-現在対応するのは独自のStandRigモーションJSONです。Live2Dの `.motion3.json` はまだ読み込めません。将来の変換器を接続するため、ファイル変換と共通の再生処理を分離しています。形式とAPIは [モーション仕様](docs/MOTION.md) を参照してください。
+再生するファイルはStandRigモーションJSON形式です。各項目とAPIの使い方は[モーション仕様](docs/MOTION.md)を参照してください。
 
 ## 保存・復元・受け渡し
 
@@ -221,7 +227,7 @@ npm start -- --bridge-session-file "$env:LOCALAPPDATA\StandRigCubismBridge\http-
 
 UIの「Cubism Bridge」で接続状態を確認できます。MCPには `standrig_bridge_status`、`standrig_bridge_read`、`standrig_bridge_pose` を追加しています。認証情報はサーバー内で扱い、セッションファイルは共有・コミットしないでください。Bridge再起動後はStandRigサービスも再起動してください。
 
-この接続はAPI 1.1.0のBridgeが待機中の場合に利用できます。StandRigからのCubism永続編集、自動同期、モデル変換、モーション読込は未対応です。[対応範囲とAPI例](docs/CUBISM-BRIDGE.md)を参照してください。
+この接続はAPI 1.1.0のBridgeが待機中の場合に利用できます。[対応範囲とAPI例](docs/CUBISM-BRIDGE.md)を参照してください。
 
 ## 困ったとき
 

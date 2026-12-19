@@ -39,5 +39,13 @@ test('physics output allows eyes, brows, mesh-only face contour and face-feature
  for(const role of ['neck','torso','mouth']){p.role=role;assert.equal(target().allowed,false,role);assert.equal(auditPhysicsSafety(rig).pass,false,role);}
  p.role='face';p.bindings=[...(p.bindings??[]),{parameter:'PhysEye',property:'x',keys:[{input:0,value:0},{input:1,value:3}]}];
  assert.equal(auditPhysicsSafety(rig).pass,false,'rigid transform on face stays blocked');
- p.bindings=[];p.role='eye-left';p.roleStatus='suggested';assert.equal(target().allowed,false);
+ p.bindings=[];
+ const other=rig.parts.find(part=>part.kind==='image'&&part.id!==p.id);
+ rig.glue=[{id:'g',name:'cheek',partAId:p.id,partBId:other.id,enabled:true,status:'active',mode:'stitch',
+   strength:.5,weightA:.5,weightB:.5,priority:0,vertexPairs:[{a:'v-1-1',b:'v-0-0'}],
+   blendShapes:[{kind:'glue',glueId:'g',parameter:'PhysEye',strength:.5}]}];
+ assert.equal(target().allowed,false,'an output shared with active glue is not mesh-only');
+ rig.glue[0].enabled=false;
+ assert.equal(target().allowed,true,'inactive glue does not drive the face');
+ p.role='eye-left';p.roleStatus='suggested';assert.equal(target().allowed,false);
 });

@@ -1,3 +1,6 @@
+import {spatialPreview} from "./spatialPreview";
+import { faceBounds } from "./head/focus";
+import { referenceComparison } from './referenceComparison';
 import { PoseInput } from './poseInput';
 import { createParameterControls } from './parameterControls';
 import { missingARKitOperations } from './arkitParameters';
@@ -20,7 +23,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <main><section class="stage-panel"><div class="stage-heading"><h2 id="model-name">読み込み中…</h2><button id="reload">再読み込み</button></div><div class="motion-controls"><label>描画 <select id="renderer" aria-label="描画方式"><option value="canvas">標準</option><option value="webgl">GPU（試験版）</option></select></label><span id="renderer-status" role="status"></span><label>動作デモ <select id="demo-mode" aria-label="動作デモの種類"><option value="showcase-active">Showcase — Fast &amp; Wide</option><option value="mouse-expression">Mouse + Expressions</option></select></label><button id="demo" aria-pressed="false" disabled>デモを開始</button><p id="demo-status" role="status">モデルを読み込んでください。</p></div><div class="canvas-wrap"><canvas width="800" height="900" aria-label="モデルプレビュー"></canvas><div id="empty"><b>素材から、動くモデルへ。</b><p>パーツ分け済みPSDを読み込んで始めます。</p></div></div><p class="caption">動作デモはこの画面と「再生画面」に反映されます。パラメータ操作はモデルの保存内容を変更しません。</p></section>
 <aside><section><h2>Cubism Bridge</h2><p>設定方法: docs/CUBISM-BRIDGE.md</p><button id="bridge-check">接続状態を確認</button><pre id="bridge-status" role="status">未確認</pre></section><section><h2>素材を読み込む</h2><p>対応素材：パーツ分け済みPSD。読み込み前のモデルは自動でチェックポイントに保存します。</p><label class="file-label">PSDを選択<input id="files" type="file" accept=".psd"></label><p id="selection">ファイル未選択</p><button id="import" class="primary" disabled>PSDを読み込む</button><button id="export">モデルJSONを書き出す</button><button id="export-portable">画像込みモデルを書き出す（.srig）</button><p>別アプリへの持ち出しには「画像込み」を使用します。保存済みのモデルとパーツ画像を1ファイルにまとめます。PSDは不要です。</p><button id="sample">サンプルを試す</button></section>
 <section><h2>AIへ渡す入口</h2><code id="api-url"></code><p>MCP接続の設定は <b>docs/MCP.md</b>、操作手順は <b>AI_OPERATING_GUIDE.md</b> を参照してください。</p><button id="qa">数値QAを実行</button><pre id="status" role="status" aria-live="polite">起動中…</pre></section>
-<section><div class="stage-heading"><h2>姿勢・再生</h2><button id="reset">初期値</button></div><button id="play">再生</button> <button id="pause">一時停止</button><div id="params"></div></section><section id="motion-panel"><h2>モーション</h2><p>StandRigモーションJSONを読み込みます。Live2D形式の変換は今後対応予定です。</p><label class="file-label">モーションJSONを選択<input id="motion-file" type="file" accept=".json"></label><p id="motion-status" role="status">未読込</p><button id="motion-play" disabled>モーション再生</button><button id="motion-pause" disabled>モーション一時停止</button><button id="motion-stop" disabled>モーション停止</button><label>再生位置 <input id="motion-time" aria-label="モーション再生位置" type="range" min="0" max="1" step="0.01" value="0" disabled></label><label>速度 <input id="motion-speed" aria-label="モーション速度" type="number" min="0.1" max="4" step="0.1" value="1" disabled></label><label><input id="motion-loop" type="checkbox" disabled>ループ</label><button id="motion-export" disabled>モーションJSONを書き出す</button></section></aside></main>`;
+<section><div class="stage-heading"><h2>姿勢・再生</h2><button id="reset">初期値</button></div><button id="play">再生</button> <button id="pause">一時停止</button><div id="params"></div></section><section id="motion-panel"><h2>モーション</h2><p>StandRigモーションJSONを読み込みます。</p><label class="file-label">モーションJSONを選択<input id="motion-file" type="file" accept=".json"></label><p id="motion-status" role="status">未読込</p><button id="motion-play" disabled>モーション再生</button><button id="motion-pause" disabled>モーション一時停止</button><button id="motion-stop" disabled>モーション停止</button><label>再生位置 <input id="motion-time" aria-label="モーション再生位置" type="range" min="0" max="1" step="0.01" value="0" disabled></label><label>速度 <input id="motion-speed" aria-label="モーション速度" type="number" min="0.1" max="4" step="0.1" value="1" disabled></label><label><input id="motion-loop" type="checkbox" disabled>ループ</label><button id="motion-export" disabled>モーションJSONを書き出す</button></section></aside></main>`;
 const canvas = document.querySelector('canvas')!;
 const status = document.querySelector<HTMLPreElement>('#status')!;
 const filesInput = document.querySelector<HTMLInputElement>('#files')!;
@@ -35,20 +38,44 @@ const qaButton = document.querySelector<HTMLButtonElement>('#qa')!;
 let rig: RigDocument;
 let runtime: StandRigPlayer;
 const previewZoomControls = document.createElement('div');
+const headTool = document.createElement('a');
+headTool.href = '/head.html';
+headTool.className = 'badge';
+headTool.target = '_blank';
+headTool.rel = 'noopener';
+headTool.textContent = '汎用3Dヘッドで頭部XYを作る ↗';
+document.querySelector('#player-link')!.before(headTool);
 previewZoomControls.className = 'preview-zoom';
 previewZoomControls.setAttribute('role', 'group');
 previewZoomControls.setAttribute('aria-label', 'プレビューの表示倍率');
 previewZoomControls.innerHTML = `
   <p id="preview-view-hint" hidden>ホイールでズーム<span id="preview-pan-hint" hidden> ・ ドラッグで移動</span></p>
   <div class="preview-zoom-buttons">
+    <button type="button" id="preview-head" hidden>顔を拡大</button>
     <button type="button" id="preview-zoom-out" aria-label="プレビューを縮小" disabled>−</button>
     <button type="button" id="preview-zoom-reset" title="全体表示に戻す" disabled>100%</button>
     <button type="button" id="preview-zoom-in" aria-label="プレビューを拡大" disabled>+</button>
   </div>
 `;
 canvas.parentElement!.after(previewZoomControls);
+const updateSpatialPreview=spatialPreview(previewZoomControls);
+const resetComparison=referenceComparison(canvas,previewZoomControls);
 const previewZoomOut = document.querySelector<HTMLButtonElement>('#preview-zoom-out')!;
 const previewZoomReset = document.querySelector<HTMLButtonElement>('#preview-zoom-reset')!;
+const previewHead = document.querySelector<HTMLButtonElement>('#preview-head')!;
+let headBounds: ReturnType<typeof faceBounds>;
+function focusHead() {
+  if (!headBounds) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  const scale = Math.min((width - 36) / rig.stage.width, (height - 36) / rig.stage.height);
+  if (!(scale > 0)) return;
+  const target = Math.min(width * .67 / headBounds.width, height * .72 / headBounds.height);
+  const zoom = clampPreviewZoom(Math.max(100, Math.round(100 * target / scale)));
+  previewPanX = (rig.stage.width / 2 - headBounds.x) * scale * zoom / 100;
+  previewPanY = (rig.stage.height / 2 - headBounds.y) * scale * zoom / 100;
+  setPreviewZoom(zoom);
+}
+previewHead.onclick = focusHead;
 const previewZoomIn = document.querySelector<HTMLButtonElement>('#preview-zoom-in')!;
 const previewViewHint = document.querySelector<HTMLElement>('#preview-view-hint')!;
 const previewPanHint = document.querySelector<HTMLElement>('#preview-pan-hint')!;
@@ -299,12 +326,18 @@ function reload() {
     const version = latest?.modelVersion ?? -1;
     const session = latest?.sessionId;
     rig = await fetchRigDocument(); values = previewParameterValuesForRig(rig);
+    headTool.href = rig.assets.length ? '/head.html?model=current' : '/head.html';
     endPreviewDrag();
     runtime?.dispose();
+    resetComparison();
+    updateSpatialPreview(rig);
     runtime = new StandRigPlayer(canvas, rig);
     applyPreviewView();
     applyRenderer();
     await runtime.load();
+    try { headBounds = faceBounds(rig); } catch { headBounds = undefined; }
+    previewHead.hidden = !headBounds;
+    if (new URLSearchParams(location.search).get('focus') === 'head') focusHead();
     updatePreviewZoom();
     modelVersion = version;
     sessionId = session; physicsEpoch = undefined;

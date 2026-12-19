@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createRectArtMesh} from '@standrig/core/artMesh';
 import {DEFAULT_TRANSFORM} from '@standrig/core/types';
 import {encodePng,decodePng} from '@standrig/core/png';
 import {renderRigScreenshot,screenshotOptionsFromUrl} from '@standrig/core/serverRenderer';
@@ -16,6 +17,15 @@ async function centerPixel(rig,values){
  const shot=decodePng((await renderRigScreenshot(rig,'.',{...options,values:{...options.values,...values}})).png);
  const index=(32*shot.width+32)*4;return [...shot.data.slice(index,index+4)];
 }
+
+test('a fading mesh paints its shared edges exactly once',async()=>{
+ const eye=part('eye','image',1,{artMesh:createRectArtMesh(4,4,{preset:'eye',columns:4,rows:4})});
+ eye.transform.opacity=.5;
+ const rig=rigOf([eye],[solid('image',[55,80,120,255])]);
+ const options=screenshotOptionsFromUrl(rig,new URL('http://localhost/api/screenshot?width=64&height=64&padding=0&physics=0'));
+ const shot=decodePng((await renderRigScreenshot(rig,'.',{...options,transparent:true,supersample:1})).png);
+ for(let y=18;y<46;y++)for(let x=18;x<46;x++)assert.equal(shot.data[4*(y*shot.width+x)+3],128);
+});
 
 test('keyed draw order interpolates linearly and truncates on request',()=>{
  const binding={parameters:['Toggle'],keyforms:[{inputs:{Toggle:0},value:400},{inputs:{Toggle:1},value:600}]};

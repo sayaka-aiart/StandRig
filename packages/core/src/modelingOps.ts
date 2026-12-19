@@ -1,3 +1,6 @@
+import { blendColorIssues } from "./blendColors.js";
+import { independentSamples,validStrandChain } from "./strandPhysics.js";
+import { prepareExtension, validateExtension, type SourceArtwork } from "./artworkExtension.js";
 import { MAX_CLIP_MASK_PARTS } from "./mask.js";
 import { matchesPartTarget as matchesTarget, type ModelingOperationTarget } from "./modelingTarget.js";
 export type { ModelingOperationTarget } from "./modelingTarget.js";
@@ -7,6 +10,8 @@ import { validateAlphaReveal } from "./alphaReveal.js";
 import { createAlphaContourArtMesh,createRectArtMesh } from "./artMesh.js";
 import type { ArtMeshAlphaSampler } from "./artMeshAsset.js";
 import { validateContourShade } from "./contourShade.js";
+import { drawOrderBindingIssues } from "./drawOrder.js";
+import { parameterDefinitionsForRig } from "./parameters.js";
 import type { ModelingOperationAction } from "./operationRegistry.js";
 import { validatePartTint } from "./tint.js";
 import type { ParameterCurve,ParameterInterpolation,RigArtMeshBinding,RigArtMeshVertexOffset,RigDocument,RigPartRole,RigSymmetryContract,RigSymmetryLink } from "./types.js";
@@ -187,12 +192,36 @@ function applyInterpolationOptions(binding: InterpolationOptions, options: Inter
   }
 }
 
-export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler> } = {}): ModelingOperationResult {
+export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler>; artwork?: ReadonlyMap<string, SourceArtwork> } = {}): ModelingOperationResult {
   validateOperation(operation);
+  if (operation.action.type === "part-blend-colors" && operation.action.colors!==null) {
+    const issues=blendColorIssues(operation.action.colors,new Set(parameterDefinitionsForRig(rig).map(p=>p.id)));
+    if(operation.action.colors===undefined || issues.length)throw Error("Invalid color track: "+issues.join(", "));
+  }
+  if (operation.action.type === "part-draw-order" && operation.action.binding != null) {
+    const issues = drawOrderBindingIssues(operation.action.binding, new Set(parameterDefinitionsForRig(rig).map(p => p.id)));
+    if (issues.length) throw Error("Invalid draw-order track: " + issues.join(", "));
+  }
   const dryRun = options.dryRun === true;
 
   const result: ModelingOperationResult = { operationId: operation.id, dryRun, matchedPartIds: [], changes: [], skipped: [] };
   if (operation.enabled === false) return result;
+  if(operation.action.type==="strand-constraints"){
+    const {chainId,constraints}=operation.action;
+    const chain=rig.physics?.chains.find(c=>c.id===chainId);
+    if(!chain)throw Error("Unknown physics chain");
+    if(constraints!==null && (!validStrandChain({...chain,xpbd:constraints},new Set(rig.parameters.map(p=>p.id))) || !independentSamples(rig,{...chain,xpbd:constraints})))
+      throw Error("Invalid strand configuration");
+    result.matchedPartIds.push("rig");
+    if(JSON.stringify(chain.xpbd)!==JSON.stringify(constraints??undefined)){
+      result.changes.push({partId:"rig",path:"physics.chains."+chainId+".xpbd",before:chain.xpbd,after:constraints});
+      if(!dryRun){
+        if(constraints===null)delete chain.xpbd;
+        else chain.xpbd=structuredClone(constraints);
+      }
+    }
+    return result;
+  }
   if(operation.action.type==='facial-presets-set') {
     if(Object.values(operation.target).some(v=>Array.isArray(v)&&v.length))throw Error('facial-presets-set is rig-wide; target must be empty');
     const next=operation.action.presets===null?undefined:parseFacialPresets(operation.action.presets,rig);
@@ -246,7 +275,27 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
         part.roleStatus = "confirmed";
         part.roleConfidence = 1;
       }
+    } else if (operation.action.type === "part-blend-colors") {
+      const before=part.blendColors,after=operation.action.colors??undefined;
+      if(JSON.stringify(before)!==JSON.stringify(after)){
+        result.changes.push({partId:part.id,path:"blendColors",before,after});
+        if(!dryRun){
+          if(after)part.blendColors=structuredClone(after);
+          else delete part.blendColors;
+        }
+      }
     } else if (operation.action.type === "part-draw-order") {
+      if (operation.action.binding !== undefined) {
+        const before = part.drawOrderBinding;
+        const after = operation.action.binding ?? undefined;
+        if (JSON.stringify(before) !== JSON.stringify(after)) {
+          result.changes.push({partId:part.id,path:"drawOrderBinding",before,after});
+          if (!dryRun) {
+            if (after) part.drawOrderBinding = structuredClone(after);
+            else delete part.drawOrderBinding;
+          }
+        }
+      }
       const before = part.drawOrder;
       const after = operation.action.drawOrder;
       if (before === after) continue;
@@ -260,6 +309,14 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
       if (!dryRun) {
         if (after === "normal") delete part.blendMode;
         else part.blendMode = after;
+      }
+    } else if (operation.action.type === "artwork-extend") {
+      const action=operation.action;
+      const replacement=prepareExtension(rig,part,action,options.artwork?.get(action.sourceAssetId));
+      result.changes.push({partId:part.id,path:"assetId",before:part.assetId,after:replacement.asset.id});
+      if(!dryRun){
+        rig.assets.push(replacement.asset);
+        Object.assign(part,replacement.part);
       }
     } else if (operation.action.type === "part-visibility") {
       const before = part.visible !== false;
@@ -489,22 +546,28 @@ function executeArtMeshMultiKey(part: RigDocument["parts"][number], action: Extr
   const offsets = normalizeArtMeshKeyOffsets(mesh, action.offsets, result, part.id);
   if (!offsets) return;
   mesh.multiBindings ??= [];
-  let binding = mesh.multiBindings.find((entry) => entry.parameters.length === 2 && entry.parameters[0] === action.parameters[0] && entry.parameters[1] === action.parameters[1]);
+  let binding = mesh.multiBindings.find(entry=>entry.layerId===action.layerId &&
+    entry.parameters.length===action.parameters.length && entry.parameters.every((p,i)=>p===action.parameters[i]));
   if (!binding) {
-    binding = { parameters: action.parameters, additive: action.additive ?? true, interpolation: action.interpolation ?? "smoothstep", curve: action.curve, keyforms: [] };
+    binding = { parameters: action.parameters, ...(action.layerId ? {layerId:action.layerId} : {}), additive: action.additive ?? true, interpolation: action.interpolation ?? "smoothstep", curve: action.curve, keyforms: [] };
     mesh.multiBindings.push(binding);
   }
   applyInterpolationOptions(binding, action);
-  const existing = binding.keyforms.find((keyform) => Math.abs((keyform.inputs[action.parameters[0]] ?? 0) - action.inputs[action.parameters[0]]) < 0.0001 && Math.abs((keyform.inputs[action.parameters[1]] ?? 0) - action.inputs[action.parameters[1]]) < 0.0001);
+  const existing = binding.keyforms.find(key=>action.parameters.every(p=>Math.abs(key.inputs[p]-action.inputs[p])<0.0001));
   const beforeCount = existing?.offsets?.length ?? 0;
   if (!existing || JSON.stringify(existing.offsets) !== JSON.stringify(offsets)) {
-    result.changes.push({ partId: part.id, path: "artMesh.multiBindings." + action.parameters.join("x") + "(" + action.inputs[action.parameters[0]] + "," + action.inputs[action.parameters[1]] + ")", before: beforeCount, after: offsets.length });
+    result.changes.push({ partId: part.id, path: "artMesh.multiBindings." + (action.layerId ?? action.parameters.join("x")) + "(" + action.parameters.map(p=>action.inputs[p]).join(",") + ")", before: beforeCount, after: offsets.length });
   }
   if (!dryRun) {
     if (existing) existing.offsets = offsets;
     else binding.keyforms.push({ inputs: { ...action.inputs }, offsets });
-    const [xParameter, yParameter] = binding.parameters;
-    binding.keyforms.sort((left, right) => (left.inputs[xParameter] ?? 0) - (right.inputs[xParameter] ?? 0) || (left.inputs[yParameter] ?? 0) - (right.inputs[yParameter] ?? 0));
+    binding.keyforms.sort((left,right)=>{
+      for(const p of action.parameters) {
+        const d=left.inputs[p]-right.inputs[p];
+        if(d)return d;
+      }
+      return 0;
+    });
   }
 }
 
@@ -888,6 +951,11 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
   }
 }function validateOperation(operation: ModelingOperation) {
   if (!operation?.id?.trim() || !operation.name?.trim()) throw new Error("Modeling operation requires id and name");
+  if(operation.action?.type==="strand-constraints"){
+    if(!operation.target || Object.keys(operation.target).length || !operation.action.chainId)
+      throw Error("Select one physics chain with an empty part target");
+    return;
+  }
   if(operation.action?.type==='facial-presets-set'){if(!operation.target||typeof operation.target!=='object'||Array.isArray(operation.target)||Object.keys(operation.target).length)throw Error('facial-presets-set is rig-wide; target must be empty');return;}
   const target = operation.target;
   if (!target || (operation.action?.type !== "parameter-add" &&
@@ -895,7 +963,13 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
     throw new Error("Modeling operation requires a role, partId, or deformerId target");
   const action = operation.action;
   if (!action) throw new Error("Modeling operation requires an action");
+  if(action.type==="artwork-extend"){
+    if(target.partIds?.length!==1 || target.roles?.length || target.deformerIds?.length)throw Error("Choose one artwork target");
+    validateExtension(action);
+    return;
+  }
   if(action.type==="blend-shape-set"||action.type==="deform-brush")return;
+  if (action.type === "part-blend-colors") return;
   if (action.type === "part-draw-order") {
     if (typeof action.drawOrder !== "number" || !Number.isFinite(action.drawOrder)) throw new Error("part-draw-order drawOrder must be finite");
     return;
@@ -910,7 +984,7 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
   }
   if (action.type === "symmetry-contract") validateSymmetryContract(action.contract);
   if (action.type === "symmetry-artmesh-bindings") validateSymmetryArtMeshLinks(action.links);
-  const values = action.type === "role-confirm" || action.type === "role-reclassify" || action.type === "parameter-add" || action.type === "deformer-create" || action.type === "deformer-kind-set" || action.type === "deformer-targets-set" || action.type === "deformer-parent-set" || action.type === "deformer-origin" || action.type === "deformer-binding-remove" || action.type === "part-visibility" || action.type === "part-blend-mode" || action.type === "part-tint" || action.type === "part-clip" || action.type === "deformer-split" || action.type === "deformer-rotation-metadata" || action.type === "symmetry-contract" || action.type === "symmetry-artmesh-bindings" ? [] : action.type === "transform" || action.type === "deformer-transform" ? [action.value] : action.type === "binding-key" || action.type === "warp-pin-binding-key" || action.type === "deformer-binding-key" ? [action.input, action.value] : action.type === "artmesh-binding-key" ? [action.input, ...action.offsets.flatMap((offset) => [offset.x, offset.y])] : action.type === "artmesh-multi-key" ? [action.inputs[action.parameters[0]], action.inputs[action.parameters[1]], ...action.offsets.flatMap((offset) => [offset.x, offset.y])] : action.type === "artmesh-blend-shape" ? [action.neutralInput, action.targetInput, ...action.offsets.flatMap((offset) => [offset.x, offset.y])] : action.type === "artmesh-mirror-key" ? [action.sourceInput, action.targetInput, action.axisU ?? 0.5, action.tolerance ?? 0.01] : action.type === "artmesh-quality" ? [action.quality?.minTriangleArea ?? 0, action.quality?.maxTriangleAspectRatio ?? 0] : action.type === "artmesh-generate" || action.type === "artmesh-rebuild" ? [action.columns, action.rows, action.alphaThreshold ?? 8] : [action.x, action.y, ...(action.uv ? [action.uv.minU, action.uv.maxU, action.uv.minV, action.uv.maxV] : [])];
+  const values = action.type === "role-confirm" || action.type === "role-reclassify" || action.type === "parameter-add" || action.type === "deformer-create" || action.type === "deformer-kind-set" || action.type === "deformer-targets-set" || action.type === "deformer-parent-set" || action.type === "deformer-origin" || action.type === "deformer-binding-remove" || action.type === "part-visibility" || action.type === "part-blend-mode" || action.type === "part-tint" || action.type === "part-clip" || action.type === "deformer-split" || action.type === "deformer-rotation-metadata" || action.type === "symmetry-contract" || action.type === "symmetry-artmesh-bindings" ? [] : action.type === "transform" || action.type === "deformer-transform" ? [action.value] : action.type === "binding-key" || action.type === "warp-pin-binding-key" || action.type === "deformer-binding-key" ? [action.input, action.value] : action.type === "artmesh-binding-key" ? [action.input, ...action.offsets.flatMap((offset) => [offset.x, offset.y])] : action.type === "artmesh-multi-key" ? [...action.parameters.map(p=>action.inputs[p]), ...action.offsets.flatMap((offset) => [offset.x, offset.y])] : action.type === "artmesh-blend-shape" ? [action.neutralInput, action.targetInput, ...action.offsets.flatMap((offset) => [offset.x, offset.y])] : action.type === "artmesh-mirror-key" ? [action.sourceInput, action.targetInput, action.axisU ?? 0.5, action.tolerance ?? 0.01] : action.type === "artmesh-quality" ? [action.quality?.minTriangleArea ?? 0, action.quality?.maxTriangleAspectRatio ?? 0] : action.type === "artmesh-generate" || action.type === "artmesh-rebuild" ? [action.columns, action.rows, action.alphaThreshold ?? 8] : [action.x, action.y, ...(action.uv ? [action.uv.minU, action.uv.maxU, action.uv.minV, action.uv.maxV] : [])];
   if (action.type === "part-blend-mode" && !["normal", "multiply", "screen", "additive"].includes(action.mode)) throw new Error("part-blend-mode mode is invalid");
   if (action.type === "part-visibility" && typeof action.visible !== "boolean") throw new Error("part-visibility visible must be boolean");
   if (action.type === "part-tint" && action.tint && validatePartTint(action.tint).length) throw new Error("part-tint tint is invalid");
@@ -995,8 +1069,11 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
   }
   if (action.type === "artmesh-multi-key") {
     validateArtMeshKeyOffsets(action.offsets);
-    if (!Array.isArray(action.parameters) || action.parameters.length !== 2 || !action.parameters[0]?.trim() || !action.parameters[1]?.trim() || action.parameters[0] === action.parameters[1]) throw new Error("artmesh-multi-key requires two distinct parameters");
-    if (!action.inputs || !Number.isFinite(action.inputs[action.parameters[0]]) || !Number.isFinite(action.inputs[action.parameters[1]])) throw new Error("artmesh-multi-key inputs are invalid");
+    if (!Array.isArray(action.parameters) || ![2,3].includes(action.parameters.length) ||
+        action.parameters.some(p=>!p?.trim()) || new Set(action.parameters).size!==action.parameters.length)
+      throw new Error("artmesh-multi-key requires two or three distinct parameters");
+    if (!action.inputs || action.parameters.some(p=>!Number.isFinite(action.inputs[p]))) throw new Error("artmesh-multi-key inputs are invalid");
+    if (action.layerId!==undefined && !action.layerId.trim()) throw new Error("artmesh-multi-key layerId cannot be blank");
     validateInterpolationOptions(action.interpolation, action.curve, "artmesh-multi-key");
   }
   if (action.type === "artmesh-blend-shape") {

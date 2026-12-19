@@ -46,7 +46,13 @@ function schema(type,stack=new Set(),constraints={}) {
     const result=variants.length===1?schema(variants[0],stack,constraints):`z.union([${variants.map(t=>schema(t,stack,constraints)).join(',')}])`;
     return variants.length!==type.types.length?result+'.optional()':result;
   }
-  if(checker.isTupleType(type))return `z.tuple([${checker.getTypeArguments(type).map(t=>schema(t,stack)).join(',')}])`;
+  if(checker.isTupleType(type)){
+    const args=checker.getTypeArguments(type).map(t=>schema(t,stack));
+    const rest=type.target.elementFlags.findIndex(flag=>flag & ts.ElementFlags.Rest);
+    if(rest!==-1 && rest!==args.length-1)throw Error('Unsupported tuple rest position');
+    const tail=rest===-1?'':'.rest('+args.pop()+')';
+    return 'z.tuple(['+args.join(',')+'])'+tail;
+  }
   if(checker.isArrayType(type))return `z.array(${schema(checker.getTypeArguments(type)[0],stack)})`;
   if(stack.has(type))throw Error('Recursive type needs explicit schema: '+checker.typeToString(type));
   const next=new Set(stack).add(type);

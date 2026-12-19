@@ -1,3 +1,4 @@
+import { independentSamples,validStrandChain } from "./strandPhysics.js";
 import { extendedBlendIssues } from './extendedBlendShape.js';
 import { partAffineIssues } from './partAffine.js';
 import { parameterGridIssues } from './parameterGrid.js';
@@ -972,6 +973,8 @@ function validatePhysics(
 
   chains.forEach((chain, index) => {
     const path = `physics.chains[${index}]`;
+    if(chain.xpbd!==undefined && (!validStrandChain(chain,parameterIds)||!independentSamples(rig,chain)))
+      addIssue({severity:"error",code:"invalid-strand-constraints",message:"Expected valid XPBD constraints on an independent parameter output.",path});
     for (const targetDeformerId of chain.targetDeformerIds ?? []) {
       if (!deformerIds.has(targetDeformerId)) {
         addIssue({ severity: "warning", code: "physics-missing-deformer-target", message: `Physics target deformer ${targetDeformerId} does not exist.`, path, deformerId: targetDeformerId });

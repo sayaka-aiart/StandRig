@@ -11,6 +11,7 @@ export async function pngBytes(asset: AssetDefinition, publicDir: string): Promi
     const root=await realpath(publicDir),file=await realpath(path.resolve(root,asset.src.slice(1)));
     if(!file.startsWith(root+path.sep))throw Error('Asset path escaped public directory');
     bytes=await readFile(file);
+    if(asset.sha256 && assetHash(bytes)!==asset.sha256)throw Error('PNG checksum mismatch: '+asset.id);
   }
   if(!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error('Bundle requires PNG assets: '+asset.id);
   return bytes;
