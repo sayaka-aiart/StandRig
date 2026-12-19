@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fitProjectedMesh } from "./headMeshFit.js";
+import {headPlacement,type HeadPlacement} from "./headPlacement.js";
 import {DEFAULT_FAR_LOCK_SETBACK,classifyHeadHair,hairSurface,isHeadHair} from "./headHair.js";
 import {headScopes,inHeadScope,makeHeadPreset,validHeadShape,type HeadScope} from "./headPreset.js";
 import { encodeDataUrl } from "./assetManifest.js";
@@ -8,7 +9,7 @@ import { createRectArtMesh } from "./artMesh.js";
 import { auditRigArtMeshDistortion } from "./artMeshDistortion.js";
 import { frameAt, inverseDelta, projector } from "./depthProjection.js";
 import { geometryPart } from "./geometryCandidates.js";
-import { defaultParameterValues, facePitchUpSign, parameterDefinitionsForRig } from "./parameters.js";
+import { defaultParameterValues, facePitchUpSign, mouthOpenParameterForRig, parameterDefinitionsForRig } from "./parameters.js";
 import { EvaluationCache, withEvaluationCache } from "./evaluationCache.js";
 import { center, contourTransfer, createIllustrationHead, HEAD_GRID, type Box, type HeadAttachment, type HeadFit, type Point } from "./illustrationHead.js";
 import type { RigArtMesh, RigArtMeshMultiBinding, RigDocument, RigPart, RigContourShade } from "./types.js";
@@ -21,7 +22,7 @@ const round=(v:number)=>Math.round(v*1e5)/1e5;
 
 const markers=["leftEye","rightEye","nose","mouth"] as const;
 const kinds:HeadAttachment[]=["skin","outline","eye","brow","nose","mouth","face","ear","frontHair","crownHair","backHair","sideHair"];
-export interface HeadSetup {
+export interface HeadSetup extends HeadPlacement {
   version:1;
   shade:boolean;
   hairVersion?:1|2;
@@ -42,7 +43,7 @@ export interface HeadSetup {
 function headSetup(layers:HeadLayer[],fit:HeadFit,shade:boolean,scope:HeadScope):HeadSetup{
   const {box,depth,noseDepth,jaw}=fit,points={} as HeadSetup["markers"];
   for(const key of markers)points[key]={x:(fit[key].x-box.x)/box.width,y:(fit[key].y-box.y)/box.height};
-  return {version:1,shade,hairVersion:2,scope,
+  return {version:1,shade,hairVersion:2,scope,...headPlacement(fit),
     ...(layers.some(l=>l.kind==="sideHair")?{
       farLockSetback:fit.farLockSetback??DEFAULT_FAR_LOCK_SETBACK,smoothLocks:fit.smoothLocks!==false,lockCurve:fit.lockCurve??1
     }:{}),
@@ -60,7 +61,7 @@ export function readHeadSetup(rig:RigDocument):HeadSetup|undefined{
   return s;
 }
 export function restoreHeadFit(auto:HeadFit,s:HeadSetup):HeadFit{
-  const {box}=auto,fit={...auto,depth:s.depth,noseDepth:s.noseDepth,jaw:s.jaw};
+  const {box}=auto,fit={...auto,...headPlacement(s),depth:s.depth,noseDepth:s.noseDepth,jaw:s.jaw};
   // Preserve already baked side locks when opening a pre-control file.
   // A fresh fit or an older registration without sides uses the new profile.
   if(s.layers.some(l=>l.kind==="sideHair")){
@@ -105,7 +106,7 @@ export function suggestHeadLayers(rig:RigDocument):HeadLayer[]{
        /^(hair|neck|torso|clothing|accessory|soft-tissue)/.test(role))continue;
     const classify=(s:string):HeadAttachment|undefined=>{
       if(/眉|brow/.test(s)&&!/lash|まつげ|睫/.test(s))return "brow";
-      if(/目|瞳|眼|睫|まつげ|まつ毛|マツゲ|ハイライト.*瞳|eye|iris|pupil|sclera|lash/.test(s))return "eye";
+      if(/目|瞳|虹彩|二重線|眼|睫|まつげ|まつ毛|マツゲ|ハイライト.*瞳|eye|iris|pupil|sclera|lash/.test(s))return "eye";
       if(/口|唇|歯|舌|mouth|lips?|teeth|tongue/.test(s))return "mouth";
       if(/鼻|nose/.test(s))return "nose";
       if(/耳|(?:^|[ _-])ear(?:l|r|left|right)?(?:$|[ _-])|auricle/.test(s))return "ear";
@@ -156,6 +157,20 @@ function initialMesh(w:number,h:number,{kind,crop}:HeadLayer){
   return grid;
 }
 
+/** Only an unchanged, tool-generated rectangle can be measured as raw ink.
+ * Keep authored silhouettes, edited UVs and additional deformation layers. */
+export function isPlainHeadGrid(m:RigArtMesh,w:number,h:number,layer:HeadLayer){
+  if(!m.enabled||!layer.crop||m.skinning||m.bindings?.length||m.blendShapes?.length||
+     m.multiBindings?.length!==1||m.multiBindings[0].layerId!==HEAD_LAYER)return false;
+  const neutral=m.multiBindings[0].keyforms.find(k=>k.inputs.ParamAngleX===0&&k.inputs.ParamAngleY===0);
+  if(!neutral||neutral.offsets.length)return false;
+  const base=initialMesh(w,h,layer);
+  return m.triangles.length===base.triangles.length&&m.triangles.every((v,i)=>v===base.triangles[i])&&
+    m.vertices.length===base.vertices.length&&m.vertices.every(({x,y,u,v},i)=>{
+      const p=base.vertices[i];return p.x===x&&p.y===y&&p.u===u&&p.v===v;
+    });
+}
+
 // A separated cheek overlay can contain fragments of the outline. Fade
 // those fragments on an independent matte that follows the cheek, keeping
 // the original layer and mesh UVs intact. Never replace an authored mask.
@@ -199,8 +214,8 @@ function cheekMatte(rig:RigDocument,part:RigPart,fit:HeadFit,neutral:ReturnType<
   part.rasterMaskPartId=id;
 }
 
-// Authored XY surfaces already bend expressions. Fit their residual in the
-// posed frame, then evaluate that affine field on the original material UVs.
+// Fit the residual in the posed frame, then evaluate that affine field on
+// the original material UVs so the turn follows any authored expressions.
 // This avoids extrapolating a sharp tangent across a very thin closed lash.
 function surfaceResidual(rest:Point[],current:Point[],fitted:Point[]){
   const mean=(a:Point[])=>a.reduce((m,p)=>({x:m.x+p.x/a.length,y:m.y+p.y/a.length}),{x:0,y:0});
@@ -262,15 +277,33 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
   const rig=prepare(original,layers),df=defaultParameterValues(rig);
   const head=createIllustrationHead(fit),shell=head.mesh(),silhouette=contourTransfer(shell);
   const neutral=frameAt(rig,df);
+  const openId=mouthOpenParameterForRig(rig);
+  const openMax=parameterDefinitionsForRig(rig).find(p=>p.id===openId)?.max??df[openId];
+  const openValues={...df,[openId]:openMax};
+  let openRest:ReturnType<typeof frameAt>|undefined;
   const plans=layers.map(layer=>{
     const {part,mesh,fixed}=geometryPart(rig,layer.id);
     if(fixed.size===mesh.vertices.length)throw Error("すべての頂点が固定されています　"+part.name);
-    const rest=projector(rig,part,neutral);
+    // A hidden mouth interior may be vertically compressed while closed.
+    // Inverting that scale would magnify the head offset when the mouth opens.
+    let reference=neutral;
+    if(layer.kind==="mouth"&&openMax>df[openId]&&neutral.parts.get(part.id)?.opacity===0&&
+        part.bindings?.some(b=>b.parameter===openId&&(b.property==="scaleY"||b.property==="scaleX"))){
+      openRest??=frameAt(rig,openValues);
+      if((openRest.parts.get(part.id)?.opacity??0)>0)reference=openRest;
+    }
+    const rest=projector(rig,part,reference);
     const points=rest.vertices.map(v=>head.bind(rest.project(v),layer.kind));
     const grid:RigArtMeshMultiBinding={layerId:HEAD_LAYER,parameters:["ParamAngleX","ParamAngleY"],interpolation:"linear",additive:true,keyforms:[]};
     if(mesh.multiBindings?.some(b=>b.composition==="surface")){
       if(fixed.size)throw Error("固定頂点を含む合成済みパーツです　"+part.name);
       grid.composition="surface";
+    }else if(!fixed.size&&(layer.kind==="eye"||layer.kind==="brow"||layer.kind==="mouth")){
+      // A blink or mouth shape moves the material before the turn. Adding a
+      // second displacement at the original vertex can fold a closed eyelid.
+      const expression=(id:string)=>id!=="ParamAngleX"&&id!=="ParamAngleY";
+      if(mesh.bindings?.some(b=>expression(b.parameter))||mesh.blendShapes?.some(b=>expression(b.parameter))||
+          mesh.multiBindings?.some(b=>b.parameters.some(expression)))grid.composition="surface";
     }
     let half=0;
     if(layer.kind==="sideHair"&&fit.hair){
@@ -280,7 +313,7 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
       if(points.every(p=>p.x>=x-.06*radius))half=1;
       else if(points.every(p=>p.x<=x+.06*radius))half=-1;
     }
-    return {layer,part,mesh,points,grid,fixed,half};
+    return {layer,part,mesh,points,grid,fixed,half,open:reference!==neutral};
   });
   // Read every frame from the unmodified source. Never feed one pose's
   // correction back into the following pose, or into a subsequent re-fit.
@@ -288,20 +321,25 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
     const inputs=anglesFor(rig,yaw,pitch),frame=frameAt(rig,{...df,...inputs});
     const project=head.camera(yaw,pitch),outline=silhouette(shell.points.map(project));
     const cap=hairSurface(fit,project,outline,yaw,pitch);
-    for(const {layer,part,mesh,points,grid,fixed,half} of plans){
+    let openFrame:ReturnType<typeof frameAt>|undefined;
+    for(const {layer,part,mesh,points,grid,fixed,half,open} of plans){
       if(!yaw&&!pitch){grid.keyforms.push({inputs,offsets:[]});continue;}
-      const view=projector(rig,part,frame);
+      const posed=open?(openFrame??=frameAt(rig,{...openValues,...inputs})):frame;
+      const view=projector(rig,part,posed);
       const goals=view.vertices.map((v,i)=>{
         if(fixed.has(v.id))return {x:v.x,y:v.y};
         const pt=points[i];
         let aim:Point=layer.kind==="skin"||layer.kind==="outline"?outline(pt):project(pt);
         if(layer.kind==="eye"||layer.kind==="brow")aim=project(head.lashPlane(pt,yaw));
         if(isHeadHair(layer.kind))aim=cap(pt,layer.kind,half);
-        const delta=inverseDelta(v,view.project,aim);
+        const delta=inverseDelta(v,view.project,aim,view.sharedWarpMatrix);
         return {x:v.x+delta.x,y:v.y+delta.y};
       });
       const current=view.vertices;
-      const fitted=fitProjectedMesh(mesh,goals,grid.composition==="surface"?current:mesh.vertices,fixed);
+      // Wide, shallow cheek overlays need more relaxation passes at full depth.
+      // The solver still exits early as soon as every triangle is in bounds.
+      const fitted=fitProjectedMesh(mesh,goals,grid.composition==="surface"?current:mesh.vertices,fixed,
+        layer.kind==="face"?220:undefined);
       const delta=grid.composition==="surface"?surfaceResidual(mesh.vertices,current,fitted)
         :fitted.map((p,i)=>({x:p.x-current[i].x,y:p.y-current[i].y}));
       const offsets=current.map((v,i)=>({vertexId:v.id,x:round(delta[i].x),y:round(delta[i].y)}))

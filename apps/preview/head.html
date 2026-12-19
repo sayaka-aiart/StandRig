@@ -38,7 +38,7 @@
    <div class="row"><button id="loadPreset">設定を読み込む</button><button id="savePreset">設定を書き出す</button></div>
    <input hidden type="file" id="presetFile" accept=".json,application/json">
    <label><input id="reuse" type="checkbox"> 次の原画にもこの設定を使う</label>
-   <p class="help">立体・髪の調整、陰影と生成範囲を共有します。輪郭とパーツ位置は原画ごとに測定します。</p>
+   <p class="help">回転軸・立体・髪の調整、陰影と生成範囲を共有します。輪郭とパーツ位置は原画ごとに測定します。</p>
   </div>
  </aside>
  <div class="workspace">
@@ -58,10 +58,27 @@
     <label>Y　上下 <input id="pitch" type="range" min="-30" max="30" value="10"><output></output></label>
    </div>
   </section>
+  <section class="placement">
+   <div class="top"><h2>回転軸と顔の奥行き</h2><label class="neckToggle" title="確認用の首。書き出すモデルには含まれません。他のパーツを表示中は3Dだけに表示します。"><input type="checkbox" id="neck" checked> ダミーの首</label><button id="resetAxes" class="link">回転軸だけ標準に戻す</button></div>
+   <div class="axisFit">
+    <svg id="profile" role="img" aria-label="右向きの頭部断面。縦線は左右回転の軸、点は上下回転の支点">
+     <path id="profileNeck" fill="#ad8378" stroke="#edbeaa" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+     <path fill="#304958" stroke="#a6c5d7" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+     <line stroke="#ffd095" stroke-width="2" vector-effect="non-scaling-stroke"/>
+     <circle fill="#8ee9d2" stroke="#10151f" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="axisRanges">
+     <label><span>左右軸の前後</span><small>後</small><input type="range" id="yawPivotZ" min="-30" max="30" step="0.1" value="-5.2"><small>前</small><output></output></label>
+     <label><span>上下軸の高さ</span><small>上</small><input type="range" id="pitchPivotY" min="20" max="120" step="0.1" value="84"><small>下</small><output></output></label>
+     <label><span>顔の奥行き</span><small>浅</small><input type="range" id="faceDepth" min="70" max="160" value="130"><small>深</small><output></output></label>
+    </div>
+   </div>
+   <p class="help">前後は顔幅、高さは顔の上端が基準です。離すと2Dも更新します。ダミーの首は確認用です。<span id="realNeck" hidden>「他のパーツ」の表示中は3Dだけに出ます。</span></p>
+  </section>
   <section class="adjust">
    <div class="top"><h2>立体の調整</h2><div class="row"><button id="points" aria-pressed="false">目・鼻・口の位置合わせ</button><button id="undo" class="link">初期値</button></div></div>
    <div class="sliders">
-    <label>奥行き <input type="range" id="depth" min="60" max="135" value="100"><output></output></label>
+    <label>全体の厚み <input type="range" id="depth" min="60" max="135" value="100"><output></output></label>
     <label>鼻の高さ <input type="range" id="noseDepth" min="0" max="180" value="100"><output></output></label>
     <label>顎の前後 <input type="range" id="jaw" min="-18" max="18" value="0"><output></output></label>
     <label id="curveControl" hidden title="こめかみから頬を通り、顎に向かう毛束の立体感を調整します。0%で従来の形。スライダーを離すと2Dも更新します。">横髪の丸み <input type="range" id="lockCurve" min="0" max="100" value="100"><output></output></label>

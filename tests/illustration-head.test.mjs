@@ -2,14 +2,15 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { makeHeadPreset,readHeadPreset,applyHeadPreset } from "@standrig/core/headPreset";
+import { headAxes } from "@standrig/core/headPlacement";
 import assert from "node:assert/strict";
 import { createRectArtMesh,resolveArtMesh } from "@standrig/core/artMesh";
 import { classifyHeadHair,fitHairCap,hairSurface,isHeadHair,measureSideLocks } from "@standrig/core/headHair";
 import { auditHeadXY } from "@standrig/core/headXYQa";
 import { auditRigArtMeshDistortion } from "@standrig/core/artMeshDistortion";
-import { frameAt,projector } from "@standrig/core/depthProjection";
+import { frameAt,inverseDelta,projector } from "@standrig/core/depthProjection";
 import { HEAD_GRID,contourTransfer,createIllustrationHead,fitIllustrationHead } from "@standrig/core/illustrationHead";
-import { HEAD_LAYER,anglesFor,bakeIllustrationHead,readHeadSetup,restoreHeadFit,suggestHeadLayers } from "@standrig/core/headTransfer";
+import { HEAD_LAYER,anglesFor,bakeIllustrationHead,isPlainHeadGrid,readHeadSetup,restoreHeadFit,suggestHeadLayers } from "@standrig/core/headTransfer";
 import { CUBISM_PARAMETERS,defaultParameterValues } from "@standrig/core/parameters";
 import { DEFAULT_TRANSFORM,RIG_SCHEMA_VERSION } from "@standrig/core/types";
 
@@ -51,7 +52,36 @@ function layers(r){
 }
 const projected=(r,id)=>get(r,id).artMesh.multiBindings.filter(b=>b.layerId===HEAD_LAYER);
 
-test("a closed eye can pass in front and fail at a diagonal after the neutral 81-pose bake passes",()=>{
+test("head transfer recovers a shared warp inverse when local steps oscillate across grid cells",()=>{
+  const rig=model(), part=get(rig,"eye");
+  part.deformerId="turn";
+  part.artMesh=createRectArtMesh(160,124,{preset:"eye",columns:4,rows:4});
+  // Three adjacent cells map x = 0, 10, 20, 30 to 0, 4, 16, 20.
+  // Full Newton steps for a target of 10 alternate between 25 and 5.
+  const controlPoints=[0,1].flatMap(row=>[0,-6,-4,-10].map((offsetX,column)=>({
+    id:row+"-"+column,row,column,offsetX,offsetY:0,enabled:true
+  })));
+  rig.deformers=[{id:"turn",name:"Turn",kind:"warp",parentId:null,visible:true,origin:{x:0,y:0},
+    transform:{...DEFAULT_TRANSFORM},sharedWarp:{version:1,enabled:true,controlPoints,
+      bounds:{left:210,top:430,width:30,height:124},grid:{columns:3,rows:1}}}];
+  const view=projector(rig,part,frameAt(rig,defaultParameterValues(rig)));
+  const v=view.vertices[0],goal={x:220,y:430};
+  assert.throws(()=>inverseDelta(v,view.project,goal),/could not be inverted/);
+  const delta=inverseDelta(v,view.project,goal,view.sharedWarpMatrix);
+  const p=view.project({...v,x:v.x+delta.x,y:v.y+delta.y});
+  assert.ok(Math.hypot(p.x-goal.x,p.y-goal.y)<1e-5);
+  assert.ok(Math.abs(delta.x-15)<1e-5);
+  assert.throws(()=>inverseDelta(v,()=>({x:0,y:0}),goal,view.sharedWarpMatrix),/could not be inverted/);
+});
+
+test("PSD iris and lid crease layers follow the eye even without a role or folder",()=>{
+  const rig=model();
+  for(const [i,name] of ["虹彩右","虹彩左","二重線右","二重線左"].entries())
+    rig.parts.push({...get(rig,"eye"),id:"part-"+i,name});
+  assert.deepEqual(layers(rig).filter(l=>l.id.startsWith("part-")).map(l=>l.kind),Array(4).fill("eye"));
+});
+
+test("head turns follow a closed eye while QA still detects an additive fold at a diagonal",()=>{
   const source=model(), eye=get(source,"eye");
   const mesh=eye.artMesh=createRectArtMesh(160,124,{preset:"eye",columns:6,rows:4});
   mesh.enabled=true;
@@ -61,6 +91,19 @@ test("a closed eye can pass in front and fail at a diagonal after the neutral 81
   assert.deepEqual(failed,[]);
   assert.ok(auditRigArtMeshDistortion(rig,{...defaultParameterValues(rig),ParamEyeLOpen:0}).pass);
   const settings={samples:9,partIds:["eye"],minJumpPx:1e5};
+  const [turn]=projected(rig,"eye");
+  assert.equal(turn.composition,"surface");
+  const composed=auditHeadXY(rig,settings);
+  assert.equal(composed.poseCount,162);
+  assert.equal(composed.distortionCount,0);
+  for(const {yaw,pitch} of HEAD_GRID){
+    const values={...defaultParameterValues(rig),...anglesFor(rig,yaw,pitch),ParamEyeLOpen:0};
+    const audit=auditRigArtMeshDistortion(rig,values);
+    assert.equal(audit.composed.invertedTriangleCount,0);
+    assert.equal(audit.composed.degenerateTriangleCount,0);
+  }
+  // Simulate a legacy additive head layer on the same expression.
+  delete turn.composition;
   assert.ok(auditHeadXY(rig,{...settings,expressions:[]}).pass);
   const report=auditHeadXY(rig,settings);
   assert.equal(report.poseCount,162);
@@ -71,6 +114,21 @@ test("a closed eye can pass in front and fail at a diagonal after the neutral 81
   assert.equal(hit.partId,"eye");
   assert.equal(hit.expressionId,"blink");
   assert.ok(hit.points[0].x && hit.points[0].y);
+});
+
+test("a hidden scaled mouth interior is registered at its visible size",()=>{
+  const source=model(),mouth=get(source,"lip"),fit=illustration();
+  const expected=bakeIllustrationHead(source,layers(source),fit).rig;
+  mouth.bindings=[
+    {parameter:"ParamMouthOpenY",property:"scaleY",additive:false,keys:[{input:0,value:.28},{input:1,value:1}]},
+    {parameter:"ParamMouthOpenY",property:"opacity",additive:false,keys:[{input:0,value:0},{input:1,value:1}]}
+  ];
+  const {rig,failed}=bakeIllustrationHead(source,layers(source),fit);
+  assert.deepEqual(failed,[]);
+  assert.deepEqual(get(rig,"lip").bindings,mouth.bindings);
+  assert.deepEqual(projected(rig,"lip"),projected(expected,"lip"));
+  const front=frameAt(rig,defaultParameterValues(rig));
+  assert.equal(front.parts.get("lip").opacity,0);
 });
 
 test("registration follows skin alpha, landmarks, aspect ratio and a closed head surface",()=>{
@@ -99,9 +157,83 @@ test("registration follows skin alpha, landmarks, aspect ratio and a closed head
   assert.throws(()=>fitIllustrationHead(invalid,rect),/透明な行/);
 });
 
+test("head defaults place the axes relative to the skin and advance only the front surface",()=>{
+  const a=illustration(),head=createIllustrationHead(a);
+  const {x,y,width,height}=a.box,tip={x:x+width/2,y:y+height};
+  const old=createIllustrationHead({...a,faceDepth:1});
+  assert.equal(a.faceDepth,1.3);
+  assert.equal(headAxes(a).z,-.052*width);
+  assert.equal(headAxes(a).y,y+.84*height);
+  assert.equal(headAxes({...a,leftEye:a.mouth,rightEye:a.mouth}).y,headAxes(a).y);
+  assert.ok(Math.abs(head.bind(tip).z/old.bind(tip).z-1.3)<1e-12);
+  const lift=head.bind(tip).z-old.bind(tip).z;
+  assert.ok(Math.abs(head.bind(a.nose).z-old.bind(a.nose).z-lift)<1e-9);
+  const before=old.mesh(),after=head.mesh();
+  for(const [i,p] of before.points.entries()){
+    const q=after.points[i];
+    if(p.z<=0)assert.equal(p.z,q.z);
+    assert.equal(p.x,q.x);assert.equal(p.y,q.y);
+  }
+  assert.deepEqual(head.bind(a.leftEye,"ear"),old.bind(a.leftEye,"ear"));
+});
+
+test("pitch and yaw turn about separate axes with a fixed camera, including mixed poses",()=>{
+  const a={...illustration(),pitchPivotY:.95,yawPivotZ:-.15},head=createIllustrationHead(a);
+  const cx=a.box.x+a.box.width/2,{y,z,eye}=headAxes(a),cy=a.box.y+a.box.height*eye;
+  const tip=head.bind(a.mouth);
+  const close=(p,q)=>assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1e-8);
+  for(const {yaw,pitch} of HEAD_GRID){
+    const project=head.camera(yaw,pitch);
+    if(!pitch)close(project({x:cx,y:cy,z}),{x:cx,y:cy,z});
+    if(!yaw)close(project({x:cx,y,z:0}),{x:cx,y,z:0});
+    // Independent reference: translate to each pivot, rotate, translate back.
+    const turn=(p,deg)=>{
+      const c=Math.cos(deg*Math.PI/180),s=Math.sin(deg*Math.PI/180);
+      return {x:cx+(p.x-cx)*c+(p.z-z)*s,y:p.y,z:z+(p.z-z)*c-(p.x-cx)*s};
+    };
+    const p=turn(tip,.36*yaw),c=Math.cos(pitch*Math.PI/180),s=Math.sin(pitch*Math.PI/180);
+    const q=turn({x:p.x,y:y+(p.y-y)*c-p.z*s,z:p.z*c+(p.y-y)*s},.64*yaw);
+    const F=Math.max(a.box.width*3.3,a.box.height*3.27),k=(F-tip.z)/(F-q.z);
+    close(project(tip),{x:cx+(q.x-cx)*k,y:cy+(q.y-cy)*k,z:q.z});
+  }
+  const front=createIllustrationHead({...a,yawPivotZ:.12}),high=createIllustrationHead({...a,pitchPivotY:.42});
+  close(head.camera(0,30)(tip),front.camera(0,30)(tip));
+  close(head.camera(40,0)(tip),high.camera(40,0)(tip));
+  assert.ok(head.camera(40,0)(tip).x>front.camera(40,0)(tip).x);
+});
+
+test("model placement survives re-fitting, legacy setups and presets keep the original eye pivot",()=>{
+  const r=model(),a={...illustration(),faceDepth:1.18,yawPivotZ:-.115,pitchPivotY:.932};
+  const first=bakeIllustrationHead(r,layers(r),a);
+  assert.deepEqual(first.failed,[]);
+  const setup=readHeadSetup(JSON.parse(JSON.stringify(first.rig)));
+  const fresh=fitIllustrationHead(mask(144),{x:35,y:18,width:800,height:900});
+  const restored=restoreHeadFit(fresh,setup);
+  assert.equal(headAxes(restored).z,fresh.box.width*a.yawPivotZ);
+  assert.equal(headAxes(restored).y,fresh.box.y+fresh.box.height*a.pitchPivotY);
+  assert.equal(restored.faceDepth,a.faceDepth);
+  const legacy=makeHeadPreset(a);
+  for(const key of ["faceDepth","yawPivotZ","pitchPivotY"]){delete setup[key];delete legacy[key];}
+  for(const fit of [restoreHeadFit(fresh,setup),applyHeadPreset(fresh,readHeadPreset(legacy))]){
+    const axes=headAxes(fit);
+    assert.equal(axes.z,0);assert.equal(fit.faceDepth,1);
+    assert.equal(axes.y,(fit.leftEye.y+fit.rightEye.y)/2);
+    assert.equal(headAxes(applyHeadPreset(a,readHeadPreset(JSON.parse(JSON.stringify(makeHeadPreset(fit)))))).y,
+      (a.leftEye.y+a.rightEye.y)/2);
+  }
+  for(const bad of [{faceDepth:0},{faceDepth:1.61},{yawPivotZ:-.31},{yawPivotZ:null},{pitchPivotY:1.21},{pitchPivotY:NaN}]){
+    assert.throws(()=>readHeadPreset({...makeHeadPreset(),...bad}),/プリセット/);
+    assert.throws(()=>createIllustrationHead({...a,...bad}),/形状/);
+    const invalid=structuredClone(first.rig);
+    Object.assign(invalid.metadata.illustrationHead,bad);
+    assert.equal(readHeadSetup(invalid),undefined);
+  }
+});
+
 test("portable head settings never carry over the other drawing's surface, parts or markers",()=>{
   const a=illustration(),b=fitIllustrationHead(mask(141),rect);
   a.depth=.9;a.noseDepth=1.1;a.jaw=.03;a.lockCurve=.82;a.farLockSetback=.37;a.smoothLocks=false;
+  a.faceDepth=1.14;a.yawPivotZ=.063;a.pitchPivotY=.74;
   const original=structuredClone(b);
   assert.deepEqual(makeHeadPreset(),JSON.parse(readFileSync(new URL("../templates/head-xy.head.json",import.meta.url),"utf8")));
   const saved=makeHeadPreset(a,true,"withoutSides");
@@ -204,6 +336,21 @@ test("PSD mapping, XY grid, parent compensation, re-bake and saved adjustments",
   assert.equal(readHeadSetup(invalid),undefined);
 });
 
+test("only an untouched generated grid can use the original ink bounds when measuring again",()=>{
+  const source=model(),assigned=layers(source),skin=assigned.find(l=>l.kind==="skin");
+  const m=get(bakeIllustrationHead(source,assigned,illustration()).rig,"skin").artMesh;
+  const plain=grid=>isPlainHeadGrid(grid,640,800,skin);
+  assert.ok(plain(m));
+  for(const change of [
+    g=>g.vertices[0].u+=.01,g=>g.vertices[1].x++,g=>g.triangles.pop(),
+    g=>g.multiBindings.push(structuredClone(g.multiBindings[0])),
+    g=>g.multiBindings[0].keyforms.find(f=>!f.inputs.ParamAngleX&&!f.inputs.ParamAngleY)
+      .offsets.push({vertexId:g.vertices[0].id,x:1,y:0})
+  ]){
+    const copy=structuredClone(m);change(copy);assert.equal(plain(copy),false);
+  }
+});
+
 test("authored keys, wider ranges, locked vertices and the legacy Y convention survive transfer",()=>{
   const r=model(),p=get(r,"skin"),eye=get(r,"eye");
   delete r.metadata.parameterConvention;
@@ -256,6 +403,8 @@ test("cheek mattes and optional chin shade follow regeneration without replacing
 
 test("hair detection uses child names in mixed PSD folders and respects scope",()=>{
   for(const [name,folder,want] of [
+    ["後ろ髪ベース","","backHair"],["前髪のベース","","frontHair"],["髪ベース","","crownHair"],
+    ["paint","Back Hair Base","backHair"],["頭頂部","前髪","crownHair"],
     ["頭頂と分け目","前髪・横髪","crownHair"],["中央の前髪","前髪・横髪","frontHair"],
     ["後頭部と襟足","","backHair"],["赤いメッシュ","前髪・横髪","frontHair"],
     ["paint","Front Hair","frontHair"],["Bangs L","","frontHair"],["Hair_Cap","","crownHair"],

@@ -4,7 +4,7 @@ import { frameAt,projector } from "@standrig/core/depthProjection";
 import { transformMatrixPoint } from "@standrig/core/evaluator";
 import { defaultParameterValues } from "@standrig/core/parameters";
 import { center,fitIllustrationHead,type Box,type Point,type HeadAttachment } from "@standrig/core/illustrationHead";
-import type { HeadLayer } from "@standrig/core/headTransfer";
+import { isPlainHeadGrid,type HeadLayer } from "@standrig/core/headTransfer";
 import type { AssetDefinition,RigDocument } from "@standrig/core/types";
 import { RigRuntime } from "@standrig/runtime/renderer";
 
@@ -72,12 +72,18 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
   if(skin.length!==1)throw Error("輪郭を取る「顔ベース」を1枚指定してください。");
   const frame=frameAt(rig,defaultParameterValues(rig)),features:Partial<Record<HeadAttachment,Point[]>>={};
   const boxes=new Map<string,Box>();
+  const raw=new Set<string>();
   for(const l of layers){
     const p=rig.parts.find(a=>a.id===l.id)!,a=rig.assets.find(a=>a.id===p.assetId),st=frame.parts.get(p.id);
     if(!a?.width||!a.height||!st)throw Error("画像サイズかパーツの状態を確認してください　"+p.name);
     const rect=await ink(a);l.crop=rect;
     let points:Point[];
-    if(p.artMesh?.enabled){
+    // An undeformed generated grid includes two pixels of padding around
+    // the ink. Re-measuring that margin as skin would move the pivots on
+    // the first reload. Keep using the actual mesh for authored shapes.
+    if(p.artMesh&&!p.deformerId&&!p.warp&&!rig.glue?.some(g=>g.enabled)&&
+       isPlainHeadGrid(p.artMesh,a.width,a.height,l))raw.add(p.id);
+    if(p.artMesh?.enabled&&!raw.has(p.id)){
       const v=projector(rig,p,frame);
       points=v.vertices.map(v.project);
     }else{
@@ -87,6 +93,9 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
     const b=bounds(points);boxes.set(p.id,b);
     if(st.visible&&st.opacity>.05)(features[l.kind]??=[]).push(center(b));
   }
+  // Sample neutral artwork with the original rasterizer on the first
+  // fit and every subsequent fit. Never remove grids from the saved rig.
+  if(raw.size)rig={...rig,parts:rig.parts.map(p=>raw.has(p.id)?{...p,artMesh:undefined}:p)};
   const id=skin[0].id,rect=viewport(boxes.get(id)!,1.06);
   const base=await capture(rig,[id],rect),fit=fitIllustrationHead(base,rect,features);
   const hair=layers.flatMap(l=>isHeadHair(l.kind)?[{id:l.id,kind:l.kind,box:boxes.get(l.id)!}]:[]);
@@ -103,6 +112,11 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
     const size=Math.max(stage.width,1.28*(bottom-top),2.65*fit.hair.radius);
     stage={x:middle.x-size/2,y:y-size/2,width:size,height:size};
   }
+  // Leave space below the chin for the neck and the downward arc. Keep
+  // the same framing when toggling the guide and the same hair UV extent.
+  const hairBottom=stage.y+stage.height+.5*fit.box.height;
+  const extra=Math.max(0,fit.box.y+1.4*fit.box.height-stage.y-stage.height);
+  stage={x:stage.x-extra/2,y:stage.y,width:stage.width+extra,height:stage.height+extra};
   const earIds=layers.filter(l=>l.kind==="ear").map(l=>l.id);
   const tex=await capture(rig,layers.filter(l=>l.kind!=="ear"&&!isHeadHair(l.kind)).map(l=>l.id),stage);
   const ears=earIds.length?await capture(rig,earIds,stage):undefined;
@@ -116,7 +130,7 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
     if(!group.length)continue;
     const left=Math.min(...group.map(t=>t.box.x)),top=Math.min(...group.map(t=>t.box.y));
     const right=Math.max(...group.map(t=>t.box.x+t.box.width));
-    const bottom=Math.min(stage.y+stage.height+.5*fit.box.height,Math.max(...group.map(t=>t.box.y+t.box.height)));
+    const bottom=Math.min(hairBottom,Math.max(...group.map(t=>t.box.y+t.box.height)));
     const size=Math.max(right-left,bottom-top)*1.04;
     const area={x:(left+right-size)/2,y:(top+bottom-size)/2,width:size,height:size};
     const texture=await capture(rig,group.map(t=>t.id),area);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createRectArtMesh } from "./artMesh.js";
+import { chinDepth } from "./headPlacement.js";
 import { fitProjectedMesh } from "./headMeshFit.js";
 import type { Box, HeadFit, Point, Point3 } from "./illustrationHead.js";
 import type { RigPart } from "./types.js";
@@ -14,7 +15,8 @@ export function isHeadHair(kind:string):kind is HairKind{
 const normalize=(s:string)=>s.normalize("NFKC").toLowerCase();
 const sideLock=/横髪|横の髪|前髪の?(?:両)?(?:脇|横|サイド)|サイド(?:ヘア|バング|の髪|髪|毛)|もみあげ|モミアゲ|触角|顔(?:周り|まわり)の?髪|髪[ _-]*(?:横|サイド)|side[-_ ]?(?:hair|lock|bang|burn)|hair[-_ ]?side|temple[-_ ]?hair|face[-_ ]?framing/;
 const other=/おくれ毛|後れ毛|アホ毛|あほ毛|跳ね毛|ツイン|ポニー|テール|結び|三つ編|お団子|リボン|ピン|飾り|アクセ|王冠|髪留|髪どめ|ヘアピン|帽子|遮蔽|マスク|落ち影|落影|影落|twin|ponytail|pigtail|ahoge|wisp|bun\b|braid|ribbon|accessor|crosspin|hair[-_ ]?(pin|clip|shade)|occlusion|mask|cast[-_ ]?shadow|drop[-_ ]?shadow/;
-const top=/頭頂|頭のてっぺん|分け目|つむじ|頭の上の髪|上髪|かぶせ髪|髪ベース|髪のベース|crown|scalp|hair[-_ ]?(cap|top|base)|top[-_ ]?hair/;
+const top=/頭頂|頭のてっぺん|分け目|つむじ|頭の上の髪|上髪|かぶせ髪|crown|scalp|hair[-_ ]?(cap|top)|top[-_ ]?hair/;
+const hairBase=/髪の?ベース|hair[-_ ]?base/;
 const back=/後頭|後ろ髪|うしろ髪|後髪|襟足|えりあし|バックヘア|髪[ _-]*後|(?:back|rear)[-_ ]?hair|hair[-_ ]?(?:back|rear)|nape/;
 const fringe=/前髪|まえがみ|前がみ|前毛|髪[ _-]*前|前の髪|フロントヘア|fringe|bangs?|forelock|front[-_ ]?hair|hair[-_ ]?front/;
 export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined{
@@ -25,9 +27,11 @@ export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined
   if(other.test(name)||/twin|pigtail|ponytail|ツイン|テール|結び髪|髪飾|髪留|accessor|リボン/.test(context))return;
   const sideInFolder=/^(?:サイド|side)(?:[ _-]?[lr左右])?$/.test(normalize(part.name))&&/hair|髪/.test(context);
   if(part.role==="hair-side"||sideLock.test(name)||sideInFolder)return "sideHair";
+  // A generic hair base can also be a named section, e.g. 後ろ髪ベース.
   if(top.test(name))return "crownHair";
   if(back.test(name))return "backHair";
   if(fringe.test(name))return "frontHair";
+  if(hairBase.test(name))return "crownHair";
   if(part.role==="hair-back")return "backHair";
   if(part.role==="hair-front")return "frontHair";
   if(other.test(context)&&!fringe.test(context)&&!back.test(context))return;
@@ -35,6 +39,7 @@ export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined
   if(top.test(context))return "crownHair";
   if(back.test(context))return "backHair";
   if(fringe.test(context))return "frontHair";
+  if(hairBase.test(context))return "crownHair";
   if(/hair|髪/.test(context+" "+name)&&/streak|sheen|メッシュ|前束|ハイライト|つや|ツヤ/.test(name))return "frontHair";
 }
 
@@ -112,13 +117,15 @@ export function measureSideLocks(fit:HeadFit,area:Box,alpha:Alpha,crown?:HairTex
 export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Point)=>Point,yaw:number,pitch:number){
   const cap=fit.hair??fitHairCap(fit.box,[]);
   const eye=(fit.leftEye.y+fit.rightEye.y)/2,R=fit.box.width*.5*fit.depth;
+  const reach=chinDepth(fit)*((fit.faceDepth??1)-1);
   const turn=yaw/40,tilt=pitch/30;
   const smooth=(a:number)=>{const x=clamp(a);return x*x*(3-2*x);};
   const projected=(p:Point,kind:HairKind):Point3=>{
     const back=kind==="backHair";
     const u=min(1.1,abs(p.x-cap.x)/cap.radius),v=clamp((p.y-cap.top)/max(1,eye-cap.top));
     const lower=clamp((p.y-eye)/max(1,cap.bottom-eye));
-    const z=R*(back?-1.10:1.13)*(1-.42*u*u-.53*(1-v)**2-.16*lower*lower);
+    const lift=back?0:reach*(.35+.58*smooth(v))*(1-.45*smooth(u));
+    const z=R*(back?-1.10:1.13)*(1-.42*u*u-.53*(1-v)**2-.16*lower*lower)+lift;
     const q=project({...p,z}),rim=outline(p);
     const lock=back?.25+.31*lower:(.20+.80*v*(2-v))*(1-.61*u*u);
     const x= rim.x+(q.x-rim.x)*lock,y=rim.y+(q.y-rim.y)*lock;
@@ -175,7 +182,7 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
     const inner=smooth(sign*(mid-p.x)/(.35*cap.radius));
     const wrap=near*(.18+.075*brow-(.14+.10*tilt)*t*t)
       +far*(.092+.025*brow-.05*t+.032*tilt*tilt*(1-smooth(t))-(.105+.06*max(0,tilt))*inner);
-    const z=R*(.63+.14*t-.08*clamp((eye-p.y)/fit.box.height)-curve*wrap);
+    const z=R*(.63+.14*t-.08*clamp((eye-p.y)/fit.box.height)-curve*wrap)+reach*.38;
     const anchor=project({x:mid,y:eye,z}),strand=project({x:mid,y:p.y,z});
     const gravity=smooth(t)*.67;
     // The far end turns around the cheek instead of continuing forward

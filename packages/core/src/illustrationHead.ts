@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { HairFit, HairKind } from "./headHair.js";
 import { DEFAULT_HEAD_SHAPE } from "./headPreset.js";
+import { chinDepth, headAxes, validHeadPlacement, type HeadPlacement } from "./headPlacement.js";
 import { HEAD_DEPTH } from "./headTemplate.js";
 
 export interface Point { x:number; y:number }
 export interface Point3 extends Point { z:number }
 export interface Box extends Point { width:number; height:number }
-export interface HeadFit {
+export interface HeadFit extends HeadPlacement {
   box: Box;
   hair?: HairFit;
   /** Fraction of the far side lock's turn towards the cheek (0 = original projection). */
@@ -72,10 +73,11 @@ function profile(t:number,u:number,rear:boolean){
 export function createIllustrationHead(fit:HeadFit) {
   const {box,rows,leftEye,rightEye,nose,mouth}=fit;
   const R=box.width*.5,H=box.height,c=center(box);
-  if(!(R>0&&H>0&&rows.length>1&&fit.depth>=.4&&fit.depth<=1.6&&fit.noseDepth>=0&&fit.noseDepth<=2&&abs(fit.jaw)<=.3)
+  if(!validHeadPlacement(fit)||!(R>0&&H>0&&rows.length>1&&fit.depth>=.4&&fit.depth<=1.6&&fit.noseDepth>=0&&fit.noseDepth<=2&&abs(fit.jaw)<=.3)
     ||![...Object.values(box),...rows.flat(),...Object.values(leftEye),...Object.values(rightEye),nose.x,nose.y,mouth.x,mouth.y].every(Number.isFinite))throw Error("顔の形状値が不正です。");
   const level=(y:number)=>bound((y-box.y)/H);
-  const eye=bound(level((leftEye.y+rightEye.y)/2),.22,.78);
+  const axes=headAxes(fit),eye=axes.eye;
+  const chin=chinDepth(fit),reach=chin*((fit.faceDepth??1)-1);
   const bridge=bound(level(nose.y),eye+.025,.865),lip=bound(level(mouth.y),bridge+.025,.96);
   const axis=[0,eye,bridge,lip,1],shape=[0,.633,.722,.846,1];
   const xAxis=[c.x,(leftEye.x+rightEye.x)*.5,nose.x,mouth.x,c.x];
@@ -84,7 +86,7 @@ export function createIllustrationHead(fit:HeadFit) {
     const a=mix(rows[j][0],rows[j+1][0],r-j),b=mix(rows[j][1],rows[j+1][1],r-j);
     return {mid:(a+b)*.5,half:t<=0||t>=1?0:(b-a)*.5};
   };
-  function depth(x:number,t:number,rear=false){
+  function baseDepth(x:number,t:number,rear:boolean){
     const {mid,half}=span(t);
     if(half===0)return profile(t,0,rear)*R*fit.depth;
     let j=0;
@@ -107,6 +109,14 @@ export function createIllustrationHead(fit:HeadFit) {
     const cheek=fit.jaw*gauss((v-.88)/.086)*(1-u*u);
     const relief=rear?0:(fit.noseDepth-1)*.118*gauss((v-.722)/.036)*gauss(a/.16);
     return R*fit.depth*(z+cheek+relief);
+  }
+  // Move the front surface together from chin to nose. Fade to zero at
+  // the sides, leaving the back of the head and the ear anchors in place.
+  function depth(x:number,t:number,rear=false){
+    const z=baseDepth(x,t,rear);
+    if(z<=0||!reach)return z;
+    const s=min(1,z/chin);
+    return z+reach*s*(2-s);
   }
   function bind(p:Point,kind:HeadAttachment="face"):Point3 {
     const t=level(p.y);
@@ -147,11 +157,16 @@ export function createIllustrationHead(fit:HeadFit) {
   function camera(yaw:number,pitch:number){
     const rad=PI/180,a=yaw*rad*.36,b=pitch*rad,d=yaw*rad*.64,cy=box.y+H*eye;
     const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b),cd=cos(d),sd=sin(d),F=max(H*3.27,R*6.6);
+    // Fixed camera, two independent rotation axes. Compose the translations
+    // (I - R) * pivot in the same yaw / pitch / yaw order as the rotation.
+    const h=axes.y-cy,back=-axes.z;
+    const tx=back*sa,tz=back*(ca-1),k0=back+tz*cb-h*sb;
+    const dx=tx*cd+k0*sd,dy=h*(1-cb)-tz*sb,dz=k0*cd-tx*sd-back;
     return (p:Point3):Point3=>{
       const x=p.x-c.x,y=p.y-cy,z=p.z,u=x*ca+z*sa,w=z*ca-x*sa;
-      const h=y*cb-w*sb,k=y*sb+w*cb,Z=k*cd-u*sd;
+      const v=y*cb-w*sb,k=y*sb+w*cb,Z=k*cd-u*sd+dz;
       const f=(F-z)/(F-Z);
-      return {x:c.x+(u*cd+k*sd)*f,y:cy+h*f,z:Z};
+      return {x:c.x+(u*cd+k*sd+dx)*f,y:cy+(v+dy)*f,z:Z};
     };
   }
   return {bind,mesh,camera,lashPlane,fit};
