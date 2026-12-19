@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "StandRig Modeling Tools - core API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Core endpoints only. Full route/method inventory: docs/api-routes.json. Full action types: docs/OPERATIONS.md. This is a local single-writer tool. Numeric success is not visual acceptance."
   },
   "servers": [

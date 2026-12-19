@@ -1,6 +1,6 @@
 # Architecture
 
-StandRig is a local modeling and playback engine with an MCP adapter. The engine does not require an AI provider or MCP client. Version 0.2.0 is an initial developer release.
+StandRig is a local modeling and playback engine with an MCP adapter. The engine does not require an AI provider or MCP client.
 
 ```mermaid
 flowchart TD
@@ -80,6 +80,6 @@ Referenced model structures remain in core/types.ts and QA definitions in core/q
 
 ## Compatibility and production qualification follow-up
 
-The compatibility policy is decided in [RUNTIME_COMPATIBILITY.md](RUNTIME_COMPATIBILITY.md): corrected behavior becomes baseline 1, unversioned models require explicit adoption, unsupported semantics are rejected, and application/rig/evaluator versions are separate. Implementation is required before the promoted 0.3.0 release; the current 0.2.0 runtime does not yet enforce this policy.
+StandRig 0.3.0 keeps the existing rig schema and loading behavior. The [runtime compatibility policy](RUNTIME_COMPATIBILITY.md) describes a future change to the evaluator and an explicit adoption process for unversioned models. The current runtime does not enforce that policy.
 
 Production-character E2E is complete, as confirmed by the project owner on 2026-09-10. It was not rerun during the Part-selector/numeric-schema maintenance. The synthetic tests and CI reported for this change are separate evidence; the private production PSD/model was not modified by this maintenance.

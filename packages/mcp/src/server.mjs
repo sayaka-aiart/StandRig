@@ -1,6 +1,7 @@
 import { bridgeReadSchema, bridgePoseSchema } from '@standrig/contracts/bridge';
 import { geometryRequestSchema } from '@standrig/contracts/geometry';
 import { transactionSchema, qaSchema, motionRequestSchema, facialRequestSchema } from '@standrig/contracts';
+import mcpPackage from '../package.json' with { type: 'json' };
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 import { readFile } from 'node:fs/promises';
@@ -25,7 +26,7 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
   if (url.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
     throw new Error('STANDRIG_URL must be a loopback HTTP origin');
   }
-  const server = new McpServer({ name: 'standrig', version: '0.2.0' });
+  const server = new McpServer({ name: 'standrig', version: mcpPackage.version });
   let qaEvidence;
   let sequence = Date.now();
   const source = `mcp_${process.pid}`;

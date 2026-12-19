@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import standRig from '../package.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -41,6 +42,7 @@ test('real stdio MCP, transaction rollback, transient input and SSE', async () =
     };
     assert.equal((await call('/api/context')).data.context.summary.counts.assets,0);
     const health=(await call('/api/health')).data;
+    assert.equal(health.version,standRig.version);
     assert.ok(health.endpoints.includes('/api/checkpoints/restore'));
     assert.ok(health.endpoints.includes('/api/playback/parameters'));
     assert.equal((await call('/api/modeling/transaction','POST',{kind:'import',rig:sample,expectedRevision:(await call('/api/context')).data.context.revision,commit:true,qa:{poses:['neutral'],regions:['full'],width:240,height:240,physics:false}})).status,200);
@@ -75,6 +77,7 @@ test('real stdio MCP, transaction rollback, transient input and SSE', async () =
     let stderr=''; transport.stderr?.on('data',chunk=>stderr+=chunk);
     client=new Client({name:'standrig-integration',version:'1.0.0'});
     await client.connect(transport);
+    assert.equal(client.getServerVersion()?.version,standRig.version);
     const tools=await client.listTools();
     assert.equal(tools.tools.length,23);
     const geometry=tools.tools.find(tool=>tool.name==='standrig_geometry_candidates');

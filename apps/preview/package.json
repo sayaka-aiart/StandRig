@@ -1,11 +1,11 @@
 {
   "name": "@standrig/preview",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@standrig/core": "0.2.0",
-    "@standrig/runtime": "0.2.0"
+    "@standrig/core": "0.3.0",
+    "@standrig/runtime": "0.3.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && vite build",
