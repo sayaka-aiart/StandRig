@@ -133,9 +133,10 @@ export function auditPhysicsSafety(rig: RigDocument, options: PhysicsSafetyOptio
     const before=targets.length;
     for (const id of reached) {
       for(const part of parts) {
-        if(partUsesPhysicsParameter(part,id) || (rig.glue??[]).some(g=>g.enabled && g.status==="active" &&
-          (g.partAId===part.id||g.partBId===part.id) && (g.blendShapes??[]).some(s=>s.parameter===id))) {
-          const meshOnlyFace = part.role === "face" && part.roleStatus === "confirmed" && partUsesOnlyArtMeshPhysicsParameter(part, id);
+        const drivesGlue = (rig.glue??[]).some(g=>g.enabled && g.status==="active" &&
+          (g.partAId===part.id||g.partBId===part.id) && (g.blendShapes??[]).some(s=>s.parameter===id));
+        if(drivesGlue || partUsesPhysicsParameter(part,id)) {
+          const meshOnlyFace = !drivesGlue && part.role === "face" && part.roleStatus === "confirmed" && partUsesOnlyArtMeshPhysicsParameter(part, id);
           const softFaceFeature = part.role === "face-feature" && part.roleStatus === "confirmed";
           targets.push(makeTarget(part,"parameter",undefined,id,structuralIds,meshOnlyFace || softFaceFeature));
         }

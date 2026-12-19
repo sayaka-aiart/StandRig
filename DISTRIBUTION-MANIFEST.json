@@ -1535,8 +1535,8 @@
     {
       "path": "packages/core/src/physicsSafety.ts",
       "normalization": "lf",
-      "bytes": 14247,
-      "sha256": "6629dd0c82b6bdf297fd906f11e97dd22b1f449b854de53cce87d950d53330fc"
+      "bytes": 14301,
+      "sha256": "0b269bba02cf84f9363c1d72dc87d13df2735ad9a51623f17b1ae42c85ca3b9d"
     },
     {
       "path": "packages/core/src/physicsSettlingQa.ts",
@@ -2327,8 +2327,8 @@
     {
       "path": "tests/physics-binding-audit.test.mjs",
       "normalization": "lf",
-      "bytes": 4399,
-      "sha256": "3ff3e4f60be72f7fa8f9be8579341fdb243b3c63ffd56da6f12077461dbf2b2e"
+      "bytes": 4939,
+      "sha256": "b9e93d38f519a764440b1eef01d1b92fdabe665cacacfcd569fc791bf86cb57c"
     },
     {
       "path": "tests/physics-output-paths.test.mjs",
