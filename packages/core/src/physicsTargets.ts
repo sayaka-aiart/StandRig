@@ -3,7 +3,17 @@ import { partParameterTrackUses } from "./drawOrder.js";
 import type { RigPart, RigPendulumSetting } from "./types.js";
 
 export function partUsesPhysicsParameter(part:RigPart, parameter:string):boolean {
+  return partUsesMeshParameter(part,parameter) || partUsesNonMeshParameter(part,parameter);
+}
+
+export function partUsesMeshParameter(part:RigPart, parameter:string):boolean {
   const mesh=part.artMesh?.enabled ? part.artMesh : undefined;
+  return (mesh?.bindings??[]).some(b=>b.parameter===parameter) ||
+    (mesh?.multiBindings??[]).some(b=>b.parameters.includes(parameter)) ||
+    (mesh?.blendShapes??[]).some(s=>s.parameter===parameter);
+}
+
+export function partUsesNonMeshParameter(part:RigPart, parameter:string):boolean {
   return part.alphaReveal?.parameter===parameter ||
     part.contourShade?.yawParameter===parameter || part.contourShade?.pitchParameter===parameter ||
     partParameterTrackUses(part,parameter) ||
@@ -11,9 +21,9 @@ export function partUsesPhysicsParameter(part:RigPart, parameter:string):boolean
     (part.multiBindings??[]).some(b=>b.parameters.includes(parameter)) ||
     (part.blendShapes??[]).some(s=>s.parameter===parameter) ||
     (part.affineBindings??[]).some(b=>b.parameters.includes(parameter)) ||
-    (mesh?.bindings??[]).some(b=>b.parameter===parameter) ||
-    (mesh?.multiBindings??[]).some(b=>b.parameters.includes(parameter)) ||
-    (mesh?.blendShapes??[]).some(s=>s.parameter===parameter) ||
+    (part.warp?.enabled && (part.warp.pins??[]).some(pin=>pin.enabled !== false && (
+      (pin.bindings??[]).some(b=>b.parameter===parameter) ||
+      (pin.multiBindings??[]).some(b=>b.parameters.includes(parameter))))) ||
     (part.artPaths??[]).some(p=>p.enabled!==false && (
       (p.bindings??[]).some(b=>b.parameter===parameter) ||
       (p.blendShapes??[]).some(s=>s.parameter===parameter) ||

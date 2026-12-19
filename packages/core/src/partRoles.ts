@@ -8,6 +8,7 @@ export const PART_ROLE_DEFINITIONS: ReadonlyArray<{ id: RigPartRole; label: stri
   { id: "hair-back", label: "Back hair" }, { id: "hair-side", label: "Side hair" },
   { id: "hair-tail-left", label: "Left hair tail" }, { id: "hair-tail-right", label: "Right hair tail" },
   { id: "neck", label: "Neck" }, { id: "torso", label: "Torso" }, { id: "soft-tissue", label: "Soft tissue" },
+  { id: "upper-arm", label: "Upper arm" }, { id: "forearm", label: "Forearm" }, { id: "hand", label: "Hand" },
   { id: "clothing", label: "Clothing" }, { id: "accessory", label: "Accessory" }
 ];
 
@@ -23,6 +24,12 @@ export function inferPartRole(part: Pick<RigPart, "name" | "tags" | "kind">): Pa
   if (has(nameSource, "brow", "eyebrow", "眉")) return side ? result(side === "right" ? "brow-right" : "brow-left", 0.98, "explicit brow name") : undefined;
   if (has(nameSource, "cheek", "blush", "頬", "ほほ")) return result("face-feature", 0.98, "explicit cheek name");
   if (has(nameSource, "eye", "eyeball", "iris", "pupil", "eyelid", "lash", "目", "瞳", "眼球", "まぶた", "まつげ", "二重")) return side ? result(side === "right" ? "eye-right" : "eye-left", 0.96, "explicit eye/lash name") : undefined;
+  // Sleeve cuffs can contain 口 and arm labels can mention the shoulder or wrist.
+  if (/\bsleeves?\b|袖/.test(nameSource)) return result("clothing", 0.96, "explicit sleeve name");
+  if (/\bupper ?arm\b|上腕|二の腕/.test(nameSource)) return result("upper-arm", 0.96, "explicit upper arm name");
+  if (/\b(fore ?arm|lower arm)\b|前腕/.test(nameSource)) return result("forearm", 0.96, "explicit forearm name");
+  if (/^(?:screen )?(?:(?:left|right|l|r) )?hand(?: (?:[lr]|left|right))?$|^(?:画面)?[左右]?手(?:[左右]|[0-9]+|[ ＿｜（(].*)?$/.test(nameSource))
+    return result("hand", 0.96, "explicit hand name");
   if (has(nameSource, "mouth", "lip", "口", "唇")) return result("mouth", 0.96, "explicit mouth name");
   if (has(nameSource, "front hair", "bang", "fringe", "前髪")) return result("hair-front", 0.96, "explicit front hair name");
   if (has(nameSource, "back hair", "rear hair", "後ろ髪", "後髪")) return result("hair-back", 0.96, "explicit back hair name");

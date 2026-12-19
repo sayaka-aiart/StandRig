@@ -10856,6 +10856,18 @@
                     },
                     {
                       "type": "string",
+                      "const": "upper-arm"
+                    },
+                    {
+                      "type": "string",
+                      "const": "forearm"
+                    },
+                    {
+                      "type": "string",
+                      "const": "hand"
+                    },
+                    {
+                      "type": "string",
                       "const": "soft-tissue"
                     },
                     {
@@ -13432,6 +13444,18 @@
                       },
                       {
                         "type": "string",
+                        "const": "upper-arm"
+                      },
+                      {
+                        "type": "string",
+                        "const": "forearm"
+                      },
+                      {
+                        "type": "string",
+                        "const": "hand"
+                      },
+                      {
+                        "type": "string",
                         "const": "soft-tissue"
                       },
                       {
@@ -13522,6 +13546,18 @@
                       },
                       {
                         "type": "string",
+                        "const": "upper-arm"
+                      },
+                      {
+                        "type": "string",
+                        "const": "forearm"
+                      },
+                      {
+                        "type": "string",
+                        "const": "hand"
+                      },
+                      {
+                        "type": "string",
                         "const": "soft-tissue"
                       },
                       {
@@ -13595,6 +13631,18 @@
                       {
                         "type": "string",
                         "const": "torso"
+                      },
+                      {
+                        "type": "string",
+                        "const": "upper-arm"
+                      },
+                      {
+                        "type": "string",
+                        "const": "forearm"
+                      },
+                      {
+                        "type": "string",
+                        "const": "hand"
                       },
                       {
                         "type": "string",
@@ -17375,6 +17423,18 @@
                               },
                               {
                                 "type": "string",
+                                "const": "upper-arm"
+                              },
+                              {
+                                "type": "string",
+                                "const": "forearm"
+                              },
+                              {
+                                "type": "string",
+                                "const": "hand"
+                              },
+                              {
+                                "type": "string",
                                 "const": "soft-tissue"
                               },
                               {
@@ -19951,6 +20011,18 @@
                                 },
                                 {
                                   "type": "string",
+                                  "const": "upper-arm"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "forearm"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "hand"
+                                },
+                                {
+                                  "type": "string",
                                   "const": "soft-tissue"
                                 },
                                 {
@@ -20041,6 +20113,18 @@
                                 },
                                 {
                                   "type": "string",
+                                  "const": "upper-arm"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "forearm"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "hand"
+                                },
+                                {
+                                  "type": "string",
                                   "const": "soft-tissue"
                                 },
                                 {
@@ -20114,6 +20198,18 @@
                                 {
                                   "type": "string",
                                   "const": "torso"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "upper-arm"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "forearm"
+                                },
+                                {
+                                  "type": "string",
+                                  "const": "hand"
                                 },
                                 {
                                   "type": "string",

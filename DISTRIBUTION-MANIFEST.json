@@ -65,14 +65,14 @@
     {
       "path": "README.en.md",
       "normalization": "lf",
-      "bytes": 24726,
-      "sha256": "f1a7460da3ef260948c7d445162555a292d285321400194d20fa8a16816ce1ce"
+      "bytes": 25280,
+      "sha256": "91c6adfbfd29d14e3bb72790ecf13f3de48d741b4646ccc8fbd76d50385bb635"
     },
     {
       "path": "README.md",
       "normalization": "lf",
-      "bytes": 30543,
-      "sha256": "872e678a6bbe7508d5f4d3a5b50133d44da6ebbc56d69dfd01c8c2f501ab2506"
+      "bytes": 31315,
+      "sha256": "d5e578b5549d444bab5fc260bbedd456d54cce4e63f1f81163dae792640f03ce"
     },
     {
       "path": "SECURITY.md",
@@ -455,8 +455,8 @@
     {
       "path": "docs/API.md",
       "normalization": "lf",
-      "bytes": 19117,
-      "sha256": "88b8dea75e8e074ed8dbeac20b09424d3737a96f81cf78e2087c75de4441bad8"
+      "bytes": 20337,
+      "sha256": "492c19a0fb6dbc68925e743ec08b5d1ffa316d8deeb60ca5b3e71085144fab56"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -581,8 +581,8 @@
     {
       "path": "docs/openapi.json",
       "normalization": "lf",
-      "bytes": 992018,
-      "sha256": "b1b45b700f177fd611cded1696d83457cbaa842485477fcac961c633c54e0ef6"
+      "bytes": 995658,
+      "sha256": "4cf1e2e3a08bf642a99e82094423f3d6ff8893ef95ba0bd71089593c3e7fed88"
     },
     {
       "path": "examples/agent-client.mjs",
@@ -953,8 +953,8 @@
     {
       "path": "packages/contracts/src/operations.mjs",
       "normalization": "lf",
-      "bytes": 46920,
-      "sha256": "642b71f48a5f9ac955456b12e19a97e86bdffae69c027b29eb77c504f9e2c52b"
+      "bytes": 47168,
+      "sha256": "1b550191a78b7c78088f1f2e859e3aaf67d4b45692f78e1b7574057b2b48fd06"
     },
     {
       "path": "packages/core/package.json",
@@ -1529,8 +1529,8 @@
     {
       "path": "packages/core/src/partRoles.ts",
       "normalization": "lf",
-      "bytes": 6226,
-      "sha256": "1b604889c2b7f29e4a7e5e5fb45c98910aaf6e269f520da95ad493e212402ef9"
+      "bytes": 6967,
+      "sha256": "f9f4a624220686ba57404874f27bcaa9952911b7e384da45b3acc28a2f1ea3e4"
     },
     {
       "path": "packages/core/src/pendulumPhysics.ts",
@@ -1559,8 +1559,8 @@
     {
       "path": "packages/core/src/physicsSafety.ts",
       "normalization": "lf",
-      "bytes": 14301,
-      "sha256": "0b269bba02cf84f9363c1d72dc87d13df2735ad9a51623f17b1ae42c85ca3b9d"
+      "bytes": 14891,
+      "sha256": "e5a6f2de171ea98ba7fa6f83342690a94d99ce321436160998161eca760719a9"
     },
     {
       "path": "packages/core/src/physicsSettlingQa.ts",
@@ -1571,8 +1571,8 @@
     {
       "path": "packages/core/src/physicsTargets.ts",
       "normalization": "lf",
-      "bytes": 1987,
-      "sha256": "85ccd84a63d94e4b15394f83d09e2722e9e69b74d9483864e5178032b95e339b"
+      "bytes": 2475,
+      "sha256": "e5d709369b6be613ff6353500e5564598a9a8f9df825b59594d6e0327f26159c"
     },
     {
       "path": "packages/core/src/png.ts",
@@ -1601,8 +1601,8 @@
     {
       "path": "packages/core/src/readiness.ts",
       "normalization": "lf",
-      "bytes": 16961,
-      "sha256": "f1d8e5318ad82ac6918672d5af552333e4276a069286a15e3f138b442bdb9020"
+      "bytes": 17021,
+      "sha256": "96ad15067dff6e06eff3089c789333690f88cdbc76715b74621f4cf3143c0641"
     },
     {
       "path": "packages/core/src/readinessCalibration.ts",
@@ -1805,8 +1805,8 @@
     {
       "path": "packages/core/src/types.ts",
       "normalization": "lf",
-      "bytes": 28343,
-      "sha256": "04090bc7ee6f059e15a0bd17cd74097b63269b5a1cfa573e30cfce0e543eb914"
+      "bytes": 28384,
+      "sha256": "01c7e7247de7303dc4713c49264777db2e9c9b3656e21828a311806b5cec252e"
     },
     {
       "path": "packages/core/src/warp.ts",
@@ -2125,6 +2125,12 @@
       "normalization": "lf",
       "bytes": 965,
       "sha256": "9bf783f03138620caa95fda3bea4a22b72cf7e05d2c34074bbacbae8930e0f24"
+    },
+    {
+      "path": "tests/arm-physics.test.mjs",
+      "normalization": "lf",
+      "bytes": 6390,
+      "sha256": "deffadc448bc2ab2c82fef1a010164d6540b2e6792e3edb0f2af025f5e1db8ee"
     },
     {
       "path": "tests/artmesh-surface-composition.test.mjs",
