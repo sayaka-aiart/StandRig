@@ -8,6 +8,7 @@
       "types": "./src/index.d.ts",
       "default": "./src/operations.mjs"
     },
+    "./body-x": "./src/body-x.mjs",
     "./geometry": {
       "types": "./src/geometry.d.ts",
       "default": "./src/geometry.mjs"

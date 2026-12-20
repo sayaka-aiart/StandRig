@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "label": "Body X example",
+  "canvas": [360, 640],
+  "neck": [180, 96],
+  "sole": [180, 603],
+  "measures": {
+    "chest": [["bodice"], 550, "half", 1]
+  },
+  "profiles": {
+    "hem": {
+      "type": "sections",
+      "start": "torso",
+      "blend": [690, 825],
+      "rows": [[675, 0, 35, 130, 100], [850, 0, 15, 180, 125], [1020, 0, 8, 205, 150]]
+    }
+  },
+  "layers": {
+    "leftLeg":  { "psdId": 0, "bind": "legL", "role": "clothing", "order": [[-1, 1], [0, 1], [1, 2]] },
+    "rightLeg": { "psdId": 1, "bind": "legR", "role": "clothing", "order": [[-1, 2], [0, 2], [1, 1]] },
+    "bodice":   { "psdId": 2, "bind": "torso", "role": "torso", "order": [[0, 3]] },
+    "lower":    { "psdId": 3, "bind": "hem", "role": "clothing", "order": [[0, 4]] }
+  }
+}

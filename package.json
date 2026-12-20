@@ -10,6 +10,7 @@
     "build:geometry": "node scripts/build-geometry.mjs",
     "build": "npm run build --workspace=@standrig/core && npm run build --workspace=@standrig/runtime && npm run build --workspace=@standrig/service && npm run build --workspace=@standrig/preview",
     "start": "node apps/service/dist/cli.js",
+    "body:x": "node scripts/body-x.mjs",
     "mcp": "node packages/mcp/src/cli.mjs",
     "dev": "npm run dev --workspace=@standrig/preview",
     "test": "npm run schemas:check && node scripts/smoke.mjs && node --test tests/*.test.mjs",

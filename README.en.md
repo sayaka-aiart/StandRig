@@ -23,6 +23,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | --- | --- |
 | Artwork import | Image layers, positions, hierarchy and other supported properties from a parts-separated PSD |
 | 3D head fitting | [Fit a head to layered artwork](docs/HEAD-XY.md), select which hair layers to include, and compare the projected head with 25 editable 2D poses covering ±40° yaw and ±30° pitch. Reuse [shape settings](templates/head-xy.head.json) across drawings while fitting each face separately. |
+| 3D body fitting | [Map layered artwork to a fitted body and garment profiles](docs/BODY-X.md) and bake nine editable Body X poses from −40° to +40°. Preview the 3D form beside the 2D model. |
 | Modeling | Edit, dry-run, run numeric QA, commit and restore through MCP / HTTP APIs. AI operation requires a separate MCP-compatible client |
 | Reference images | [Generate candidate keyforms from reference images](docs/GEOMETRY.md#参照画像から変形を調整する) using Rust feature matching and compare images in the WebGL 2 preview. |
 | Shading, motion and warps | [Set up neck shading, XPBD hair and cloth physics, per-part warps and local UV lighting](#add-shading-motion-and-warps) |
@@ -115,6 +116,12 @@ Only parts with authored bindings move. The sample demonstrates basic movements 
 3. Connect your AI client and describe the parts you want to move and their intended ranges.
 
 Input is **PSD only**, with at least two image layers containing artwork. Direct PNG import, flattened or single-layer PSDs, PSB files and automatic part separation are unsupported. Layer count alone cannot establish whether artwork is separated appropriately. Not all Photoshop features are reproduced. See the [PSD input guide](docs/PSD.md).
+
+## Create body turns from a layered PSD
+
+After building, run `npm run --silent body:x -- --inspect source.psd` to list the layer indices and bounds. Copy the [example plan](templates/body-x.json) and set the canvas dimensions, neck and sole anchors, layer indices and surface assignments for your artwork.
+
+Run `npm run body:x -- --plan body.json --psd source.psd --out check` to validate a new workspace. Repeat with `--out result --phase import` for the editable `Body-X.srig`, motion clip, GLB and standalone `Body-X.html` comparison. Each output directory must be new. See the [Body X guide](docs/BODY-X.md) for measurements and custom clothing profiles.
 
 ## Create head turns with the 3D head tool
 
