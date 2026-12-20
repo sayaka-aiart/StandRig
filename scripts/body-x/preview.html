@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ja">
+  <!-- SPDX-License-Identifier: Apache-2.0 --><meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>StandRig ｜ 3D素体と身体X</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101624;
+      color: #e5ebf4;
+      font:
+        14px/1.5 'Yu Gothic UI',
+        Meiryo,
+        sans-serif;
+    }
+    main {
+      max-width: 1400px;
+      margin: auto;
+      height: 100dvh;
+      min-height: 460px;
+      display: grid;
+      padding: 0 3vmin 15px;
+      grid-template-rows: 62px 1fr auto;
+      gap: 8px;
+    }
+    header,
+    footer,
+    section,
+    .actions {
+      display: flex;
+      align-items: center;
+    }
+    header {
+      justify-content: space-between;
+      gap: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+    h1 span {
+      color: #97a7c1;
+      font-weight: 400;
+      margin-left: 14px;
+      font-size: 13px;
+    }
+    #status {
+      color: #9bddd7;
+    }
+    section {
+      min-height: 0;
+      gap: 12px;
+      align-items: stretch;
+      justify-content: center;
+    }
+    article {
+      width: 50%;
+      border: 1px solid #2f3c52;
+      border-radius: 14px;
+      position: relative;
+      display: grid;
+      grid-template-rows: 38px minmax(0, 1fr);
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 42%, #27364b, #192234 78%);
+    }
+    h2 {
+      font-size: 14px;
+      font-weight: 550;
+      margin: 0;
+      padding: 13px 18px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h2 i {
+      background: #84d3cd;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    article + article i {
+      background: #f594a9;
+    }
+    h2 small {
+      color: #a8bbd1;
+      font-weight: 400;
+      font-size: 12px;
+      margin-left: auto;
+    }
+    .view {
+      position: relative;
+      overflow: hidden;
+      container-type: size;
+      margin: 5px 3px 12px;
+    }
+    .frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(100cqw, var(--fit-width));
+      aspect-ratio: var(--fit-ratio);
+    }
+    /* The renderer rounds the drawing buffer to device pixels. Keep layout independent of that buffer. */
+    .frame canvas {
+      position: absolute;
+      display: block;
+      width: 100%;
+      height: var(--stage-height);
+      bottom: 0;
+      left: 0;
+    }
+    footer {
+      justify-content: center;
+      gap: 14px;
+      padding-top: 9px;
+      flex-wrap: wrap;
+    }
+    .actions {
+      gap: 6px;
+    }
+    button {
+      cursor: pointer;
+      color: #dbe6f9;
+      background: #1e293e;
+      border: 1px solid #34445f;
+      border-radius: 8px;
+      font: inherit;
+      min-height: 36px;
+      padding: 5px 13px;
+    }
+    button:hover {
+      background: #354660;
+    }
+    button[aria-pressed='true'],
+    #play {
+      background: #99e4d6;
+      color: #152933;
+      font-weight: 600;
+      border-color: #99e4d6;
+    }
+    input {
+      accent-color: #8be0d0;
+      width: 100%;
+      cursor: pointer;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      width: clamp(155px, 34vw, 520px);
+      gap: 14px;
+    }
+    output {
+      font-size: 18px;
+      min-width: 60px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #warning {
+      position: absolute;
+      left: 5%;
+      top: 44%;
+      width: 90%;
+      text-align: center;
+      color: white;
+    }
+    a {
+      color: #a4f6ea;
+    }
+    @media (max-width: 800px) {
+      h1 span,
+      h2 small {
+        display: none;
+      }
+      main {
+        padding: 0 1vmin 10px;
+        grid-template-rows: 48px 1fr auto;
+      }
+      h1 {
+        font-size: 14px;
+      }
+      h2 {
+        padding: 6px;
+        font-size: 13px;
+      }
+      header {
+        padding: 0 10px;
+      }
+      section {
+        gap: 5px;
+      }
+      footer {
+        gap: 6px;
+      }
+      button {
+        padding: 3px 8px;
+        font-size: 13px;
+      }
+      label {
+        width: 46vw;
+      }
+      #status {
+        font-size: 11px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1><span id="model-name"></span> 身体の回転<span>PSDから作った素体と2Dメッシュ</span></h1>
+      <div id="status">読み込み中…</div>
+    </header>
+    <section>
+      <article>
+        <h2><i></i>3D素体<small>衣装を除いた11部位</small></h2>
+        <div class="view">
+          <div class="frame"><canvas id="form" width="720" height="1280"></canvas></div>
+        </div>
+      </article>
+      <article>
+        <h2>
+          <i></i>StandRig<small><span id="count"></span></small>
+        </h2>
+        <div class="view">
+          <div class="frame">
+            <canvas id="draw"></canvas><canvas id="wire" hidden style="pointer-events: none"></canvas>
+          </div>
+        </div>
+      </article>
+    </section>
+    <footer>
+      <button id="play">一時停止</button>
+      <label
+        ><input id="turn" aria-label="身体X" type="range" min="-40" max="40" step=".25" value="0" /><output
+          id="angle"
+          >0°</output
+        ></label
+      >
+      <div class="actions">
+        <button data-x="-40">−40°</button><button data-x="0">正面</button><button data-x="40">+40°</button>
+      </div>
+      <button id="mesh" aria-pressed="false">メッシュ表示</button>
+    </footer>
+  </main>
+  <div id="warning" hidden></div>
+  <script type="application/octet-stream" id="payload">
+    PAYLOAD
+  </script>
+  <script>
+    VIEWER;
+  </script>
+</html>

@@ -23,6 +23,7 @@ This is an actual screenshot of an imported character PSD. The character's PSD a
 | --- | --- |
 | Artwork import | Image layers, positions, hierarchy and other supported properties from a parts-separated PSD |
 | 3D head fitting | [Fit a head to layered artwork](docs/HEAD-XY.md), select which hair layers to include, and compare the projected head with 25 editable 2D poses covering ±40° yaw and ±30° pitch. Reuse [shape settings](templates/head-xy.head.json) across drawings while fitting each face separately. |
+| Body X (left and right turns) | [Create body turns from a layered PSD](#create-body-turns-from-a-layered-psd). Generate nine poses from −40° to +40° and compare the 3D figure with the 2D model. |
 | Modeling | Edit, dry-run, run numeric QA, commit and restore through MCP / HTTP APIs. AI operation requires a separate MCP-compatible client |
 | Reference images | [Generate candidate keyforms from reference images](docs/GEOMETRY.md#参照画像から変形を調整する) using Rust feature matching and compare images in the WebGL 2 preview. |
 | Shading, motion and warps | [Set up neck shading, XPBD hair and cloth physics, per-part warps and local UV lighting](#add-shading-motion-and-warps) |
@@ -114,7 +115,27 @@ Only parts with authored bindings move. The sample demonstrates basic movements 
 2. Check the positions, stacking order, colors and visibility against your intended artwork.
 3. Connect your AI client and describe the parts you want to move and their intended ranges.
 
-Input is **PSD only**, with at least two image layers containing artwork. Direct PNG import, flattened or single-layer PSDs, PSB files and automatic part separation are unsupported. Layer count alone cannot establish whether artwork is separated appropriately. Not all Photoshop features are reproduced. See the [PSD input guide](docs/PSD.md).
+The import screen accepts **PSD files only**, with at least two image layers containing artwork. Direct PNG import, flattened or single-layer PSDs, PSB files and automatic part separation are unsupported. Layer count alone cannot establish whether artwork is separated appropriately. Not all Photoshop features are reproduced. See the [PSD input guide](docs/PSD.md).
+
+## Create body turns from a layered PSD
+
+The `body:x` command turns a front-facing drawing from the neck down. It uses the depth of the torso, arms, legs and clothing to create nine editable poses on `ParamBodyAngleX` from −40° to +40°. You can adjust each pose's mesh in StandRig. Set up head turns, hair and physics separately.
+
+1. **Inspect the layers.** After building StandRig, create a `work` folder alongside the StandRig folder and place your artwork in `work/source.psd`. Run this command from the StandRig folder.
+
+   ```sh
+   npm run --silent body:x -- --inspect ../work/source.psd
+   ```
+
+2. **Assign the parts.** Copy the [example plan](templates/body-x.json) to `../work/body.json`. Set the canvas size and the neck and sole coordinates to match your drawing. For each part, set `psdId` to the layer's `id` from step 1, `bind` to a body surface or clothing profile, and `order` to the draw order at each chosen angle.
+3. **Check and export.** The first command checks for flipped triangles and samples draw-order transitions. Once it passes, run the second command to export a new model. Use a fresh directory for each `--out` path. Your current model stays unchanged.
+
+   ```sh
+   npm run body:x -- --plan ../work/body.json --psd ../work/source.psd --out ../work/check
+   npm run body:x -- --plan ../work/body.json --psd ../work/source.psd --out ../work/result --phase import
+   ```
+
+Open `../work/result/Body-X.html` in a browser. Drag the slider through both extremes and the angles in between. Check for gaps at the shoulders, sleeves and waist, and watch how the legs overlap as the body turns. The same folder contains the editable `Body-X.srig`, a 10-second motion clip (`Body-X.standrig-motion.json`) and the 3D figure (`Body.glb`). See the [Body X guide](docs/BODY-X.md) for measurements and clothing profiles.
 
 ## Create head turns with the 3D head tool
 

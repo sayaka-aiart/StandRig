@@ -16,7 +16,9 @@ Route inventory: `docs/api-routes.json`. Main API schemas: `docs/openapi.json`. 
 
 ## Import and project isolation
 
-PSD parsing is browser-side through the supplied import screen; there is no HTTP multipart PSD endpoint or MCP PSD-import tool. Import preserves initial layer placement, not a finished rig or automatic motion bindings. See docs/PSD.md for preparation and Photoshop feature limitations.
+The import screen parses PSDs in the browser. Its initial import preserves layer placement. There is no HTTP multipart PSD endpoint or MCP PSD-import tool. See docs/PSD.md for preparation and Photoshop feature limitations.
+
+For a standing figure's Body X, use the local [body fitting CLI](docs/BODY-X.md) after building. Start with `npm run --silent body:x -- --inspect source.psd`. Map the confirmed layers, neck, soles and any garment profiles in a copy of [the plan](templates/body-x.json). Supply prepared pixels for layers that need compositing. Run `npm run body:x -- --plan body.json --psd source.psd --out check` first. Use a fresh output path and `--phase import` to generate a separate workspace and portable model. Review the offline comparison at both extremes and draw-order transitions. Keep artwork, plans, generated workspaces and QA outside the source tree.
 An AI with an existing compatible RigDocument uses `/api/modeling/transaction` with `kind:"import"`, the complete `rig`, current `expectedRevision`, explicit `qa` and `commit:false`. Inspect the result before committing. The PSD/sample UI uses the same path. See docs/API.md.
 External textures must already exist under the selected data directory's `public/`; embedded PNG assets are portable without externalization. Legacy asset persistence is disabled by default. For a portable `standrig-bundle`, import `bundle.rig`, never the wrapper. No bundle picker is included in the PSD UI.
 
