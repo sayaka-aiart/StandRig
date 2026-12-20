@@ -24,8 +24,8 @@
   <label class="legend">顔ベース　<small>輪郭の取得元</small><select id="skin"></select></label>
   <label class="legend">XYを生成する範囲
    <select id="scope">
-    <option value="all">顔・耳 ＋ 前髪・頭頂・後ろ髪・横髪</option>
-    <option value="withoutSides">顔・耳 ＋ 前髪・頭頂・後ろ髪</option>
+    <option value="all">顔・耳 ＋ 前髪・頭頂・後ろ髪・横髪・結び髪</option>
+    <option value="withoutSides">顔・耳 ＋ 前髪・頭頂・後ろ髪・結び髪</option>
     <option value="face">顔・耳のみ</option>
    </select>
   </label>
@@ -83,6 +83,16 @@
     <label>顎の前後 <input type="range" id="jaw" min="-18" max="18" value="0"><output></output></label>
     <label id="curveControl" hidden title="こめかみから頬を通り、顎に向かう毛束の立体感を調整します。0%で従来の形。スライダーを離すと2Dも更新します。">横髪の丸み <input type="range" id="lockCurve" min="0" max="100" value="100"><output></output></label>
     <label id="setbackControl" hidden title="横を向いたときに奥の毛先を頬へ寄せます。0%で従来の位置。スライダーを離すと2Dも更新します。">奥の横髪を引く <input type="range" id="farLockSetback" min="0" max="100" value="70"><output></output></label>
+   </div>
+   <div id="volumeControls" hidden>
+    <div class="top"><h2>髪の立体感</h2><button id="volumeDefault" title="下の5項目だけを新しい標準値にします">髪の標準値に戻す</button></div>
+    <div class="sliders">
+     <label title="前髪、頭頂、ハイライトを同じ丸い曲面に沿わせます">前髪の丸み <input type="range" id="capRoundness" min="0" max="100" value="100"><output></output></label>
+     <label title="上を向いたときの前髪の膨らみを抑えます">上向きの厚み抑制 <input type="range" id="fringeTrim" min="0" max="100" value="100"><output></output></label>
+     <label title="斜め上で奥の髪が側面へ回り込む量です">奥への回り込み <input type="range" id="upperWrap" min="0" max="100" value="100"><output></output></label>
+     <label title="斜め上で前に出る上部を頭頂に引き込みます">頭頂への引き込み <input type="range" id="crownPull" min="0" max="100" value="100"><output></output></label>
+     <label title="斜め下で頭頂から結び目にかけて丸みを出します">後頭部の丸み <input type="range" id="rearVolume" min="0" max="100" value="100"><output></output></label>
+    </div>
    </div>
   </section>
   <section class="result">

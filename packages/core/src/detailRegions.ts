@@ -94,7 +94,7 @@ const REGION_SPECS: RegionSpec[] = [
     minHeight: 560,
     paddingRatio: 0.32,
     matches: (part) =>
-      (!nameHas(part, ["手首"]) && nameHas(part, ["首", "首の影", "輪郭", "服首", "首下", "胸元フリル"])) ||
+      (part.name.replace(/(?:足|手)首/g, "").includes("首") || nameHas(part, ["輪郭", "胸元フリル"])) ||
       tagHas(part, ["neck", "outline"])
   },
   {
@@ -311,7 +311,10 @@ function inNamedGroup(part: RigPart, context: RegionContext, groupName: string):
 }
 
 function nameHas(part: RigPart, needles: string[]): boolean {
-  return needles.some((needle) => part.name.includes(needle));
+  // A knot on an ankle ribbon is not an eye. Matching the final kanji in
+  // these compounds can make a small face ROI span the entire stage.
+  const name = part.name.replace(/(?:結び|継ぎ|縫い|折り|編み|境)目|袖口/g, " ");
+  return needles.some((needle) => name.includes(needle));
 }
 
 function tagHas(part: RigPart, needles: string[]): boolean {

@@ -1,6 +1,6 @@
 # Runtime compatibility policy
 
-This document describes the planned compatibility policy. StandRig 0.3.1 keeps rig schema `0.1.0` and the existing loading behavior.
+This document describes the planned compatibility policy. StandRig 0.3.2 keeps rig schema `0.1.0` and reads both v1 and v2 model bundles.
 
 This policy replaces the exploratory compatibility notes in ARCHITECTURE.md. The project has not been promoted yet, but its GitHub history is already public: existing unversioned files must remain recoverable. Production-character E2E has been completed according to the project owner; this decision does not reopen that completed work.
 
@@ -26,11 +26,11 @@ The intended model header is:
 
 This is a header excerpt, not a complete importable model.
 
-- Application/package version (`0.3.1`): shipped software release.
+- Application/package version (`0.3.2`): shipped software release.
 - Rig `schemaVersion` (`0.2.0`): data-format contract. This increments because the new compatibility field is required. Existing rigs currently use `0.1.0`.
 - Rig `runtimeCompatibility` (`1`): integer identifying evaluation semantics, independent of software release numbering.
 
-Keep the outer standrig-bundle version at 1 because its envelope is unchanged; the embedded rig header is authoritative. Do not duplicate a second compatibility selector in the bundle, tracking adapter or playback session. `createdWith` may be diagnostic metadata but must not select an evaluator.
+The portable writer uses standrig-bundle v2 for enabled local or linked blend constraints and for per-pair Glue influence or pins. This prevents older readers from silently changing deformation. Other models retain v1. Both versions use the same rig schema and support standrig-packed v1. The bundle version limits reader support and does not select a different evaluator.
 
 ## 3. Reader and writer behavior
 

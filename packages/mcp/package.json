@@ -1,12 +1,12 @@
 {
   "name": "@standrig/mcp",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "dependencies": {
     "@modelcontextprotocol/server": "2.0.0",
     "zod": "4.4.3",
-    "@standrig/contracts": "0.3.1"
+    "@standrig/contracts": "0.3.2"
   },
   "license": "Apache-2.0"
 }

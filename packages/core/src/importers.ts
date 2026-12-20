@@ -14,6 +14,7 @@ import {
 } from "./types.js";
 
 interface PsdLikeLayer {
+  id?: number;
   name?: string;
   hidden?: boolean;
   opacity?: number;
@@ -200,6 +201,7 @@ export async function createRigFromPsdFile(file: File, options: PsdImportOptions
     });
     parts.push({
       id: partId,
+      ...(Number.isSafeInteger(layer.id) && layer.id! > 0 ? {psdLayerId: layer.id} : {}),
       name: layerName,
       kind: "image",
       assetId,

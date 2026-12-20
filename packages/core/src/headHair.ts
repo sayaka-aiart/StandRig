@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createRectArtMesh } from "./artMesh.js";
+import { capShape, hairVolume } from "./headHairVolume.js";
 import { chinDepth } from "./headPlacement.js";
 import { fitProjectedMesh } from "./headMeshFit.js";
 import type { Box, HeadFit, Point, Point3 } from "./illustrationHead.js";
 import type { RigPart } from "./types.js";
 
 export const DEFAULT_FAR_LOCK_SETBACK=.70;
-export const hairKinds=["frontHair","crownHair","backHair","sideHair"] as const;
+export const hairKinds=["frontHair","crownHair","backHair","sideHair","tiedHair"] as const;
 export type HairKind=typeof hairKinds[number];
 export function isHeadHair(kind:string):kind is HairKind{
   return (hairKinds as readonly string[]).includes(kind);
@@ -20,6 +21,9 @@ const hairBase=/髪の?ベース|hair[-_ ]?base/;
 const back=/後頭|後ろ髪|うしろ髪|後髪|襟足|えりあし|バックヘア|髪[ _-]*後|(?:back|rear)[-_ ]?hair|hair[-_ ]?(?:back|rear)|nape/;
 const fringe=/前髪|まえがみ|前がみ|前毛|髪[ _-]*前|前の髪|フロントヘア|fringe|bangs?|forelock|front[-_ ]?hair|hair[-_ ]?front/;
 export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined{
+  // Named PSD folders can include ribbons, pins and ornaments. Only an
+  // explicit material assignment or a confirmed tail role opts into orbiting.
+  if(part.roleStatus==="confirmed"&&(part.role==="hair-tail-left"||part.role==="hair-tail-right"))return "tiedHair";
   if(part.role&&/^(?:hair-tail|clothing|accessory|neck|torso|soft-tissue)/.test(part.role))return;
   const name=normalize(part.name+" "+part.id),context=normalize(parents);
   // A PSD folder can contain both the fringe and side locks. Prefer an
@@ -27,17 +31,18 @@ export function classifyHeadHair(part:RigPart,parents:string):HairKind|undefined
   if(other.test(name)||/twin|pigtail|ponytail|ツイン|テール|結び髪|髪飾|髪留|accessor|リボン/.test(context))return;
   const sideInFolder=/^(?:サイド|side)(?:[ _-]?[lr左右])?$/.test(normalize(part.name))&&/hair|髪/.test(context);
   if(part.role==="hair-side"||sideLock.test(name)||sideInFolder)return "sideHair";
-  // A generic hair base can also be a named section, e.g. 後ろ髪ベース.
-  if(top.test(name))return "crownHair";
+  // A combined back-and-crown layer must still move behind the neck.
   if(back.test(name))return "backHair";
+  if(top.test(name))return "crownHair";
   if(fringe.test(name))return "frontHair";
+  if(/側頭部|側頭髪/.test(name))return "backHair";
   if(hairBase.test(name))return "crownHair";
   if(part.role==="hair-back")return "backHair";
   if(part.role==="hair-front")return "frontHair";
   if(other.test(context)&&!fringe.test(context)&&!back.test(context))return;
   if(sideLock.test(context)&&!fringe.test(context))return "sideHair";
-  if(top.test(context))return "crownHair";
   if(back.test(context))return "backHair";
+  if(top.test(context))return "crownHair";
   if(fringe.test(context))return "frontHair";
   if(hairBase.test(context))return "crownHair";
   if(/hair|髪/.test(context+" "+name)&&/streak|sheen|メッシュ|前束|ハイライト|つや|ツヤ/.test(name))return "frontHair";
@@ -47,18 +52,62 @@ interface Alpha { width:number; height:number; data:ArrayLike<number> }
 interface HairEdge extends Point { crown?:number; back?:number }
 interface HairTexture { area:Box; texture:Alpha }
 export interface LockGuide { temple:number; cheek:number; tip:number; end:number; edge?:HairEdge[] }
-export interface HairFit { x:number; top:number; radius:number; bottom:number; sides?:[LockGuide,LockGuide] }
+export interface HairFit { x:number; top:number; radius:number; bottom:number; separateCrown?:boolean; sides?:[LockGuide,LockGuide]; ties?:[Point,Point] }
 const {min,max,abs}=Math;
 const clamp=(x:number)=>max(0,min(x,1));
 export function fitHairCap(face:Box,boxes:{kind:HairKind;box:Box}[]):HairFit{
+  const ties=boxes.filter(l=>l.kind==="tiedHair");
+  boxes=boxes.filter(l=>l.kind!=="tiedHair");
   const crown=boxes.filter(l=>l.kind==="crownHair");
   const shell=crown.length?crown:boxes.filter(l=>l.kind!=="sideHair");
   const mid=face.x+face.width/2;
   const lo=min(mid,...shell.map(l=>l.box.x)),hi=max(mid,...shell.map(l=>l.box.x+l.box.width));
   const y=min(face.y-face.height*.045,...boxes.filter(l=>l.kind!=="sideHair").map(l=>l.box.y));
   const bottom=max(face.y+face.height*.9,...boxes.filter(l=>l.kind==="backHair").map(l=>l.box.y+l.box.height));
-  return {x:mid+max(-.05*face.width,min(.05*face.width,(hi+lo)/2-mid)),
-    top:max(face.y-.38*face.height,y),radius:max(.54*face.width,min(.87*face.width,(hi-lo)/2)),bottom};
+  const cap:HairFit={x:mid+max(-.05*face.width,min(.05*face.width,(hi+lo)/2-mid)),
+    top:max(face.y-.38*face.height,y),radius:max(.54*face.width,min(.87*face.width,(hi-lo)/2)),bottom,
+    separateCrown:crown.length>0};
+  if(ties.length){
+    // The highest overlapping piece usually carries the knot. A central
+    // or joined drawing must not pull both anchors to the outer corners.
+    function root(s:number){
+      const group=ties.map(l=>l.box).filter(b=>s*(b.x+b.width/2-cap.x)>.14*cap.radius)
+        .sort((a,b)=>a.y-b.y);
+      const first=group[0],near=first?s*((s<0?first.x+first.width:first.x)-cap.x):1;
+      const distance=min(.97,max(.68,near+.08));
+      const y=first?first.y+.09*face.height:cap.top+.42*face.height;
+      return {x:cap.x+s*cap.radius*distance,y:min(cap.top+.68*face.height,max(cap.top+.15*face.height,y))};
+    }
+    cap.ties=[root(-1),root(1)];
+  }
+  return cap;
+}
+
+// An accessory split into paint layers needs one shared pivot. Only
+// adjacent, small pieces qualify. Hats still use the entire cap surface.
+export function ornamentMounts(cap:HairFit, pieces:{id:string;box:Box}[]){
+  const mounts=new Map<string,Point>();
+  const size=cap.radius,margin=.045*size;
+  const groups:{ids:string[];left:number;right:number;top:number;bottom:number}[]=[];
+  for(const {id,box} of pieces){
+    if(box.width>size*.85||box.height>size*.85)continue;
+    const g={ids:[id],left:box.x,right:box.x+box.width,top:box.y,bottom:box.y+box.height};
+    for(let i=groups.length-1;i>=0;i--){
+      const q=groups[i];
+      if(q.left>g.right+margin||q.right<g.left-margin||q.top>g.bottom+margin||q.bottom<g.top-margin)continue;
+      g.ids.push(...q.ids);
+      g.left=min(q.left,g.left);g.right=max(q.right,g.right);
+      g.top=min(q.top,g.top);g.bottom=max(q.bottom,g.bottom);
+      groups.splice(i,1);
+    }
+    groups.push(g);
+  }
+  for(const group of groups){
+    if(max(group.right-group.left,group.bottom-group.top)>size)continue;
+    const anchor={x:(group.left+group.right)/2,y:(group.top+group.bottom)/2};
+    for(const id of group.ids)mounts.set(id,anchor);
+  }
+  return mounts;
 }
 
 // Measure each lock from its visible ink in the neutral stage. The same
@@ -119,6 +168,12 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
   const eye=(fit.leftEye.y+fit.rightEye.y)/2,R=fit.box.width*.5*fit.depth;
   const reach=chinDepth(fit)*((fit.faceDepth??1)-1);
   const turn=yaw/40,tilt=pitch/30;
+  const gains=hairVolume(fit);
+  const active=(turn||tilt)&&(gains.capRoundness||tilt>0&&(gains.fringeTrim||turn&&(gains.upperWrap||gains.crownPull))
+    ||tilt<0&&turn&&gains.rearVolume);
+  const shape=active?capShape(gains,yaw,pitch):undefined;
+  const seat=max(gains.capRoundness,tilt>0?max(gains.crownPull,gains.upperWrap)*abs(turn)*tilt:
+    gains.rearVolume*abs(turn)*-tilt);
   const smooth=(a:number)=>{const x=clamp(a);return x*x*(3-2*x);};
   const projected=(p:Point,kind:HairKind):Point3=>{
     const back=kind==="backHair";
@@ -143,21 +198,107 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
   // given UV even when one layer has much denser topology than the other.
   const n=16,width=2.16*cap.radius,height=max(.55*fit.box.height,eye-cap.top+.17*fit.box.height);
   const left=cap.x-width*.5,top=cap.top-.025*fit.box.height;
-  let field:Point3[]|undefined;
-  function build(){
+  const span=max(1,eye-cap.top);
+  let field:Point3[]|undefined,rearField:Point3[]|undefined;
+  function build(back=false){
     const grid=createRectArtMesh(1,1,{preset:"face-feature",columns:n,rows:n});
     const rest=grid.vertices.map(v=>({x:left+width*v.u,y:top+height*v.v}));
-    const goal=rest.map(p=>projected(p,"frontHair"));
-    const fitted=fitProjectedMesh(grid,goal,rest,new Set(),50);
+    const fixed=new Set<string>();
+    const goal=rest.map((p,i)=>{
+      if(!back){
+        const base=projected(p,"frontHair");
+        if(!shape)return base;
+        const q=shape((p.x-cap.x)/cap.radius,(p.y-cap.top)/span,
+          {x:(base.x-cap.x)/cap.radius,y:(base.y-cap.top)/span});
+        return {x:cap.x+q.x*cap.radius,y:cap.top+q.y*span,z:base.z};
+      }
+      // A single layer may contain the parting as well as the nape. Keep
+      // the roots on the fitted cap and release the sides toward the ears.
+      const a=front(p),q=projected(p,"backHair");
+      const v=(p.y-cap.top)/span,u=abs(p.x-cap.x)/cap.radius;
+      const join=1-(1-smooth((v-.36)/.72))*(1-smooth((u-.57)/.33));
+      // Separate rear art follows the upper shell under the parting and
+      // peels away progressively towards the ear and nape.
+      const t=cap.separateCrown?1-seat*(.75-.52*smooth((v-.2)/.74)):
+        join*(1-.48*seat*(1-smooth((v-.32)/.65)));
+      if(t===0)fixed.add(grid.vertices[i].id);
+      const near=clamp(-turn*(p.x-cap.x)/cap.radius);
+      const fullness=cap.separateCrown?gains.capRoundness*min(1,turn*turn+tilt*tilt)*
+        Math.sin(Math.PI*clamp((v-.13)/1.16))*(.064+.052*near):0;
+      return {x:a.x+(q.x-a.x)*t+(p.x-cap.x)*fullness,y:a.y+(q.y-a.y)*t,z:q.z};
+    });
+    // Smooth the change in displacement over the shared grid, never
+    // across independent piece boundaries or in the painted textures.
+    if(!back&&shape&&gains.capRoundness){
+      for(let pass=0;pass<3;pass++){
+        const previous=goal.slice();
+        for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+          const k=j*(n+1)+i,point=previous[k],peers:number[]=[];
+          if(i>0&&i<n)peers.push(k-1,k+1);
+          if(j>0&&j<n)peers.push(k-n-1,k+n+1);
+          if(!peers.length)continue;
+          const weight=gains.capRoundness*(.43-.31*smooth((j/n-.29)/.42));
+          const offset=(key:"x"|"y")=>peers.reduce((sum,q)=>sum+previous[q][key]-point[key],0)*weight/peers.length;
+          goal[k]={x:point.x+offset("x"),y:point.y+offset("y"),z:point.z};
+        }
+      }
+    }
+    const fitted=fitProjectedMesh(grid,goal,rest,fixed,50);
     return fitted.map((p,i)=>({x:p.x-rest[i].x,y:p.y-rest[i].y,z:goal[i].z}));
   }
-  function front(p:Point):Point3{
-    const points=field??=build();
+  function sampleField(p:Point,points:Point3[]):Point3{
     const x=n*clamp((p.x-left)/width),y=n*clamp((p.y-top)/height);
     const i=min(n-1,Math.floor(x)),j=min(n-1,Math.floor(y)),k=j*(n+1)+i,u=x-i,v=y-j;
     const a=points[k],b=points[k+1],c=points[k+n+1],d=points[k+n+2];
     const sample=(key:keyof Point3)=>(a[key]*(1-u)+b[key]*u)*(1-v)+(c[key]*(1-u)+d[key]*u)*v;
     return {x:p.x+sample("x"),y:p.y+sample("y"),z:sample("z")};
+  }
+  function front(p:Point):Point3{
+    return sampleField(p,field??=build());
+  }
+  // Regularize the transition before sampling either preview. At a deep
+  // downward turn, interpolating the two sheets directly can fold the UVs.
+  function rear(p:Point):Point3{
+    const q=projected(p,"backHair");
+    const t=smooth(((p.y-top)/height-.81)/.19);
+    // A dedicated crown already follows the fringe. In that case the rear
+    // drawing only supplies the silhouette and should keep its own depth.
+    if((cap.separateCrown&&!seat)||t===1||(!turn&&!tilt))return q;
+    const a=sampleField(p,rearField??=build(true));
+    return {x:a.x+(q.x-a.x)*t,y:a.y+(q.y-a.y)*t,z:q.z};
+  }
+  // Suspended locks orbit at the attachment. Only the upper section
+  // follows the expansion of the rear rim. Avoid projecting the hanging
+  // length onto the face and keep joined left/right images continuous.
+  const anchors=new Map<number,Point3>();
+  function tied(p:Point,half:number):Point3{
+    const strand=(side:number)=>{
+      const root=cap.ties?.[side<0?0:1]??{x:cap.x+side*.96*cap.radius,y:cap.top+.59*span};
+      let anchor=anchors.get(side);
+      if(!anchor){
+        const a=rear(root),b=front(root);
+        anchor={x:.72*a.x+.28*b.x,y:.72*a.y+.28*b.y,z:a.z};
+        anchors.set(side,anchor);
+      }
+      const v=(p.y-root.y)/span,drop=smooth(v/1.35);
+      const near=max(0,-side*turn),far=max(0,side*turn);
+      const roll=gains.upperWrap*far*max(0,tilt);
+      const lift=gains.rearVolume*near*max(0,-tilt);
+      const depth=.1*turn*turn+.09*roll*(1-drop);
+      const dx=anchor.x-root.x,dy=anchor.y-root.y;
+      const drift=slide(near,far);
+      return {x:p.x+dx*(1-.4*drop)-(p.x-root.x)*depth+
+        side*cap.radius*(drift-.14*roll*(1-.75*drop)+.045*lift*(1-drop)),
+        y:p.y+dy*(1-.45*drop)+span*(.025*roll-.105*lift)*(1-drop),z:anchor.z};
+    };
+    function slide(near:number,far:number){
+      const arc=Math.sin(Math.PI*clamp((p.y-cap.top-.35*span)/(1.52*span)));
+      return gains.capRoundness*((.055+.04*near+.012*far)*arc*min(1,turn*turn+tilt*tilt)
+        -.063*near-.018*far-.04*abs(tilt));
+    }
+    if(half)return strand(half);
+    const left=strand(-1),right=strand(1),k=smooth(.5+.64*(p.x-cap.x)/cap.radius);
+    return {x:left.x+(right.x-left.x)*k,y:left.y+(right.y-left.y)*k,z:left.z+(right.z-left.z)*k};
   }
   // The root is on the same dome as the fringe. Below the temple a lock
   // follows its own curved centreline, with the tip hanging from the bend
@@ -240,7 +381,6 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
 
   // Filter displacements along the strand, never the painted texture.
   // Taper out before the ends to preserve their authored position.
-  const span=max(1,eye-cap.top);
   function strand(p:Point,half:number):Point3{
     const q=sidePoint(p,half);
     const v=(p.y-cap.top)/span;
@@ -262,10 +402,15 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
     const edge=cap.sides?.[sign<0?0:1].edge;
     if(!edge||edge.length<6)return;
     const side=far?edge.map(p=>({v:(p.y-cap.top)/span,...strand(p,sign)})):
-      edge.flatMap(p=>p.back===undefined?[]:[{v:(p.y-cap.top)/span,...projected({x:p.back,y:p.y},"backHair")}]);
+      edge.flatMap(p=>p.back===undefined?[]:[{v:(p.y-cap.top)/span,...rear({x:p.back,y:p.y})}]);
     if(side.length<6)return;
     const crown=edge.flatMap(p=>p.crown===undefined?[]:[{v:(p.y-cap.top)/span,...front({x:p.crown,y:p.y})}]);
     if(!far&&crown.length<6)return;
+    // A rounded projection may already cover an indentation on one of
+    // the two sheets. Keep a shared overlap where the original edges
+    // actually cross instead of snapping the other sheet to its own rim.
+    const edgeIndex=new Map(edge.map((p,i)=>[(p.y-cap.top)/span,i]));
+    const seam=edge.map(p=>p.crown===undefined?undefined:Math.max(sign*p.x,sign*p.crown));
     const points=side.concat(crown);
     const hull:Point[]=[];
     for(const p of points.sort((a,b)=>a.y-b.y)){
@@ -295,7 +440,15 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
         // The near crown already overlaps the back hair. A small
         // correction keeps the feathered margins inside that overlap.
         const limit=far ? .12 : .035,gain=far ? 1.13 : .48;
-        return {v:p.v,offset:min(limit*cap.radius,gain*max(0,amount))};
+        let overlap=0;
+        if(far&&gains.capRoundness){
+          const i=edgeIndex.get(p.v)??-1;
+          const lo=seam[i-5],mid=seam[i],hi=seam[i+5];
+          if(lo!==undefined&&mid!==undefined&&hi!==undefined){
+            overlap=gains.capRoundness*.55*max(0,(lo+hi)/2-mid);
+          }
+        }
+        return {v:p.v,offset:min(limit*cap.radius,max(overlap,gain*amount))};
       });
     }
     const locks=offsets(side,crown),capEdge=offsets(crown,side);
@@ -311,8 +464,23 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
     };
   }
   const curves=new Map<number,ReturnType<typeof templeCurve>>();
-  return (p:Point,kind:HairKind,half=0):Point3=>{
-    if(kind==="backHair")return projected(p,kind);
+  // Carry a small clip at its mount. Project its local width and height
+  // once, without bending the metal at the fringe's steepest gradients.
+  function accessory(p:Point,mount:Point):Point3{
+    const q=front(p),anchor=front(mount);
+    const side=max(-1,min(1,(mount.x-cap.x)/(.45*cap.radius)));
+    const far=max(0,side*turn),near=max(0,-side*turn);
+    const dx=(p.x-mount.x)*(1-.46*far+.035*near-.045*tilt*tilt);
+    const dy=(p.y-mount.y)*(1-.13*tilt*tilt-.07*max(0,tilt));
+    const angle=.21*side*tilt-.065*turn+.11*turn*tilt,c=Math.cos(angle),s=Math.sin(angle);
+    const x=anchor.x+c*dx-s*dy-side*.035*cap.radius*turn*turn;
+    const y=anchor.y+s*dx+c*dy;
+    return {x:q.x+(x-q.x)*gains.capRoundness,y:q.y+(y-q.y)*gains.capRoundness,z:anchor.z};
+  }
+  return (p:Point,kind:HairKind,half=0,mount?:Point):Point3=>{
+    if(mount&&gains.capRoundness&&(turn||tilt))return accessory(p,mount);
+    if(kind==="tiedHair")return tied(p,half);
+    if(kind==="backHair")return rear(p);
     if(kind==="frontHair")return front(p);
     const crown=kind==="crownHair";
     if(!turn||fit.smoothLocks===false)return crown?front(p):sidePoint(p,half);

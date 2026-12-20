@@ -404,6 +404,8 @@ function normalizeGlueVertexPairs(value: unknown): RigGlue["vertexPairs"] {
     }
     seen.add(key);
     const pair: RigGlueVertexPair = { a, b };
+    if (finiteNumber(source.influence)) pair.influence=clamp01(source.influence,1);
+    if (source.pin==="a"||source.pin==="b") pair.pin=source.pin;
     if (finiteNumber(source.weight)) pair.weight = clamp01(source.weight, 0.5);
     // The rest offset is recorded in stage units and can legitimately be large, so it is range
     // checked for sanity rather than clamped to a design budget.

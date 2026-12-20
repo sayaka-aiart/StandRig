@@ -549,6 +549,58 @@ test("the curved temple ribbon rounds through the cheek and keeps its roots and 
   }
 });
 
+test("the parting and fringe share their projected roots without folding the rear hair",()=>{
+  assert.equal(classifyHeadHair({id:"scalp",name:"後ろ髪と頭頂"},""),"backHair");
+  assert.equal(classifyHeadHair({id:"paint",name:"Layer 1"},"Back Hair Base"),"backHair");
+  const fit=fitIllustrationHead(mask(133),rect,landmarks);
+  fit.hair=fitHairCap(fit.box,[{kind:"backHair",box:{x:115,y:56,width:570,height:642}}]);
+  const {x:cx,top,radius}=fit.hair;
+  const span=(fit.leftEye.y+fit.rightEye.y)/2-top;
+  for(const dims of [{},{depth:1.35,faceDepth:1.6}]){
+    const setup={...fit,...dims},head=createIllustrationHead(setup),mesh=head.mesh(),outline=contourTransfer(mesh);
+    for(const {yaw,pitch} of HEAD_GRID){
+      const project=head.camera(yaw,pitch);
+      const f=hairSurface(setup,project,outline(mesh.points.map(project)),yaw,pitch);
+      for(const u of [-.50,0,.50])for(const v of [.10,.25]){
+        const p={x:cx+radius*u,y:top+span*v};
+        const back=f(p,"backHair"),front=f(p,"frontHair");
+        assert.ok(Math.hypot(back.x-front.x,back.y-front.y)<1e-6);
+        assert.ok(back.z<front.z);
+      }
+      // The downwards diagonal turn compresses the transition the most.
+      if(pitch!==-30)continue;
+      for(let i=-24;i<24;i++)for(let j=0;j<52;j++){
+        const sample=(u,v)=>f({x:cx+radius*u/24,y:top+span*v/40},"backHair");
+        const a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1);
+        assert.ok((b.x-a.x)*(c.y-a.y)>(b.y-a.y)*(c.x-a.x),[yaw,pitch,i,j]);
+      }
+    }
+  }
+});
+
+test("the baked hair roots also stay registered between keyforms",()=>{
+  const r=model(),fit=illustration();
+  const box={x:115,y:56,width:570,height:642};
+  fit.hair=fitHairCap(fit.box,[{kind:"backHair",box}]);
+  for(const [id,name] of [["bangs","前髪"],["rear","後ろ髪"]]){
+    r.assets.push({id,name,width:box.width,height:box.height,type:"image"});
+    r.parts.push({...get(r,"lip"),id,name,assetId:id,drawOrder:r.parts.length,
+      transform:{...get(r,"lip").transform,x:box.x,y:box.y}});
+  }
+  const {rig,failed}=bakeIllustrationHead(r,layers(r),fit);
+  assert.deepEqual(failed,[]);
+  for(const x of [-40,-30,0,30,40])for(const y of [-30,-7.5,0,22.5,30]){
+    const frame=frameAt(rig,{...defaultParameterValues(rig),...anglesFor(rig,x,y)});
+    const [a,b]=["bangs","rear"].map(id=>projector(rig,get(rig,id),frame));
+    const roots=a.vertices.map((v,i)=>({v,i})).filter(({v})=>v.v===.125&&Math.abs(v.u-.5)<=.125);
+    assert.ok(roots.length>0);
+    for(const {v,i} of roots){
+      const p=a.project(v),q=b.project(b.vertices[i]);
+      assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<1,[x,y,i,p.x-q.x,p.y-q.y]);
+    }
+  }
+});
+
 test("four fitted hair zones share the hairline, preserve neutral and remain editable across reloads",()=>{
   const r=model(),fit=illustration();
   const boxes=[];
@@ -565,12 +617,15 @@ test("four fitted hair zones share the hairline, preserve neutral and remain edi
   }
   fit.hair=fitHairCap(fit.box,boxes);
   assert.equal(fit.hair.top,56);
+  assert.equal(fit.hair.separateCrown,true);
   const selected=layers(r),head=createIllustrationHead(fit),mesh=head.mesh(),turn=contourTransfer(mesh);
   assert.deepEqual(selected.filter(l=>isHeadHair(l.kind)).map(l=>l.kind),["frontHair","crownHair","backHair","sideHair","sideHair"]);
   const anchor={x:400,y:334};
   for(const {yaw,pitch} of HEAD_GRID){
     const project=head.camera(yaw,pitch),f=hairSurface(fit,project,turn(mesh.points.map(project)),yaw,pitch);
     const a=f(anchor,"frontHair"),b=f(anchor,"backHair");
+    const root={x:400,y:150};
+    if(yaw&&pitch===0)assert.ok((f(root,"crownHair").x-f(root,"backHair").x)*yaw>0);
     assert.deepEqual(a,f(anchor,"crownHair"));
     if(!yaw&&!pitch)assert.ok(Math.abs(a.x-anchor.x)+Math.abs(a.y-anchor.y)<1e-6);
     if(yaw&&pitch===0)assert.ok((a.x-b.x)*yaw>0);

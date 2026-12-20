@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { HairVolume } from "./headHairVolume.js";
 import type { HairFit, HairKind } from "./headHair.js";
 import { DEFAULT_HEAD_SHAPE } from "./headPreset.js";
 import { chinDepth, headAxes, validHeadPlacement, type HeadPlacement } from "./headPlacement.js";
@@ -7,7 +8,7 @@ import { HEAD_DEPTH } from "./headTemplate.js";
 export interface Point { x:number; y:number }
 export interface Point3 extends Point { z:number }
 export interface Box extends Point { width:number; height:number }
-export interface HeadFit extends HeadPlacement {
+export interface HeadFit extends HeadPlacement, Partial<HairVolume> {
   box: Box;
   hair?: HairFit;
   /** Fraction of the far side lock's turn towards the cheek (0 = original projection). */
@@ -21,7 +22,7 @@ export interface HeadFit extends HeadPlacement {
   depth: number; noseDepth: number; jaw: number;
 }
 export interface HeadMesh { points: Point3[]; indices: number[]; front: boolean[] }
-export type HeadAttachment = "skin"|"outline"|"eye"|"brow"|"nose"|"mouth"|"face"|"ear"|HairKind;
+export type HeadAttachment = "skin"|"outline"|"eye"|"brow"|"nose"|"mouth"|"face"|"ear"|"ornament"|HairKind;
 export const HEAD_GRID = [-30,-15,0,15,30].flatMap(pitch=>[-40,-20,0,20,40].map(yaw=>({yaw,pitch})));
 const {cos,sin,PI,abs,max,min,floor,atan2,exp}=Math;
 const bound=(n:number,a=0,b=1)=>max(a,min(n,b));

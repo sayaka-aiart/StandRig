@@ -1,5 +1,11 @@
 # Validation
 
+## StandRig 0.3.2
+
+The Windows build with Node.js 24 passed 16 smoke checks and 383 automated tests. Regression checks cover hair roots between keyforms, hair controls and attachments, mesh edits, repairs, linked expression weights and the preservation of Glue pins and influence on export.
+
+A separate local character test checked 243 head and expression combinations each at default and adjusted hair settings. A copy with local and linked blend constraints and mixed stitch influences passed 324 additional pose checks. On that copy, 27 pre-export and reopened poses matched at the tested vertices. Connect's projected vertex coordinates differed from StandRig's by less than 0.001 px. These checks did not use a physical camera or OBS.
+
 ## StandRig 0.3.1
 
 The Windows build with Node.js 24 passed 16 isolated smoke checks and 298 automated tests. The browser header, HTTP health endpoint, MCP server and generated OpenAPI document reported 0.3.1. The geometry crate passed `cargo check --locked --offline` with Rust 1.95.0. The rig schema remains 0.1.0.

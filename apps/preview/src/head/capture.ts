@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { fitHairCap,measureSideLocks,isHeadHair,type HairKind } from "@standrig/core/headHair";
+import { fitHairCap,ornamentMounts,measureSideLocks,isHeadHair,type HairKind } from "@standrig/core/headHair";
 import { frameAt,projector } from "@standrig/core/depthProjection";
 import { transformMatrixPoint } from "@standrig/core/evaluator";
 import { defaultParameterValues } from "@standrig/core/parameters";
@@ -99,11 +99,15 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
   const id=skin[0].id,rect=viewport(boxes.get(id)!,1.06);
   const base=await capture(rig,[id],rect),fit=fitIllustrationHead(base,rect,features);
   const hair=layers.flatMap(l=>isHeadHair(l.kind)?[{id:l.id,kind:l.kind,box:boxes.get(l.id)!}]:[]);
+  // The outline of a hat must not move the scalp or the rotation axis.
+  const textures=[...hair,...layers.filter(l=>l.kind==="ornament").map(l=>({
+    id:l.id,kind:"frontHair" as const,box:boxes.get(l.id)!
+  }))];
   let stage=viewport(fit.box);
-  if(hair.length){
+  if(textures.length){
     fit.hair=fitHairCap(fit.box,hair);
     const middle=center(fit.box);
-    const top=Math.min(fit.box.y,...hair.map(l=>l.box.y));
+    const top=Math.min(fit.box.y,...textures.map(l=>l.box.y));
     // Frame the head and nape. A full-length back layer must not make the
     // face tiny, nor may it lose its UVs outside this preview window.
     const h=fit.box.height;
@@ -118,15 +122,21 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
   const extra=Math.max(0,fit.box.y+1.4*fit.box.height-stage.y-stage.height);
   stage={x:stage.x-extra/2,y:stage.y,width:stage.width+extra,height:stage.height+extra};
   const earIds=layers.filter(l=>l.kind==="ear").map(l=>l.id);
-  const tex=await capture(rig,layers.filter(l=>l.kind!=="ear"&&!isHeadHair(l.kind)).map(l=>l.id),stage);
+  const tex=await capture(rig,layers.filter(l=>l.kind!=="ear"&&l.kind!=="ornament"&&!isHeadHair(l.kind)).map(l=>l.id),stage);
   const ears=earIds.length?await capture(rig,earIds,stage):undefined;
-  const surfaces:{kind:HairKind;area:Box;texture:ImageData}[]=[];
+  const surfaces:{kind:HairKind;area:Box;texture:ImageData;mount?:Point}[]=[];
+  const ornaments=layers.filter(l=>l.kind==="ornament");
+  const mounts=fit.hair?ornamentMounts(fit.hair,ornaments.map(l=>({id:l.id,box:boxes.get(l.id)!}))):new Map<string,Point>();
+  for(const layer of ornaments)layer.mount=mounts.get(layer.id);
   // Side locks lie between the crown and the fringe. Keep these separate
   // so their tips can leave the scalp while their roots stay registered.
   const hasSides=hair.some(l=>l.kind==="sideHair");
-  const order:HairKind[]=hasSides?["backHair","crownHair","sideHair","frontHair"]:["backHair","frontHair"];
-  for(const kind of order){
-    const group=hair.filter(l=>l.kind===kind||!hasSides&&kind==="frontHair"&&l.kind==="crownHair");
+  const order:HairKind[]=hasSides?["tiedHair","backHair","crownHair","sideHair","frontHair"]:["tiedHair","backHair","frontHair"];
+  const groups:{kind:HairKind;mount?:Point}[]=order.map(kind=>({kind}));
+  for(const mount of new Set(mounts.values()))groups.push({kind:"frontHair",mount});
+  for(const {kind,mount} of groups){
+    const group=textures.filter(l=>mounts.get(l.id)===mount&&
+      (l.kind===kind||!hasSides&&kind==="frontHair"&&l.kind==="crownHair"));
     if(!group.length)continue;
     const left=Math.min(...group.map(t=>t.box.x)),top=Math.min(...group.map(t=>t.box.y));
     const right=Math.max(...group.map(t=>t.box.x+t.box.width));
@@ -136,7 +146,7 @@ export async function captureDrawing(rig:RigDocument,layers:HeadLayer[]){
     const texture=await capture(rig,group.map(t=>t.id),area);
     if(kind==="sideHair"&&fit.hair)fit.hair.sides=measureSideLocks(fit,area,texture,
       surfaces.find(s=>s.kind==="crownHair"),surfaces.find(s=>s.kind==="backHair"));
-    surfaces.push({kind,area,texture});
+    surfaces.push({kind,area,texture,mount});
   }
   let count=0;
   const color=[0,0,0];

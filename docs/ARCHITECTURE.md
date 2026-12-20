@@ -80,6 +80,6 @@ Referenced model structures remain in core/types.ts and QA definitions in core/q
 
 ## Compatibility and production qualification follow-up
 
-StandRig 0.3.1 keeps the existing rig schema and loading behavior. The [runtime compatibility policy](RUNTIME_COMPATIBILITY.md) describes a future change to the evaluator and an explicit adoption process for unversioned models. The current runtime does not enforce that policy.
+StandRig 0.3.2 keeps the existing rig schema and reads both v1 and v2 bundles. The [runtime compatibility policy](RUNTIME_COMPATIBILITY.md) describes a future change to the evaluator and an explicit adoption process for unversioned models. The current runtime does not enforce that policy.
 
 Production-character E2E is complete, as confirmed by the project owner on 2026-09-10. It was not rerun during the Part-selector/numeric-schema maintenance. The synthetic tests and CI reported for this change are separate evidence; the private production PSD/model was not modified by this maintenance.

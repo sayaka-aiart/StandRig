@@ -1,3 +1,4 @@
+import { observe } from '../application/observation.js';
 import { prepareCalibration } from "@standrig/core/fitDepth";
 import { spatialCandidates, spatialScene } from "@standrig/core/spatialCandidates";
 import { generateArtMeshKeyCandidates, modelingOperationsForArtMeshCandidates } from "@standrig/core/artMeshCandidates";
@@ -46,6 +47,11 @@ import { compactCorrespondenceAction, ensurePartModelingBinding, fullRigRevision
 import type { ApiHost } from "../host.js";
 export function modelingRoutes(ctx: ModelingContext, server: ApiHost) {
     const { publicDir, rigPath, schemaPath, trackingProfilePath, trackingRecordingsDir, trackingRunsDir, assetManifestPath, assetsDir, goldenRoot, journal: SERVER_TRANSACTION_JOURNAL, readTrackingProfileFile } = ctx;
+    server.middlewares.use('/api/modeling/observe', async (req,res)=>{
+        if(req.method!=='POST')return sendJson(res,405,{ok:false});
+        try { sendJson(res,200,observe(await readRigFile(rigPath),parseJsonObject(await readBody(req)))); }
+        catch(error){ sendJson(res,400,{ok:false,error:String(error)}); }
+    });
     const sendModelingAudit = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => {
         try {
             if (req.method !== "GET" && req.method !== "POST" && req.method !== "PUT") {

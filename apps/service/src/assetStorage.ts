@@ -1,4 +1,4 @@
-import { readFile, realpath, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, realpath, mkdir, open, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { AssetDefinition } from '@standrig/core/types';
@@ -26,6 +26,9 @@ export async function putContentObject(directory:string,hash:string,bytes:Uint8A
   const parent=await realpath(path.dirname(directory)),root=await realpath(directory);
   if(path.dirname(root)!==parent)throw Error('Asset directory escaped owner');
   const file=path.join(root,hash+'.'+suffix);
-  try{await writeFile(file,bytes,{flag:'wx'});}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;
-    const actual=await realpath(file);if(path.dirname(actual)!==root||assetHash(await readFile(actual))!==hash)throw Error('Existing asset content mismatch');}
+  let handle;
+  try{handle=await open(file,'wx');}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;
+    const actual=await realpath(file);if(path.dirname(actual)!==root||assetHash(await readFile(actual))!==hash)throw Error('Existing asset content mismatch'); return undefined;}
+  try {try{await handle.writeFile(bytes);}finally{await handle.close();}}catch(error){await unlink(file);throw error;}
+  return file;
 }

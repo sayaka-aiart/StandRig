@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { hairVolume, type HairVolume } from "./headHairVolume.js";
 import { fitProjectedMesh } from "./headMeshFit.js";
 import {headPlacement,type HeadPlacement} from "./headPlacement.js";
 import {DEFAULT_FAR_LOCK_SETBACK,classifyHeadHair,hairSurface,isHeadHair} from "./headHair.js";
@@ -14,15 +15,15 @@ import { EvaluationCache, withEvaluationCache } from "./evaluationCache.js";
 import { center, contourTransfer, createIllustrationHead, HEAD_GRID, type Box, type HeadAttachment, type HeadFit, type Point } from "./illustrationHead.js";
 import type { RigArtMesh, RigArtMeshMultiBinding, RigDocument, RigPart, RigContourShade } from "./types.js";
 
-export interface HeadLayer { id:string; kind:HeadAttachment; crop?:Box }
+export interface HeadLayer { id:string; kind:HeadAttachment; crop?:Box; mount?:Point }
 export const HEAD_LAYER="standrig.head.projected.v1";
 export const anglesFor=(rig:RigDocument,yaw:number,pitch:number)=>({ParamAngleX:yaw,ParamAngleY:facePitchUpSign(rig)*pitch});
 const {min,max,abs,hypot}=Math;
 const round=(v:number)=>Math.round(v*1e5)/1e5;
 
 const markers=["leftEye","rightEye","nose","mouth"] as const;
-const kinds:HeadAttachment[]=["skin","outline","eye","brow","nose","mouth","face","ear","frontHair","crownHair","backHair","sideHair"];
-export interface HeadSetup extends HeadPlacement {
+const kinds:HeadAttachment[]=["skin","outline","eye","brow","nose","mouth","face","ear","frontHair","crownHair","backHair","sideHair","tiedHair","ornament"];
+export interface HeadSetup extends HeadPlacement, Partial<HairVolume> {
   version:1;
   shade:boolean;
   hairVersion?:1|2;
@@ -43,7 +44,7 @@ export interface HeadSetup extends HeadPlacement {
 function headSetup(layers:HeadLayer[],fit:HeadFit,shade:boolean,scope:HeadScope):HeadSetup{
   const {box,depth,noseDepth,jaw}=fit,points={} as HeadSetup["markers"];
   for(const key of markers)points[key]={x:(fit[key].x-box.x)/box.width,y:(fit[key].y-box.y)/box.height};
-  return {version:1,shade,hairVersion:2,scope,...headPlacement(fit),
+  return {version:1,shade,hairVersion:2,scope,...headPlacement(fit),...hairVolume(fit),
     ...(layers.some(l=>l.kind==="sideHair")?{
       farLockSetback:fit.farLockSetback??DEFAULT_FAR_LOCK_SETBACK,smoothLocks:fit.smoothLocks!==false,lockCurve:fit.lockCurve??1
     }:{}),
@@ -61,7 +62,7 @@ export function readHeadSetup(rig:RigDocument):HeadSetup|undefined{
   return s;
 }
 export function restoreHeadFit(auto:HeadFit,s:HeadSetup):HeadFit{
-  const {box}=auto,fit={...auto,...headPlacement(s),depth:s.depth,noseDepth:s.noseDepth,jaw:s.jaw};
+  const {box}=auto,fit={...auto,...headPlacement(s),...hairVolume(s,s.layers.some(l=>isHeadHair(l.kind)||l.kind==="ornament")),depth:s.depth,noseDepth:s.noseDepth,jaw:s.jaw};
   // Preserve already baked side locks when opening a pre-control file.
   // A fresh fit or an older registration without sides uses the new profile.
   if(s.layers.some(l=>l.kind==="sideHair")){
@@ -142,7 +143,7 @@ export function suggestHeadLayers(rig:RigDocument):HeadLayer[]{
   return scored.map(({id,kind})=>({id,kind:kind==="skin"&&id!==skin?.id?"outline":kind}));
 }
 function initialMesh(w:number,h:number,{kind,crop}:HeadLayer){
-  const skin=kind==="skin"||kind==="outline",hair=isHeadHair(kind);
+  const skin=kind==="skin"||kind==="outline",hair=isHeadHair(kind)||kind==="ornament";
   const grid=createRectArtMesh(w,h,{preset:skin?"outline":kind==="eye"?"eye":kind==="mouth"?"mouth":"face-feature",
     columns:skin||hair?16:kind==="eye"?9:5,rows:skin||hair?16:kind==="eye"?6:kind==="face"?10:4});
   if(crop){
@@ -306,7 +307,7 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
           mesh.multiBindings?.some(b=>b.parameters.some(expression)))grid.composition="surface";
     }
     let half=0;
-    if(layer.kind==="sideHair"&&fit.hair){
+    if((layer.kind==="sideHair"||layer.kind==="tiedHair")&&fit.hair){
       const {x,radius}=fit.hair;
       // Allow a small overlap at the parting. Layers spanning both
       // temples use the same continuous field as the 3D view.
@@ -332,6 +333,7 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
         let aim:Point=layer.kind==="skin"||layer.kind==="outline"?outline(pt):project(pt);
         if(layer.kind==="eye"||layer.kind==="brow")aim=project(head.lashPlane(pt,yaw));
         if(isHeadHair(layer.kind))aim=cap(pt,layer.kind,half);
+        if(layer.kind==="ornament")aim=cap(pt,"frontHair",half,layer.mount);
         const delta=inverseDelta(v,view.project,aim,view.sharedWarpMatrix);
         return {x:v.x+delta.x,y:v.y+delta.y};
       });

@@ -6,7 +6,7 @@ import { createParameterControls } from './parameterControls';
 import { missingARKitOperations } from './arkitParameters';
 import { playbackEvents } from './playbackEvents.js';
 import { jsonRequest } from '@standrig/core/httpTransport';
-import { packModelBundle } from '@standrig/core/bundle';
+import { isModelBundleVersion, packModelBundle } from '@standrig/core/bundle';
 import { activeVisemeBank } from '@standrig/core/motionSync';
 import type { VisemeId } from '@standrig/core/facialTypes';
 import { createFacialPanel } from './facialPanel';
@@ -407,7 +407,7 @@ portableExport.onclick = async () => {
       throw new Error(`モデルの書き出しに失敗しました (${response.status})${typeof detail?.error === 'string' ? ': ' + detail.error : ''}`);
     }
     const bundle = await response.json();
-    if (bundle.format !== 'standrig-bundle' || bundle.version !== 1 || !Array.isArray(bundle.rig?.parts) || !Array.isArray(bundle.rig?.assets)
+    if (bundle.format !== 'standrig-bundle' || !isModelBundleVersion(bundle.version) || !Array.isArray(bundle.rig?.parts) || !Array.isArray(bundle.rig?.assets)
       || !bundle.rig.assets.every((asset: {src?: string}) => typeof asset.src === 'string' && asset.src.startsWith('data:image/png;base64,'))) {
       throw new Error('画像込みモデルを取得できませんでした。PNG素材とモデルを確認してください。');
     }

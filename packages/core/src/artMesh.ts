@@ -1,3 +1,4 @@
+import { constrainedWeights } from './blendRules.js';
 import { applyParameterInterpolation, normalizeParameterInterpolation } from "./bindings.js";
 import { sortedKeysOrCopy } from "./bindingPreparation.js";
 import { sampleMultiArtMeshBinding } from "./artMeshMulti.js";
@@ -15,6 +16,7 @@ export interface ResolvedArtMeshVertex extends RigArtMeshVertex {
 }
 
 export interface ResolvedArtMesh {
+  refinements?: RigArtMesh['refinements'];
   vertices: ResolvedArtMeshVertex[];
   triangles: number[];
   topology?: "rect-grid" | "alpha-contour";
@@ -267,10 +269,18 @@ function resolveArtMeshInternal(part: RigPart, width: number, height: number, va
     if (binding.composition === "surface") continue;
     applyOffsets(offsets, sampleDenseMulti(mesh, binding, values), binding.additive);
   }
-  const blend = evaluationCache()?.get("artmesh-additive-shapes", mesh, () => prepareAdditiveShapes(mesh));
-  if (!blend?.(offsets, values)) {
-    for (const shape of mesh.blendShapes ?? []) {
-      applyOffsets(offsets, sampleArtMeshBlendShape(shape, values[shape.parameter] ?? shape.neutralInput), shape.additive);
+  if(mesh.constraints?.length||mesh.linkedBlend){
+    const weights=constrainedWeights(mesh,values);
+    mesh.blendShapes?.forEach((shape,i)=>{
+      const w=weights[i].channels;
+      applyOffsets(offsets,new Map(shape.offsets.map(o=>[o.vertexId,{x:o.x*w.x,y:o.y*w.y}])),shape.additive);
+    });
+  }else{
+    const blend = evaluationCache()?.get("artmesh-additive-shapes", mesh, () => prepareAdditiveShapes(mesh));
+    if (!blend?.(offsets, values)) {
+      for (const shape of mesh.blendShapes ?? []) {
+        applyOffsets(offsets, sampleArtMeshBlendShape(shape, values[shape.parameter] ?? shape.neutralInput), shape.additive);
+      }
     }
   }
   const vertices = () => mesh.vertices.map(vertex => { const offset = offsets.get(vertex.id); return { ...vertex, x: vertex.x + (offset?.x ?? 0), y: vertex.y + (offset?.y ?? 0) }; });
@@ -286,6 +296,7 @@ function resolveArtMeshInternal(part: RigPart, width: number, height: number, va
     onStage?.("surface:" + binding.parameter, vertices());
   }
   return {
+    ...(mesh.refinements?.length ? {refinements:mesh.refinements} : {}),
     vertices: vertices(),
     triangles: [...mesh.triangles],
     topology: mesh.generator.topology === "alpha-contour" ? "alpha-contour" : "rect-grid"

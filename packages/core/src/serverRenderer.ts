@@ -1,3 +1,4 @@
+import { coverageIndices } from './refinementCoverage.js';
 import {applyTone,sampleTone} from "./toneMap.js";
 import { readFile, realpath } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -13,7 +14,6 @@ import { resolveArtMesh, type ResolvedArtMesh } from "./artMesh.js";
 import { readRigArtPaths, resolveArtPath } from "./artPath.js";
 import { applySkinningToVertices } from "./skinning.js";
 import { applyPartGlueStitchOffset, hasGlueStitches, glueStitchRestScale, projectArtMeshVertex, resolveGlueStitchOffsets, type GlueVertexOffset } from "./glueVertex.js";
-import { expandTriangleForCoverage } from "./triangleCoverage.js";
 import { resolvePartClip, sameResolvedPartClip } from "./mask.js";
 import { modelingPosePresetsForRig } from "./modeling.js";
 import { isReferenceSheetSet, referenceSheetColumns, referenceSheetPresetsForRig, type ReferenceSheetSet } from "./reference.js";
@@ -286,11 +286,14 @@ function renderContactSheet(
   return output;
 }
 
-function renderRigToImage(
+export function renderRigToImage(
   rig: RigDocument,
   assets: Map<string, DecodedAsset>,
   values: ParameterValues,
-  options: ScreenshotOptions
+  options: ScreenshotOptions,
+  // A synchronous visitor may measure solo images on the same frame. The
+  // scratch image is reused and must not be retained by the visitor.
+  visitSolo?: (partId: string, image: RgbaImage) => void
 ): RgbaImage {
   const output = createBlankRgba(options.width, options.height, options.transparent ? [0, 0, 0, 0] : [238, 240, 243, 255]);
   const availableWidth = Math.max(1, options.width - options.fitPadding * 2);
@@ -405,6 +408,38 @@ function renderRigToImage(
     drawArtPaths(target, part, effectiveValues, sourceImage.width, sourceImage.height, state.matrix, state.pose, baseMatrix, state.sharedWarps, warp);
   };
 
+  if (visitSolo) {
+    if (!explicitPartIds || !options.transparent || options.forceParts)
+      throw Error("Solo measurements require explicit transparent parts");
+    if (hasLayerCompositing(rig)) {
+      for (const id of explicitPartIds)
+        visitSolo(id,renderRigToImage(rig,assets,values,{...options,partIds:[id]}));
+      return output;
+    }
+    const content = createBlankRgba(options.width,options.height);
+    const mask = createBlankRgba(options.width,options.height);
+    let previous: string | undefined;
+    for (const part of renderable) {
+      output.data.fill(0);
+      const clip=resolvePartClip(rig,part);
+      if (!clip) drawPartTo(output,part);
+      else {
+        content.data.fill(0);
+        drawPartTo(content,part);
+        const ignore=clip.clip.maskOpacity === "ignore";
+        const key=JSON.stringify([ignore,clip.maskPartIds]);
+        if (key!==previous) {
+          mask.data.fill(0);
+          for (const source of clip.maskParts) drawPartTo(mask,source,false,ignore);
+          previous=key;
+        }
+        applyAlphaMask(content,mask,clip.clip.invert===true);
+        pasteImage(output,content,0,0);
+      }
+      visitSolo(part.id,output);
+    }
+    return output;
+  }
   if (hasLayerCompositing(rig)) {
     const included = new Set(renderable.map(part=>part.id));
     const pool: RgbaImage[] = [];
@@ -531,10 +566,11 @@ function drawArtMesh(
     const stitched=applyPartGlueStitchOffset(stitchOffsets,vertex.id,project(warped));
     return {x:stitched.x,y:stitched.y,u:vertex.u,v:vertex.v};
   });
-  for (let index = 0; index < mesh.triangles.length; index += 3) {
-    const first = projected[mesh.triangles[index]];
-    const second = projected[mesh.triangles[index + 1]];
-    const third = projected[mesh.triangles[index + 2]];
+  const triangles = coverageIndices(mesh, i => projected[i]);
+  for (let index = 0; index < triangles.length; index += 3) {
+    const first = projected[triangles[index]];
+    const second = projected[triangles[index + 1]];
+    const third = projected[triangles[index + 2]];
     if (!first || !second || !third) continue;
     drawArtMeshTriangle(target, source, [first,second,third], opacity, blendMode);
   }
@@ -554,23 +590,20 @@ function drawArtMeshTriangle(
     [b, c] = [c, b];
     area = -area;
   }
-  // A shared edge must contribute only once to a fading mesh. Pixel-centre
-  // rasterization already has an exact top-left ownership rule.
-  const coverage = opacity < 1 ? [a, b, c] : expandTriangleForCoverage([a, b, c]);
-  const minX = clampInteger(Math.floor(Math.min(...coverage.map((point) => point.x))) - 1, 0, target.width);
-  const maxX = clampInteger(Math.ceil(Math.max(...coverage.map((point) => point.x))) + 1, 0, target.width);
-  const minY = clampInteger(Math.floor(Math.min(...coverage.map((point) => point.y))) - 1, 0, target.height);
-  const maxY = clampInteger(Math.ceil(Math.max(...coverage.map((point) => point.y))) + 1, 0, target.height);
+  // CPU sampling tests pixel centres. Unlike antialiased Canvas clips, it
+  // needs no padding: the top-left rule gives each shared edge one owner.
+  // Even a fully opaque part can contain translucent texels (e.g. shadows).
+  const minX = clampInteger(Math.floor(Math.min(a.x, b.x, c.x)), 0, target.width);
+  const maxX = clampInteger(Math.ceil(Math.max(a.x, b.x, c.x)), 0, target.width);
+  const minY = clampInteger(Math.floor(Math.min(a.y, b.y, c.y)), 0, target.height);
+  const maxY = clampInteger(Math.ceil(Math.max(a.y, b.y, c.y)), 0, target.height);
   for (let y = minY; y < maxY; y += 1) {
     for (let x = minX; x < maxX; x += 1) {
       const point = { x: x + 0.5, y: y + 0.5 };
       const weightA = edge(b, c, point);
       const weightB = edge(c, a, point);
       const weightC = edge(a, b, point);
-      const coverageA = edge(coverage[1], coverage[2], point);
-      const coverageB = edge(coverage[2], coverage[0], point);
-      const coverageC = edge(coverage[0], coverage[1], point);
-      if (!insideTopLeft(coverageA, coverage[1], coverage[2]) || !insideTopLeft(coverageB, coverage[2], coverage[0]) || !insideTopLeft(coverageC, coverage[0], coverage[1])) continue;
+      if (!insideTopLeft(weightA, b, c) || !insideTopLeft(weightB, c, a) || !insideTopLeft(weightC, a, b)) continue;
       const u = (weightA * a.u + weightB * b.u + weightC * c.u) / area;
       const v = (weightA * a.v + weightB * b.v + weightC * c.v) / area;
       const sourceX = Math.min(source.width - 1, Math.max(0, Math.floor(u * source.width)));

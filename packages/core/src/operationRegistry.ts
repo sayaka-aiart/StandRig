@@ -1,3 +1,7 @@
+import type { ArtworkInput } from './artworkRemap.js';
+import type { BlendRule } from './blendRules.js';
+import type { Bezier } from './deformPath.js';
+import type { FormRef } from './formEdit.js';
 import type { DeformBrush, ExtendedBlendShape } from './deformTypes.js';
 import type { FacialPresets } from './facialTypes.js';
 import type { RigDrawOrderBinding, RigPartBlendColors, StrandConstraints } from "./types.js";
@@ -44,6 +48,43 @@ export interface ModelingActionRegistry {
   "deformer-rotation-metadata": { type: "deformer-rotation-metadata"; deformerId: string; metadata: RigRotationDeformerMetadata };
   "symmetry-contract": { type: "symmetry-contract"; contract: RigSymmetryContract };
   "symmetry-artmesh-bindings": { type: "symmetry-artmesh-bindings"; links: RigSymmetryLink[]; overwrite?: boolean };
+  "artmesh-split": { type: "artmesh-split"; sourceHash: string; faces: number[]; newPartId: string };
+  "artmesh-merge": { type: "artmesh-merge"; sourceHash: string; otherHash: string; otherPartId: string; allowGlueIds?:string[]; allowPathIds?:string[] };
+  "artmesh-split-edge": { type: "artmesh-split-edge"; expectedTopologyHash: string; edge: [number,number];
+    /** @exclusiveMinimum 0
+     * @exclusiveMaximum 1 */
+    t: number };
+  "artmesh-insert-vertex": { type: "artmesh-insert-vertex"; expectedTopologyHash: string; face: number; barycentric: [number,number,number] };
+  "artmesh-subdivide": { type: "artmesh-subdivide"; expectedTopologyHash: string; faces: number[] };
+  "artmesh-flip-edge": { type: "artmesh-flip-edge"; expectedTopologyHash: string; edge: [number,number] };
+  "artmesh-connect": { type: "artmesh-connect"; expectedTopologyHash: string; edge: [number,number]; faces: [number,number] };
+  "artmesh-dissolve": { type: "artmesh-dissolve"; expectedTopologyHash: string; edge: [number,number] };
+  "artmesh-retriangulate": { type: "artmesh-retriangulate"; expectedTopologyHash: string; faces: number[]; triangles: [number,number,number][]; requiredEdges: [number,number][] };
+  "artmesh-collapse-edge": { type: "artmesh-collapse-edge"; expectedTopologyHash: string; vertex: number; keep: number; faces: number[] };
+  "artmesh-remove-vertex": { type: "artmesh-remove-vertex"; expectedTopologyHash: string; vertex: number; keep: number; faces: number[] };
+  "form-copy": { type: "form-copy"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef };
+  "form-mirror": { type: "form-mirror"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; axisU?: number; angleSign?: -1 | 1; pairs?: Record<string,string> };
+  "form-blend": { type: "form-blend"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; other: FormRef; amount: number };
+  "form-average": { type: "form-average"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; other: FormRef; amount: number; axisU?: number; angleSign?: -1 | 1; pairs?: Record<string,string>; otherDestination: FormRef };
+  "form-subtract": { type: "form-subtract"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; other: FormRef };
+  "form-scale": { type: "form-scale"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; amount: number };
+  "form-reset": { type: "form-reset"; destination: FormRef; space: "local"; overwrite?: boolean };
+  "deform-path-create": { type: "deform-path-create"; pathId: string; rest: Bezier; segments?: Bezier[]; order?: number };
+  "deform-path-bind": { type: "deform-path-bind"; pathId: string; vertexIds: string[]; radius: number; falloff?: number; fixEnds?: boolean; mask?: Record<string,number> };
+  "deform-path-update": { type: "deform-path-update"; pathId: string; poseId: string; inputs: Record<string,number>; curve: Bezier; segments?: Bezier[] };
+  "deform-path-bake": { type: "deform-path-bake"; pathId: string; poseId: string };
+  "deform-path-unbind": { type: "deform-path-unbind"; pathId: string; keepGenerated: boolean };
+  "blend-constraint-set": { type: "blend-constraint-set"; rule: BlendRule };
+  "blend-constraint-remove": { type: "blend-constraint-remove"; ruleId: string };
+  "blend-constraint-inspect": { type: "blend-constraint-inspect"; values: Record<string,number> };
+  "parameter-edit": { type: "parameter-edit"; parameterId:string; newId?:string; label?:string; group?:string; range?:[number,number,number]; allowPartIds:string[]; allowDeformerIds:string[] };
+  "parameter-key-edit": { type: "parameter-key-edit"; ownerId:string; ownerKind?:"part"|"deformer"; parameterId:string; property:TransformProperty; input:number; value:number|null; rebind?:string };
+  "deformer-subtree": { type: "deformer-subtree"; deformerId:string; mode:"clone"|"reparent"|"merge"|"delete"; prefix?:string; parentId?:string|null; external:"preserve"|"reject"|"duplicate"; compensatorId?:string; correctionLayer?:string; pose?:Record<string,number> };
+  "glue-edit": { type: "glue-edit"; glueId:string; pairs:{a:string;b:string;weight?:number;restDx?:number;restDy?:number;influence?:number;pin?:"a"|"b"|"release"}[]; remove?:[string,string][]; strength?:number; smoothing?:number; falloff?:number };
+  "arc-bake": { type: "arc-bake"; ownerId:string; parameterId:string; center:[number,number]; radius:number; angles:[number,number]; direction:"cw"|"ccw"; midpoint?:number; periodic?:boolean; speedTolerance?:number; tolerance:number };
+  "artwork-diff": { type: "artwork-diff"; source: ArtworkInput };
+  "artwork-remap": { type: "artwork-remap"; source: ArtworkInput; diffHash:string; assignments:{incomingId:string; partId?:string; newPartId?:string; skip?:boolean; acceptContour?:boolean; fitAlpha?:boolean; preservePlacement?:boolean; surface?:{from:[number,number][];to:[number,number][];triangles:number[]}}[] };
+  "repair-local": { type: "repair-local"; maskPolicy?:"verify-dependents"; issueType:"auto"|"inversion"|"interference"|"curve"|"coverage"|"jump"|"connection"; connection?:{peerPartId:string; vertexId:string; peerVertexId:string; maxDriftPx:number}; pose:Record<string,number>; parameter?:string; shapeId?:string; pathId?:string; poseId?:string; referencePng?:string; region?:{x:number;y:number;width:number;height:number}; candidates?:number; rounds?:number; timeMs?:number; memoryMiB?:number; autoCommit?:boolean };
 }
 
 export type ModelingOperationAction = ModelingActionRegistry[keyof ModelingActionRegistry];

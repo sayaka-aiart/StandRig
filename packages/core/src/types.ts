@@ -238,6 +238,7 @@ export interface RigArtMeshSkinning {
   vertexWeights: Record<string, RigArtMeshSkinningInfluence[]>;
 }
 export interface RigArtMeshBinding {
+  layerId?: string;
   parameter: string;
   /** A rooted secondary deformation applied after multi-parameter surfaces. */
   composition?: "surface";
@@ -326,6 +327,9 @@ export interface RigArtPath {
 }
 
 export interface RigArtMesh {
+  refinements?: import('./refinementCoverage.js').EdgeRefinement[];
+  constraints?: import('./blendRules.js').BlendRule[];
+  linkedBlend?: import('./blendRules.js').LinkedBlend;
   version: 1;
   enabled: boolean;
   generator: {
@@ -462,6 +466,8 @@ export interface RigAlphaReveal {
 }
 
 export interface RigPart {
+  /** Photoshop persistent layer ID, supplemental evidence only. */
+  psdLayerId?: number;
   /** Pivot-relative local affine stages, evaluated after ArtMesh material
    * deformation, inside the ordinary part/parent transforms, in array order. */
   affineBindings?: RigPartAffineBinding[];
@@ -775,6 +781,9 @@ export type RigGlueStatus = "draft" | "active" | "disabled";
  * and is correct when the vertices were authored to coincide.
  */
 export interface RigGlueVertexPair {
+  /** Per-stitch multiplier on the animated strength. */
+  influence?:number;
+  pin?:"a"|"b";
   a: string;
   b: string;
   weight?: number;
@@ -952,6 +961,7 @@ export interface RigMetadata {
   notes?: string;
   importReport?: RigImportReport;
   previewParams?: Partial<ParameterValues>;
+  deformationPaths?: import('./deformPath.js').DeformationPath[];
   phonemeReferences?: RigPhonemeReferences;
   [key: string]: unknown;
 }

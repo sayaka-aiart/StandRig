@@ -1,3 +1,9 @@
+import { prepareArtwork } from './prepareArtwork.js';
+import { modelingPoseValuesForRig } from '@standrig/core/modeling';
+import { previewParameterValuesForRig } from '@standrig/core/parameters';
+import {prepareRepairScorer} from './repairEvidence.js';
+import { compareMeshes } from './observation.js';
+import { comparisonSchema } from '@standrig/contracts';
 import { loadRenderAssets } from '@standrig/core/serverRenderer';
 import type { SourceArtwork } from '@standrig/core/artworkExtension';
 import { qaSchema, transactionSchema } from '@standrig/contracts';
@@ -7,16 +13,14 @@ import { executeModelingOperation, type ModelingOperation } from '@standrig/core
 import { auditPhysicsSafety } from '@standrig/core/physicsSafety';
 import { decodeTexturePng } from '@standrig/core/serverPng';
 import type { RigDocument } from '@standrig/core/types';
-import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { publishArtwork } from './artworkPublication.js';
 import { normalizeModelingTransactionResult } from '../modelingTransactionResult.js';
 import type { ModelingContext } from './context.js';
 import { fullRigRevision, loadArtMeshAlphaSamplers, modelingOperationGateIssues, readRigFile, writeRigFile } from './modelingSupport.js';
 import { runServiceQa, type QaProgress } from '../qaRunner.js';
-import { externalizeRigAssets, type RigAssetManifest } from '@standrig/core/assetManifest';
-import { assetHash, pngBytes, putAsset } from '../assetStorage.js';
-import { writeJsonFile } from './modelingSupport.js';
+import { externalizeRigAssets } from '@standrig/core/assetManifest';
+import { assetHash, pngBytes } from '../assetStorage.js';
 import { readRigSnapshot } from './modelingSupport.js';
 import { fileStamp } from '../fileStamp.js';
 export class ApplicationError extends Error {
@@ -73,7 +77,7 @@ export class ModelingService {
         const current = currentSnapshot.rig;
         const revisionBefore = fullRigRevision(current);
         if (expectedRevision !== revisionBefore)
-            throw new ApplicationError(409, 'revision mismatch', { revisionBefore, summary: summarizeRig(current) });
+            throw new ApplicationError(409, 'revision mismatch', { code:'STALE_REVISION', retryable:false, revisionBefore, summary: summarizeRig(current) });
         let candidate: RigDocument;
         const artwork = new Map<string,SourceArtwork>();
         const extensionHashes = new Map<string,string>();
@@ -109,8 +113,25 @@ export class ModelingService {
             }
             const loaded = await loadArtMeshAlphaSamplers(samplerRig, this.context.publicDir, operations);
             artMeshSampler = { requiredAssetIds: loaded.requiredAssetIds, loadedAssetIds: loaded.loadedAssetIds, skipped: loaded.skipped };
-            for (const operation of operations)
-                operationResults.push(executeModelingOperation(candidate, operation, { dryRun: false, assetAlphaSamplers: loaded.samplers, artwork }));
+            if(new Set(operations.map(o=>o.id)).size!==operations.length)throw new ApplicationError(400,'Duplicate operation ID');
+            const base=previewParameterValuesForRig(candidate);
+            const poses=qaRequest?.poseSamples?.map(s=>({...base,...s.values}))??qaRequest?.poses?.map(id=>modelingPoseValuesForRig(candidate,id,base)??base);
+            for (const operation of operations) {
+                const a=operation.action;
+                if((a.type==='artwork-diff'||a.type==='blend-constraint-inspect')&&commit)throw new ApplicationError(400,a.type+' is read only');
+                if(a.type==='repair-local'&&(operations.length!==1||commit&&(!a.autoCommit||!body.expectedCandidateHash)))throw new ApplicationError(400,'Repair requires an isolated operation and explicit autoCommit with preview hash for saving');
+                const images=(a.type==='artwork-diff'||a.type==='artwork-remap')?await prepareArtwork(candidate,a.source,this.context.publicDir,revisionBefore):undefined;
+                try {
+                    const repairScore=a.type==='repair-local'?await prepareRepairScorer(candidate,this.context.publicDir,a.referencePng):undefined;
+                    operationResults.push(executeModelingOperation(candidate,operation,{dryRun:false,poses,images,repairScore,assetAlphaSamplers:loaded.samplers,artwork}));
+                } catch(error){
+                    const message=error instanceof Error?error.message:String(error);
+                    const code=message.match(/^([A-Z]+_[A-Z_]+)/)?.[1];
+                    if(!code)throw error;
+                    throw new ApplicationError(code.startsWith('STALE_')?409:400,message,{code,operationId:operation.id,target:operation.target,retryable:false,
+                        suggestion:code.startsWith('STALE_')?'Observe the new revision and topology before replanning':'Review affected references and the requested edit'});
+                }
+            }
             operationGateIssues.push(...modelingOperationGateIssues(operations, operationResults));
         }
         const validation = validateRig(candidate);
@@ -134,17 +155,27 @@ export class ModelingService {
         const physicsSafety = auditPhysicsSafety(candidate);
         options.signal?.throwIfAborted();
         const qa = validation.ok && qaRequest ? await runServiceQa(candidate, this.context.publicDir, qaRequest, this.context.qaOptions, options.progress, options.signal) : undefined;
+        const single=operations[0];
+        const coverage=single?.action.type==='repair-local'?operationResults[0]?.details?.coverage:undefined;
         // Restoring a known checkpoint may intentionally return to an empty/unrigged model.
         const passed = validation.ok && (kind === 'restore' || physicsSafety.pass) && (qa?.ok ?? true) && !(artMeshSampler?.skipped.length) && !operationGateIssues.length;
+        const comparison=body.compare && !commit && validation.ok ? await compareMeshes(current,candidate,this.context.publicDir,comparisonSchema.parse(body.compare)) : undefined;
         // Prepare deterministic external references for both dry-run and commit; no files yet.
-        const importedAssets = (kind==='import'||kind==='restore'||artwork.size) && passed
-            ? await externalizeRigAssets(artwork.size ? {...candidate,assets:candidate.assets.slice(current.assets.length)} : candidate,'/assets',{owned:true})
+        const hasNewAssets=artwork.size>0||operations.some(o=>o.action.type==='artwork-remap');
+        const importedAssets = (kind==='import'||kind==='restore'||hasNewAssets) && passed
+            ? await externalizeRigAssets(hasNewAssets ? {...candidate,assets:candidate.assets.slice(current.assets.length)} : candidate,'/assets',{owned:true})
             : undefined;
-        const evidence = { revisionBefore, operationResults, operationGateIssues, validation, physicsSafety, qa, artMeshSampler, summary: summarizeRig(candidate) };
+        const evidence = { coverage, comparison, revisionBefore, operationResults, operationGateIssues, validation, physicsSafety, qa, artMeshSampler, summary: summarizeRig(candidate) };
         if (commit && !passed)
             throw new ApplicationError(422, 'transaction gate failed', { ...evidence, committed: false });
         let rollbackCheckpoint;
         const revisionAfter = fullRigRevision(candidate);
+        // The proof binds the trial to the reviewed QA conditions and ordered commands.
+        // The separate authorization flag is allowed to change at commit.
+        const reviewed=operations.map(op=>op.action.type==='repair-local'?{...op,action:{...op.action,autoCommit:undefined}}:op);
+        const candidateHash=createHash('sha256').update(JSON.stringify([revisionBefore,revisionAfter,reviewed,qaRequest])).digest('hex');
+        if(body.expectedCandidateHash!==undefined && body.expectedCandidateHash!==candidateHash)
+            throw new ApplicationError(409,'STALE_CANDIDATE',{candidateHash});
         if (commit) {
             const assertRevision = async()=>{
                 if(await fileStamp(this.context.rigPath)===currentSnapshot.stamp)return;
@@ -155,13 +186,7 @@ export class ModelingService {
             options.signal?.throwIfAborted();
             options.progress?.({stage:'committing'});
             rollbackCheckpoint = await this.context.checkpoints.create(current,revisionBefore,{owned:true});
-            if(importedAssets){
-                for(const [url,bytes] of importedAssets.files)await putAsset(this.context.assetsDir,path.basename(url,'.png'),bytes);
-                const manifest:RigAssetManifest=await readFile(this.context.assetManifestPath,'utf8').then(raw=>JSON.parse(raw)).catch(error=>{if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;return {format:'standrig-assets',version:1,entries:[]};});
-                if(manifest.format!=='standrig-assets'||manifest.version!==1||!Array.isArray(manifest.entries))throw Error('Invalid asset manifest');
-                const entries=new Map(manifest.entries.map(entry=>[entry.assetId,entry]));for(const entry of importedAssets.manifest.entries)entries.set(entry.assetId,entry);
-                await writeJsonFile(this.context.assetManifestPath,{...manifest,entries:[...entries.values()]});
-            }
+            await publishArtwork(this.context,importedAssets, async () => {
             // Check the exact external content after QA and checkpoint I/O, including ordinary edits.
             for (const asset of candidate.assets) {
                 const checked = externalHashes.get(asset.id);
@@ -172,12 +197,13 @@ export class ModelingService {
             options.signal?.throwIfAborted();
             await assertRevision();
             await writeRigFile(this.context.rigPath, candidate);
+            });
             this.context.journal.push({ id: randomUUID(), appliedAt: new Date().toISOString(), revisionBefore, revisionAfter, operationIds: kind === 'operations' ? operations.map(o => o.id) : [String(kind)] });
             if (this.context.journal.length > 30)
                 this.context.journal.shift();
             this.onCommit(candidate);
         }
         const transactionResult = normalizeModelingTransactionResult({ committed: commit && passed, dryRun: !commit, revisionBefore, revisionAfter, operationResults, operationGateIssues });
-        return { ok: passed, kind, committed: commit && passed, dryRun: !commit, ...evidence, revisionAfter, transactionResult, noWrite: transactionResult.noWrite, rollbackCheckpoint, history: { scope: 'server-memory', persisted: false } };
+        return { ok: passed, candidateHash, kind, committed: commit && passed, dryRun: !commit, ...evidence, revisionAfter, transactionResult, noWrite: transactionResult.noWrite, rollbackCheckpoint, history: { scope: 'server-memory', persisted: false } };
     }
 }

@@ -20,8 +20,8 @@ import { runPhysicsSettlingQa } from "@standrig/core/physicsSettlingQa";
 import { decodePng } from "@standrig/core/png";
 import { ensureRigTracking, normalizeTracking } from "@standrig/core/tracking";
 import type { ParameterBinding, ParameterValues, RigDeformer, RigDocument, RigPart, RigTracking, RigWarpPin, TrackingInputValues, TransformProperty } from "@standrig/core/types";
-import { createHash } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, rename, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 export function sanitizeRigAssetPayload(rig: RigDocument): RigDocument {
     const sanitized = structuredClone(rig);
@@ -242,11 +242,12 @@ export async function writeRigFile(rigPath: string, rig: RigDocument) {
     await writeJsonFile(rigPath, packRigDocument(rig));
 }
 export async function writeJsonFile(filePath: string, value: unknown) {
-    const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}`;
-    // Dense keyform grids can exceed V8's string limit when pretty-printed.
-    const serialized = stringifyModelDocument(value);
-    await writeFile(tmpPath, `${serialized}
-`, "utf8");
+    await writeAtomicFile(filePath, stringifyModelDocument(value)+'\n');
+}
+export async function writeAtomicFile(filePath:string, serialized:string) {
+    const tmpPath = filePath+'.tmp-'+randomUUID();
+    try {
+    await writeFile(tmpPath, serialized, {encoding:'utf8',flag:'wx'});
     for (let attempt = 0; attempt < 10; attempt += 1) {
         try {
             await rename(tmpPath, filePath);
@@ -258,6 +259,10 @@ export async function writeJsonFile(filePath: string, value: unknown) {
             }
             await delay(25 * (attempt + 1));
         }
+    }
+    } catch (error) {
+        await unlink(tmpPath).catch((e:NodeJS.ErrnoException)=>{if(e.code!=='ENOENT')throw e;});
+        throw error;
     }
 }
 export function isRetryableFileReplaceError(error: unknown): boolean {

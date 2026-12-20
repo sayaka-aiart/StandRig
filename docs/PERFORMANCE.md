@@ -185,9 +185,8 @@ JSON, despite a smaller uncompressed file. Qualify both wire sizes before
 choosing a representation. New packed files require an updated reader. A
 complete streaming/binary container remains future work.
 
-The embedded-image `.srig` download retains the `standrig-bundle` v1 envelope,
-including name, export time and optional tracking profile; its `rig` field may
-contain the packed DTO. Preview, core bundle import and the updated Connect
+The embedded-image `.srig` download preserves the name, export time and optional tracking profile.
+Both v1 and v2 bundles can contain a packed rig. See [bundle compatibility](RUNTIME_COMPATIBILITY.md). Preview, core bundle import and the updated Connect
 reader accept this nested form. Update direct-file scripts and restart old
 services before sharing packed saved files. Original artwork coordinates are
 not rounded automatically; an explicit Float32/Int16 conversion still needs QA,

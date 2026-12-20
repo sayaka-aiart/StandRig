@@ -27,6 +27,18 @@ test('a fading mesh paints its shared edges exactly once',async()=>{
  for(let y=18;y<46;y++)for(let x=18;x<46;x++)assert.equal(shot.data[4*(y*shot.width+x)+3],128);
 });
 
+test('translucent texels have a single owner even with full part opacity',async()=>{
+ const shadow=part('shadow','image',1,{artMesh:createRectArtMesh(4,4,{preset:'eye',columns:4,rows:4})});
+ const rig=rigOf([shadow],[solid('image',[55,80,120,128])]);
+ const options=screenshotOptionsFromUrl(rig,new URL('http://localhost/api/screenshot?width=64&height=64&padding=0&physics=0'));
+ for(const opacity of [1,.5]){
+  shadow.transform.opacity=opacity;
+  const shot=decodePng((await renderRigScreenshot(rig,'.',{...options,transparent:true,supersample:1})).png);
+  for(let y=16;y<48;y++)for(let x=16;x<48;x++)
+   assert.equal(shot.data[4*(y*shot.width+x)+3],Math.round(128*opacity),`texel at ${x},${y} opacity ${opacity}`);
+ }
+});
+
 test('keyed draw order interpolates linearly and truncates on request',()=>{
  const binding={parameters:['Toggle'],keyforms:[{inputs:{Toggle:0},value:400},{inputs:{Toggle:1},value:600}]};
  assert.equal(resolvePartDrawOrder({drawOrder:7,drawOrderBinding:binding},{Toggle:.25}),450);

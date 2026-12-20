@@ -158,13 +158,13 @@ export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,p
   const lines:Point[][]=[];
   if(hair&&d.surfaces.length){
     const outline=contour(rotated),surface=hairSurface(d.fit,camera,outline,yaw,pitch);
-    for(const {kind,area,texture} of d.surfaces){
+    for(const {kind,area,texture,mount} of d.surfaces){
       if(kind==="sideHair"&&!sides)continue;
-      const back=kind==="backHair",n=kind==="sideHair"?(d.fit.smoothLocks===false?44:68):36,step=n+1;
+      const back=kind==="backHair"||kind==="tiedHair",n=kind==="sideHair"?(d.fit.smoothLocks===false?44:68):36,step=n+1;
       const vertices=Array.from({length:step*step},(_,i)=>{
         const u=(i%step)/n,v=floor(i/step)/n;
         const src={x:area.x+area.width*u,y:area.y+area.height*v};
-        return {...screen(surface(src,kind)),u:u*texture.width,v:v*texture.height};
+        return {...screen(surface(src,kind,0,mount)),u:u*texture.width,v:v*texture.height};
       });
       const depth=new Float32Array(size*size).fill(-Infinity);
       const draw=(i:number,j:number,k:number)=>{
