@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { auditRigArtMeshDistortion, type ArtMeshDistortionThresholds } from "./artMeshDistortion.js";
+import { createDeformerForPartLookup } from "./deformers.js";
 import { frameAt, projector } from "./depthProjection.js";
 import { EvaluationCache, withEvaluationCache } from "./evaluationCache.js";
 import { applyPartGlueStitchOffset, hasGlueStitches, resolveGlueStitchOffsets } from "./glueVertex.js";
@@ -85,6 +86,40 @@ export function headXYExpressions(rig: RigDocument): HeadXYExpression[] {
 interface Sample { x: number; y: number; mesh: Map<string, Float64Array>; }
 type Progress = (done: number, total: number) => void;
 
+// A static frame has no physics feedback. Keep connected Glue endpoints and ancestors,
+// including indirect deformers and skin joints. Select expressions from the full rig.
+export function projectionScope(rig: RigDocument, targets: RigPart[]): RigDocument {
+  if (targets.length === rig.parts.length) return rig;
+  const parts = new Set(targets.map(p => p.id));
+  // Stitch chains can propagate across more than one pair. A soft seam reads
+  // only its immediate neighbour's frame, never that neighbour's projected mesh.
+  for (const id of parts) for (const g of rig.glue ?? []) {
+    if (!g.enabled || g.status !== 'active' || g.mode !== 'stitch') continue;
+    if (g.partAId === id) parts.add(g.partBId);
+    if (g.partBId === id) parts.add(g.partAId);
+  }
+  const stitch = new Set(parts);
+  const glue = rig.glue?.filter(g => g.enabled && g.status==='active' && (stitch.has(g.partAId) || stitch.has(g.partBId)));
+  for (const g of glue ?? []) { parts.add(g.partAId); parts.add(g.partBId); }
+  const owners = new Map(rig.parts.map(p => [p.id, p]));
+  const defs = new Map((rig.deformers ?? []).map(d => [d.id,d]));
+  const deformerOf = createDeformerForPartLookup(rig.deformers ?? []);
+  const deformers = new Set<string>();
+  for (const id of parts) {
+    const p = owners.get(id);
+    if (!p) continue;
+    if (p.parentId) parts.add(p.parentId);
+    const d = deformerOf(p);
+    if (d) deformers.add(d.id);
+    for (const j of p.artMesh?.skinning?.joints ?? []) deformers.add(j.deformerId);
+  }
+  for (const id of deformers) {
+    const parent = defs.get(id)?.parentId;
+    if (parent) deformers.add(parent);
+  }
+  return {...rig, glue, parts: rig.parts.filter(p => parts.has(p.id)), deformers: rig.deformers?.filter(d => deformers.has(d.id))};
+}
+
 /** Project in stage pixels with the same skin, warp and stitch order as playback. */
 export function projectHeadXYMeshes(rig: RigDocument, parts: RigPart[], values: ParameterValues,
   byId = new Map(rig.parts.map(p=>[p.id,p])), stitched = hasGlueStitches(rig)) {
@@ -142,7 +177,44 @@ function sharp(dx: number, dy: number, ax: number, ay: number, min: number) {
   return change > (.8*length)**2;
 }
 
-export function auditHeadXY(rig: RigDocument, request: HeadXYRequest = {}, thresholds: ArtMeshDistortionThresholds = {}, progress?: Progress): HeadXYAudit {
+export function motionPeak(prev: Float64Array, current: Float64Array, next: Float64Array,
+    earlier: Float64Array | undefined, later: Float64Array | undefined, minJumpPx: number) {
+  // Evaluate both the absolute motion and motion relative to the part.
+  // Fast head travel can otherwise mask a local reversal of an eyelid.
+  let travelX = 0, travelY = 0, accelX = 0, accelY = 0;
+  for (let i=0; i<current.length; i+=2) {
+    travelX += next[i] - prev[i];
+    travelY += next[i+1] - prev[i+1];
+    accelX += next[i] + prev[i] - 2*current[i];
+    accelY += next[i+1] + prev[i+1] - 2*current[i+1];
+  }
+  const count = current.length / 2;
+  travelX /= count; travelY /= count; accelX /= count; accelY /= count;
+  let peak = minJumpPx*minJumpPx, index = -1, relative = false;
+  for (let i=0; i<current.length; i+=2) {
+    const dx = next[i] - prev[i], dy = next[i+1] - prev[i+1];
+    const ax = next[i] + prev[i] - 2*current[i], ay = next[i+1] + prev[i+1] - 2*current[i+1];
+    const change = ax*ax + ay*ay;
+    if (change <= peak) continue;
+    // Smooth arcs can reverse direction. If acceleration stays close over
+    // the neighbouring interval, this is gradual curvature, not a pop.
+    if (earlier || later) {
+      const bx = earlier ? earlier[i] + current[i] - 2*prev[i] : later![i] + current[i] - 2*next[i];
+      const by = earlier ? earlier[i+1] + current[i+1] - 2*prev[i+1] : later![i+1] + current[i+1] - 2*next[i+1];
+      if ((ax-bx)**2 + (ay-by)**2 < .25*change) continue;
+    }
+    const absolute = sharp(dx,dy,ax,ay,minJumpPx);
+    if (absolute || sharp(dx-travelX,dy-travelY,ax-accelX,ay-accelY,minJumpPx)) {
+      relative = !absolute && (ax-accelX)**2 + (ay-accelY)**2 < change;
+      peak = change;
+      index = i;
+    }
+  }
+  return {index, peak, relative};
+}
+
+export function auditHeadXY(rig: RigDocument, request: HeadXYRequest = {}, thresholds: ArtMeshDistortionThresholds = {}, progress?: Progress,
+  inspectProjected?: (part:RigPart, xy:Float64Array)=>void): HeadXYAudit {
   if (!request || typeof request !== "object" || Array.isArray(request) ||
       (request.includeHalf !== undefined && typeof request.includeHalf !== "boolean") ||
       Object.keys(request).some(k => !["samples","minJumpPx","partIds","expressions","includeHalf"].includes(k))) throw Error("Invalid headXY request");
@@ -185,7 +257,8 @@ export function auditHeadXY(rig: RigDocument, request: HeadXYRequest = {}, thres
   }
 
   const byId = new Map(rig.parts.map(p => [p.id, p]));
-  const stitched = hasGlueStitches(rig);
+  const projectedRig = projectionScope(rig,parts);
+  const stitched = hasGlueStitches(projectedRig);
   const tested = new Set<string>(), jumping = new Set<string>();
   const worst = new Map<string, {score: number; issue: HeadXYIssue}>();
   let poseCount = 0, jumpCount = 0, distortionCount = 0;
@@ -203,13 +276,14 @@ export function auditHeadXY(rig: RigDocument, request: HeadXYRequest = {}, thres
 
   function sample(x: number, y: number, pose: HeadXYExpression): Sample {
     const values = {...base, ...pose.values, ParamAngleX:x, ParamAngleY:y};
-    const projected = projectHeadXYMeshes(rig,parts,values,byId,stitched);
+    const projected = projectHeadXYMeshes(projectedRig,parts,values,byId,stitched);
     const sample: Sample = {x, y, mesh:projected.mesh};
     // The ordinary audit retains eight triangles. Audit each part independently
     // so a densely tessellated failure cannot hide a second affected part.
     let distorted = false;
     for (const p of projected.active) {
       tested.add(p.id);
+      inspectProjected?.(p, projected.mesh.get(p.id)!);
       const audit = auditRigArtMeshDistortion({...rig, parts:[p]}, projected.values, thresholds);
       if (audit.pass) continue;
       distorted = true;
@@ -235,35 +309,7 @@ export function auditHeadXY(rig: RigDocument, request: HeadXYRequest = {}, thres
       const prev = a.mesh.get(id), next = c.mesh.get(id);
       if (!prev || !next) continue; // Never compare across hidden frames.
       const earlier = before?.mesh.get(id), later = after?.mesh.get(id);
-      // Evaluate both the absolute motion and motion relative to the part.
-      // Fast head travel can otherwise mask a local reversal of an eyelid.
-      let travelX = 0, travelY = 0, accelX = 0, accelY = 0;
-      for (let i=0; i<current.length; i+=2) {
-        travelX += next[i] - prev[i];
-        travelY += next[i+1] - prev[i+1];
-        accelX += next[i] + prev[i] - 2*current[i];
-        accelY += next[i+1] + prev[i+1] - 2*current[i+1];
-      }
-      const count = current.length / 2;
-      travelX /= count; travelY /= count; accelX /= count; accelY /= count;
-      let peak = minJumpPx*minJumpPx, index = -1;
-      for (let i=0; i<current.length; i+=2) {
-        const dx = next[i] - prev[i], dy = next[i+1] - prev[i+1];
-        const ax = next[i] + prev[i] - 2*current[i], ay = next[i+1] + prev[i+1] - 2*current[i+1];
-        const change = ax*ax + ay*ay;
-        if (change <= peak) continue;
-        // Smooth arcs can reverse direction. If acceleration stays close over
-        // the neighbouring interval, this is gradual curvature, not a pop.
-        if (earlier || later) {
-          const bx = earlier ? earlier[i] + current[i] - 2*prev[i] : later![i] + current[i] - 2*next[i];
-          const by = earlier ? earlier[i+1] + current[i+1] - 2*prev[i+1] : later![i+1] + current[i+1] - 2*next[i+1];
-          if ((ax-bx)**2 + (ay-by)**2 < .25*change) continue;
-        }
-        if (sharp(dx,dy,ax,ay,minJumpPx) || sharp(dx-travelX,dy-travelY,ax-accelX,ay-accelY,minJumpPx)) {
-          peak = change;
-          index = i;
-        }
-      }
+      const {index, peak} = motionPeak(prev, current, next, earlier, later, minJumpPx);
       if (index < 0) continue;
       const p = byId.get(id)!;
       jumpCount++;

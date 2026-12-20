@@ -1,7 +1,11 @@
 # API reference
 
+See [implementation status and reproduction steps](MODELING-VERIFICATION.ja.md) and [mesh observation and editing](MODELING-EDIT.md) for POST /api/modeling/observe and opt-in transaction comparison.
+
 Base URL: `http://127.0.0.1:5180`. JSON requests use `Content-Type: application/json`.
 The API runs with `npm start` after `npm run build`. `npm run dev` starts only the optional UI development server and expects the service at 5180. No cloud account or model API key is required.
+
+For `repair-local`, use a single operation in `POST /api/modeling/transaction`. Start with `commit:false`. Check `operationResults[0].details.accepted`, the QA results and solo coverage. Saving requires `action.autoCommit:true`, `commit:true` and the trial's `expectedCandidateHash`. See the [worked example](MODELING-VERIFICATION.ja.md#複合操作の再現).
 
 ## Main endpoints
 

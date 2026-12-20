@@ -1,6 +1,6 @@
 # StandRig
 
-[**v0.3.1 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.1) · [日本語](README.md) | [English](README.en.md)
+[**v0.3.2 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/archive/refs/tags/v0.3.2.zip) · [日本語](README.md) | [English](README.en.md)
 
 **AIから編集できる2Dモデリングコアと、組み込み可能な再生ランタイム。**
 
@@ -149,6 +149,8 @@ Cubism規約のモデルでは、**口のXYパッド**に [Cubismモーション
 
 プレビューとファイルの書き出しだけなら、作業中のモデルは変わりません。本体で編集を続けるには **「StandRigに反映」** で内容を確認し、**「保存して切り替える」** を押します。[頭部XYの調整・保存手順](docs/HEAD-XY.md)
 
+**「髪の立体感」** では前髪の丸み、上向きの厚み抑制、奥への回り込み、頭頂への引き込み、斜め下の後頭部を個別に調整できます。ツインテールは **「結び髪・ツインテール」** に割り当てます。旧モデルで新しい調整を試すには **「髪の標準値に戻す」** を押します。[髪の調整と設定項目](docs/HEAD-XY.md#髪の立体感)
+
 本体と生成後の3Dヘッド画面で **「頭部XY・表情を検査」** を開くと、顔を斜めに向けたときの閉眼や口の開閉、登録表情を調べられます。メッシュが急に跳ねた箇所は前後3姿勢、表情で歪んだ三角形は同じ角度の標準表情と並べて表示します。[検査の使い方](docs/HEAD-XY.md#頭部xyと表情の検査)
 
 ### 陰影・揺れ・ワープを加える
@@ -204,7 +206,15 @@ MCPだけでは参照画像の新規作画や任意ファイルの保存はで�
 
 再生するファイルはStandRigモーションJSON形式です。各項目とAPIの使い方は[モーション仕様](docs/MOTION.md)を参照してください。
 
+## 既存モデルの補正と再検査
+
+HTTP APIとMCPからメッシュの分割・結合、頂点の追加、変形キーの複製・反転、曲線に沿った変形を行えます。例えば、通常のまばたきとARKitの閉眼が重なる場合は、ブレンド制約でまぶたの残りの開き具合に応じて変形量を制限できます。Glueでは接続する頂点の組ごとに強さと固定する側を指定できます。
+
+モデリングAPIとMCPで、頭部の動きや接続部の補正、PSDの差し替えを試せます。画質検査の `visual` では、描画上の穴や分離、中間姿勢での急な移動や色の変化を調べます。`visual.requiredPartIds` で指定した部位が最終画像に反映されているか確認できます。マスク元を補正するときは依存先の画素も照合し、保存前に原画と候補を比較してください。[操作例](docs/MODELING-EDIT.md)と[検証手順](docs/MODELING-VERIFICATION.ja.md)を参照してください。
+
 ## 保存・復元・受け渡し
+
+**ブレンド制約やGlueの個別設定を使う場合は、StandRigとConnectの両方を0.3.2以上にしてください。** 有効なブレンド制約、または頂点の組ごとの強さ・固定側を含むモデルは、画像込みの `.srig` でこれらの設定を保持します。この場合はバンドル形式v2になり、従来のモデルは引き続きv1で書き出せます。古い版で書き出したファイルに強さが残っていない場合は、設定を保持している元の編集データから再度書き出してください。
 
 - 読み込みと確定した編集はサーバー側へ保存されます。スライダー操作や再生状態は一時的で、モデルの編集にはなりません。
 - 既定の保存先は **`workspace/`**。モデルは `workspace/public/rig.json`、復元点は `workspace/checkpoints/`、bundle出力は `workspace/exports/` に入ります。
@@ -237,7 +247,7 @@ npm start -- --data-dir "C:/Models/My Character"
 
 ### StandRig Connect：トラッキング・配信
 
-[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect)は、StandRigで作ったモデルをカメラで動かし、OBSへ出力する別のWindowsアプリです。[Connect v0.3.1 のWindows版ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.1)を利用できます。初回セットアップやソースからのビルド手順は[ConnectのREADME](https://github.com/sayaka-aiart/standrig-connect#readme)を参照してください。
+[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect)は、StandRigで作ったモデルをカメラで動かし、OBSへ出力する別のWindowsアプリです。[ConnectのWindows版ZIP一覧](https://github.com/sayaka-aiart/standrig-connect/releases)を利用できます。初回セットアップやソースからのビルド手順は[ConnectのREADME](https://github.com/sayaka-aiart/standrig-connect#readme)を参照してください。
 
 - 顔の向き・目・視線・口のトラッキングと調整、中立校正。
 - モデルとトラッキング調整のアプリ内スロット保存。

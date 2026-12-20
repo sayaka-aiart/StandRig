@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
+import { createModelBundle, modelBundleVersion, packModelBundle } from "@standrig/core/bundle";
 import "./head.css";
 import { openHeadXYQa } from "../headXYQa";
 import { createRigFromPsdFile } from "@standrig/core/importers";
 import { defaultParameterValues } from "@standrig/core/parameters";
 import { parseModelFile } from "../modelFile";
 import { RigRuntime } from "@standrig/runtime/renderer";
+import { DEFAULT_HAIR_VOLUME, hairVolumeKeys } from "@standrig/core/headHairVolume";
 import { isHeadHair } from "@standrig/core/headHair";
 import { DEFAULT_HEAD_PLACEMENT, headAxes } from "@standrig/core/headPlacement";
 import { applyHeadPreset, inHeadScope, makeHeadPreset, readHeadPreset, type HeadPreset, type HeadScope } from "@standrig/core/headPreset";
@@ -20,9 +22,9 @@ import { sampleHead } from "./sample";
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const input=(id:string)=>el<HTMLInputElement>(id),btn=(id:string)=>el<HTMLButtonElement>(id);
 const ref=el<HTMLCanvasElement>("ref"),out=el<HTMLCanvasElement>("out"),skin=el<HTMLSelectElement>("skin");
-const kinds:Record<HeadAttachment,string>={skin:"顔ベース",outline:"輪郭・陰影",eye:"目・まつ毛",brow:"眉",nose:"鼻",mouth:"口・歯",face:"頬・化粧",ear:"耳",frontHair:"前髪",crownHair:"頭頂部",sideHair:"横髪",backHair:"後ろ髪"};
+const kinds:Record<HeadAttachment,string>={skin:"顔ベース",outline:"輪郭・陰影",eye:"目・まつ毛",brow:"眉",nose:"鼻",mouth:"口・歯",face:"頬・化粧",ear:"耳",frontHair:"前髪",crownHair:"頭頂部",sideHair:"横髪",backHair:"後ろ髪",tiedHair:"結び髪・ツインテール",ornament:"帽子・髪飾り"};
 const placementControls=["yawPivotZ","pitchPivotY","faceDepth"] as const;
-const fitControls=[...placementControls,"depth","noseDepth","jaw","farLockSetback","lockCurve"] as const;
+const fitControls=[...placementControls,"depth","noseDepth","jaw","farLockSetback","lockCurve",...hairVolumeKeys] as const;
 const mapping=new Map<string,HeadAttachment>();
 const scope=el<HTMLSelectElement>("scope");
 let assigned:HeadLayer[]=[];
@@ -46,6 +48,8 @@ function buttons(){
   for(const id of ["apply","save","head-qa"])btn(id).disabled=busy||!candidate;
   for(const v of document.querySelectorAll<HTMLSelectElement>("aside select"))v.disabled=busy;
   for(const x of [...fitControls,"all","light","hair","neck"])input(x).disabled=busy||!drawing;
+  el("volumeControls").hidden=!drawing?.surfaces.length;
+  btn("volumeDefault").disabled=busy||!drawing?.surfaces.length;
   el("curveControl").hidden=el("smoothControl").hidden=el("setbackControl").hidden=!drawing?.fit.hair?.sides;
   input("hair").disabled=busy||!drawing?.surfaces.length;
   input("sides").disabled=busy||!input("hair").checked||!drawing?.fit.hair?.sides;
@@ -97,7 +101,7 @@ function filter(){
     const searchText=row.title+" "+(kind?kinds[kind]:"対象外");
     row.hidden=!!(q&&!searchText.toLowerCase().includes(q))||(input("selected").checked&&(!kind||paused));
   }
-  el("scopeInfo").textContent=active+"枚を生成"+(held?"　／　範囲外 "+held+"枚の既存キーは維持":"　／　結び髪と髪飾りは自動判定外");
+  el("scopeInfo").textContent=active+"枚を生成"+(held?"　／　範囲外 "+held+"枚の既存キーは維持":"　／　結び髪と髪飾りの割り当てを確認");
 }
 function list(){
   const items=source.parts.filter(p=>p.kind==="image"),assets=new Map(source.assets.map(a=>[a.id,a]));
@@ -175,8 +179,8 @@ async function show(rig:RigDocument){
   for(const p of rig.parts){
     const kind=mapping.get(p.id);
     if(!kind||!inHeadScope(kind,currentScope())){if(input("all").checked)visible.add(p.id);continue;}
-    if(isHeadHair(kind)&&(!input("hair").checked||kind==="sideHair"&&!input("sides").checked))continue;
-    if(kind==="backHair"&&showNeck2D())rear.add(p.id);else visible.add(p.id);
+    if((isHeadHair(kind)||kind==="ornament")&&(!input("hair").checked||kind==="sideHair"&&!input("sides").checked))continue;
+    if((kind==="backHair"||kind==="tiedHair")&&showNeck2D())rear.add(p.id);else visible.add(p.id);
   }
   const v=new RigRuntime(portrait(rig,visible),{cacheEvaluation:true});
   const back=rear.size?new RigRuntime(portrait(rig,rear),{cacheEvaluation:true}):undefined;
@@ -231,7 +235,7 @@ async function fit(saved?:HeadSetup,settings=preset(),keepPoints=false){
   input("sides").checked=!!drawing.fit.hair?.sides;
   const counts=(k:HeadAttachment)=>layers.filter(l=>l.kind===k).length;
   el("hairInfo").textContent=drawing.surfaces.length?
-    "前髪 "+counts("frontHair")+"　横髪 "+counts("sideHair")+"　頭頂部 "+counts("crownHair")+"　後ろ髪 "+counts("backHair"):"髪は生成対象外";
+    "前髪 "+counts("frontHair")+"　横髪 "+counts("sideHair")+"　頭頂部 "+counts("crownHair")+"　後ろ髪 "+counts("backHair")+"　結び髪 "+counts("tiedHair")+"　帽子・髪飾り "+counts("ornament"):"髪は生成対象外";
   initial=structuredClone(drawing.fit);
   drawing.fit=saved?restoreHeadFit(initial,saved):applyHeadPreset(initial,settings);
   if(last)for(const key of markers)drawing.fit[key]={...last[key]};
@@ -297,7 +301,12 @@ input("input").onchange=()=>work(async()=>{
 for(const key of fitControls)input(key).oninput=()=>{
   if(!drawing)return;drawing.fit[key]=Number(input(key).value)/100;invalidate();sliders();needRender=true;
 };
-for(const key of [...placementControls,"lockCurve","farLockSetback"])input(key).onchange=()=>work(bake);
+for(const key of [...placementControls,"lockCurve","farLockSetback",...hairVolumeKeys])input(key).onchange=()=>work(bake);
+btn("volumeDefault").onclick=()=>work(async()=>{
+  if(!drawing)return;
+  Object.assign(drawing.fit,DEFAULT_HAIR_VOLUME);
+  sliders();needRender=true;await bake();
+});
 btn("resetAxes").onclick=()=>work(async()=>{
   if(!drawing)return;
   const {yawPivotZ,pitchPivotY}=DEFAULT_HEAD_PLACEMENT;
@@ -365,7 +374,9 @@ btn("head-qa").onclick=()=>{
   openHeadXYQa(candidate,{generatedIds:drawing.layers.map(l=>l.id)});
 };
 btn("save").onclick=()=>{
-  if(candidate)download(candidate,candidate.name.replace(/[\\/:*?"<>|]/g,"_")+"_頭部XY.srig");
+  if(!candidate)return;
+  const file=modelBundleVersion(candidate)===1?candidate:packModelBundle(createModelBundle(candidate));
+  download(file,candidate.name.replace(/[\\/:*?"<>|]/g,"_")+"_頭部XY.srig");
 };
 const dialog=el<HTMLDialogElement>("confirm");
 btn("apply").onclick=()=>work(async()=>{

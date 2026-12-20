@@ -16,7 +16,7 @@ npm run release
 npm run verify
 ```
 
-`release` uses an explicit source allowlist and excludes dependency installations, compiled output, workspace models, checkpoints, source PSDs and test reports. It updates `DISTRIBUTION-MANIFEST.json` and writes `releases/StandRig-0.3.1-source.zip` with its SHA256 file. Text files are packaged and hashed with LF line endings; `verify` applies the manifest's same normalization so Windows checkout line endings do not create false failures. Binary data and the ZIP checksum are exact byte hashes. The ZIP requires `npm ci` and `npm run build` after extraction; it is not a precompiled executable.
+`release` uses an explicit source allowlist and excludes dependency installations, compiled output, workspace models, checkpoints, source PSDs and test reports. It updates `DISTRIBUTION-MANIFEST.json` and writes `releases/StandRig-0.3.2-source.zip` with its SHA256 file. Text files are packaged and hashed with LF line endings; `verify` applies the manifest's same normalization so Windows checkout line endings do not create false failures. Binary data and the ZIP checksum are exact byte hashes. The ZIP requires `npm ci` and `npm run build` after extraction; it is not a precompiled executable.
 
 Verify the ZIP in a new folder, including a path with spaces, using the same install/build/test/verify commands. Keep the release report separate from private data. The manifest verifies release source hashes, not user-created model files. After source edits, regenerate the manifest as part of the next release.
 

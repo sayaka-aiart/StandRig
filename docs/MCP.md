@@ -30,16 +30,27 @@ For clients accepting an `mcpServers` JSON configuration, replace the absolute p
 
 Use the equivalent command/args/env fields in other clients. If `node` is not on that client's PATH, use the absolute path to the Node executable. Paths containing spaces remain a single array argument. The MCP process works from any current directory. Use `node .../cli.mjs` directly in client configuration: `npm run mcp` prints npm's own messages and is for terminal inspection, not a clean stdio transport.
 
-After saving, reconnect/restart the MCP connection in your client. Confirm that all 13 `standrig_*` tools are listed, then call `standrig_context`. A successful response contains `context.revision` and model counts. An empty model has zero assets: import your PSD in the browser before asking for modeling. If tools are missing, check the executable/path; if a tool returns `fetch failed`, check the running service and STANDRIG_URL. Tool listing alone does not prove service connectivity.
+After saving, reconnect/restart the MCP connection in your client. Confirm that all 24 `standrig_*` tools are listed, then call `standrig_context`. A successful response contains `context.revision` and model counts. An empty model has zero assets: import your PSD in the browser before asking for modeling. If tools are missing, check the executable/path; if a tool returns `fetch failed`, check the running service and STANDRIG_URL. Tool listing alone does not prove service connectivity.
 
 `STANDRIG_URL` accepts only loopback HTTP origins and does not follow redirects. The process does not start the service, import files, open a browser, buy AI API credits or configure OBS. SDK 2.0.0's `serveStdio` supports the modern protocol and legacy initialization; the installed version is fixed in the lockfile. [Official SDK](https://github.com/modelcontextprotocol/typescript-sdk)
 
 ## Tools
 
+Use `standrig_observe` for [mesh and operation inspection](MODELING-EDIT.md).
+
 | Tool | Purpose |
 | --- | --- |
 | `standrig_context` | First read: compact current model and revision |
 | `standrig_changes` | Poll changes since a known stored revision |
+| `standrig_observe` | Operation schemas, mesh data, dependencies and weights at one pose |
+| `standrig_geometry_candidates` | Rank geometry candidates and report QA |
+| `standrig_geometry_transaction` | Recompute a selected candidate against the same revision and run the QA transaction |
+| `standrig_modeling_job_submit` | Start a long transaction and return its job ID |
+| `standrig_job_status` | Read progress and results |
+| `standrig_job_cancel` | Cancel queued work or interrupt QA before commit |
+| `standrig_bridge_status` | Check the optional editor connection |
+| `standrig_bridge_read` | Read the current document through an idle connection |
+| `standrig_bridge_pose` | Set or clear transient pose overrides |
 | `standrig_inspect` | Parts/deformers, definitions, validation, modeling audit, poses, techniques, suggested roles, reference sets |
 | `standrig_modeling_transaction` | Dry-run or QA-gated commit; automatic pre-commit checkpoint |
 | `standrig_qa_check` | Numeric QA on the stored revision with optional [head XY and expression checks](API.md#head-xy-and-expressions) |
@@ -56,7 +67,7 @@ After saving, reconnect/restart the MCP connection in your client. Confirm that 
 
 動作デモは `{command:"demo-start", mode:"showcase-active"}`（既定）または `{command:"demo-start", mode:"mouse-expression"}`。マウス位置は `{command:"demo-pointer", x:0.5, y:-0.5}` のように -1〜1 の座標を渡します（画面右が+X、下が+Y）。`demo-stop` で開始前の姿勢・再生状態を復元します。通常のパラメータ入力はデモを止め、元の姿勢に入力値を適用します。保存モデルは変更しません。
 
-HTTP and MCP transactions share `@standrig/contracts`: 36 `type`-discriminated action variants with strict nested typed objects, finite numbers and rejection of unknown keys. `expectedRevision` and `qa` are mandatory. Named action types and schemas are generated from `packages/core/src/operationRegistry.ts` and QA types (`npm run generate`); `npm test` rejects stale schemas. Typed parameter-ID maps accept arbitrary keys with declared value types. Tool errors return `isError:true`; successful JSON calls also return `structuredContent`. The service creates rollback checkpoints after commit gates pass, for both HTTP and MCP.
+HTTP and MCP transactions share `@standrig/contracts`: 73 `type`-discriminated action variants with strict nested typed objects, finite numbers and rejection of unknown keys. `expectedRevision` and `qa` are mandatory. Named action types and schemas are generated from `packages/core/src/operationRegistry.ts` and QA types (`npm run generate`); `npm test` rejects stale schemas. Typed parameter-ID maps accept arbitrary keys with declared value types. Tool errors return `isError:true`; successful JSON calls also return `structuredContent`. The service creates rollback checkpoints after commit gates pass, for both HTTP and MCP.
 
 ## Resources and workflow
 

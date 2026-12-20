@@ -1,6 +1,6 @@
 import { bridgeReadSchema, bridgePoseSchema } from '@standrig/contracts/bridge';
 import { geometryRequestSchema } from '@standrig/contracts/geometry';
-import { transactionSchema, qaSchema, motionRequestSchema, facialRequestSchema } from '@standrig/contracts';
+import { observationSchema, transactionSchema, qaSchema, motionRequestSchema, facialRequestSchema } from '@standrig/contracts';
 import mcpPackage from '../package.json' with { type: 'json' };
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
@@ -13,6 +13,7 @@ const documents = {
 };
 const values = z.record(z.string(), z.number().finite());
 const qa = z.looseObject({
+  visual: qaSchema.shape.visual.describe('Check rendered holes, detachments and named midpoint transitions. Inspect the underlying layers before approval.'),
   headXY: qaSchema.shape.headXY.describe('Check head XY with expressions for sudden vertex movement and mesh distortion.'),
   poses: z.array(z.string()).optional(),
   poseSamples: z.array(z.object({ poseId: z.string(), values })).optional(),
@@ -61,6 +62,7 @@ export function createStandRigMcp(baseUrl = 'http://127.0.0.1:5180') {
       contents: [{ uri: uri.href, mimeType: 'text/markdown', text: await readFile(new URL(relative, repository), 'utf8') }]
     }));
   }
+  tool('standrig_observe', 'List operation capabilities or inspect paged ArtMesh adjacency, keys, pose and dependencies.', observationSchema, true, input=>request('/api/modeling/observe','POST',input));
   tool('standrig_context', 'Start here. Compact model revision, roles and capabilities; no embedded assets.', z.object({}), true, () => request('/api/context'));
   tool('standrig_geometry_candidates', 'Rank mesh, spatial 3D skeleton, skin projection, surface attachments, eye motion and RBF corrections, head/body depth, silhouette-fitted surfaces, occlusion, joins, artwork extensions, sway, reference PNG alignment or constrained dynamics without saving. Use spatial.calibrate with two or more registered transparent views to fit depth. For reference use registered crops in references/ with SHA-256 or explicit PNG data. Use surface.occlusion for depth effects. Image previews are opt-in. Request a candidateId with expectedRevision to fetch its operations for a separate transaction dry run.', geometryRequestSchema, true, input => request('/api/modeling/geometry-candidates', 'POST', input));
   tool('standrig_geometry_transaction', 'Recompute one passing geometry candidate at the specified revision and submit it through the ordinary QA transaction. Avoids echoing vertex arrays. Dry run by default. Follow the visual-reference contract before committing.', geometryRequestSchema.required().extend({

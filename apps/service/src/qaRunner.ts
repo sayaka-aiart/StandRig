@@ -70,6 +70,7 @@ async function execute(rig: RigDocument, publicDir: string, request: QaCheckRequ
   });
   if (!requested.length || requested.some(p => !p || typeof p.poseId !== 'string' || !p.poseId.trim() || Object.values(p.values).some(v => typeof v !== 'number' || !Number.isFinite(v))) || new Set(requested.map(p => p.poseId.trim())).size !== requested.length) throw Error('Invalid or duplicate QA samples');
   const samples = requested.map(p => ({ ...p, poseId: p.poseId.trim() }));
+  if(request.visual?.transitions?.some(t=>!samples.some(s=>s.poseId===t.mid)))throw Error('Missing visual QA midpoint');
   const neutral = samples.find(p => p.poseId === 'neutral') ?? { poseId: 'neutral', values: defaults };
   const text = JSON.stringify(rig);
   const assetsBefore=await assetsStamp(rig,publicDir);
@@ -80,7 +81,10 @@ async function execute(rig: RigDocument, publicDir: string, request: QaCheckRequ
   const textureBytes = estimatedTextures(rig);
   // Shared admission applies changing free RAM. Do not reject queued work just
   // because a different service currently owns that memory.
-  const maximum = qaWorkerCount(Buffer.byteLength(text), textureBytes, samples.length, options, {cpus:availableParallelism(),memory:Number.MAX_SAFE_INTEGER});
+  // A transition compares three rendered samples from one camera. Keep them
+  // on the same worker and use the normal renderer and memory admission.
+  const tasks = request.visual?.transitions?.length || request.visual?.requiredPartIds ? 1 : samples.length;
+  const maximum = qaWorkerCount(Buffer.byteLength(text), textureBytes, tasks, options, {cpus:availableParallelism(),memory:Number.MAX_SAFE_INTEGER});
   if(maximum<1)throw Error('QA memory budget is too small for one worker; use a smaller model or adjust --qa-memory-mib');
   const lease = await reserveQaMemory(qaWorkerMemory(Buffer.byteLength(text), textureBytes), maximum, signal, () => progress({stage:'queued-memory',workers:0}));
   const count = lease.workers;
@@ -104,7 +108,7 @@ async function execute(rig: RigDocument, publicDir: string, request: QaCheckRequ
       const fail = (error: unknown) => { if (!settled) { settled = true; reject(error); } };
       worker.once('error',fail); worker.once('exit',code => { if (!settled) fail(Error(`QA worker exited (${code})`)); });
       worker.on('message', message => {
-        if (message.ready) worker.postMessage({...request, poses:undefined, poseSamples:group.some(p=>p.poseId==='neutral') ? group : [neutral,...group], motionSweep:index===0?request.motionSweep:false, headXY:index===0?request.headXY:false});
+        if (message.ready) worker.postMessage({...request, poses:undefined, poseSamples:request.visual?.requiredPartIds || group.some(p=>p.poseId==='neutral') ? group : [neutral,...group], motionSweep:index===0?request.motionSweep:false, headXY:index===0?request.headXY:false});
         else if (message.error) fail(Error(message.error));
         else if (message.result && !settled) { settled=true;completed+=group.length;progress({stage:'qa',completed,total:samples.length,workers:count});resolve(message.result); }
       });
@@ -119,7 +123,7 @@ async function execute(rig: RigDocument, publicDir: string, request: QaCheckRequ
     failureRegions.sort((a,b)=>entries.findIndex(e=>e.poseId===a.poseId&&e.region===a.region)-entries.findIndex(e=>e.poseId===b.poseId&&e.region===b.region));
     const {motionSweep, headXY, issues} = results[0];
     if(await assetsStamp(rig,publicDir)!==assetsBefore)throw Error('Assets changed during QA; retry against a stable model');
-    const result:QaCheckResult={ok:!failed.length&&!issues?.length,entries,failed,failureRegions,renderedCount:entries.length+(samples.some(s=>s.poseId==='neutral')?0:regions.length),imagePolicy:'numeric-only',cache:'miss',motionSweep,headXY,issues};
+    const result:QaCheckResult={ok:!failed.length&&!issues?.length,entries,failed,failureRegions,renderedCount:request.visual?.requiredPartIds ? results[0].renderedCount : entries.length+entries.filter(e=>e.visual?.compositeUncoveredPixels!==undefined).length+(samples.some(s=>s.poseId==='neutral')?0:regions.length),imagePolicy:'numeric-only',cache:'miss',motionSweep,headXY,issues};
     const resultBytes=Buffer.byteLength(JSON.stringify(result));
     if(resultBytes<=16*1048576){while(resultsCache.size>=24||cachedBytes+resultBytes>32*1048576){const oldest=resultsCache.keys().next().value!;cachedBytes-=resultsCache.get(oldest)!.bytes;resultsCache.delete(oldest);}resultsCache.set(cacheKey,{result:structuredClone(result),bytes:resultBytes});cachedBytes+=resultBytes;}
     return result;

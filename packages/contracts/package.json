@@ -1,6 +1,6 @@
 {
   "name": "@standrig/contracts",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "exports": {
@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "zod": "4.4.3",
-    "@standrig/core": "0.3.1"
+    "@standrig/core": "0.3.2"
   },
   "license": "Apache-2.0"
 }

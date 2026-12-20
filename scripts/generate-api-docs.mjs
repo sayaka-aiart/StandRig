@@ -2,7 +2,7 @@ import { bridgeReadSchema, bridgePoseSchema } from '../packages/contracts/src/br
 import { geometryRequestSchema } from '@standrig/contracts/geometry';
 import { toJSONSchema } from 'zod';
 import * as z from 'zod';
-import { operationSchema, transactionSchema, qaSchema, motionClipSchema, motionRequestSchema, facialRequestSchema, expressionDocumentSchema, READ_ONLY_BODY_ROUTES } from '@standrig/contracts';
+import { observationSchema, operationSchema, transactionSchema, qaSchema, motionClipSchema, motionRequestSchema, facialRequestSchema, expressionDocumentSchema, READ_ONLY_BODY_ROUTES } from '@standrig/contracts';
 import fs from 'node:fs/promises';
 import ts from 'typescript';
 import standRig from '../package.json' with { type: 'json' };
@@ -59,6 +59,7 @@ endpoint('/api/rig','get','Read full rig; asset payloads require includeAssets=1
 endpoint('/api/rig','put','Import/restore full RigDocument; replaces active model',{...object,description:'RigDocument from /api/schema. Import/restore only; no transaction QA.'},[query('includeAssets')]);
 const qa=z.toJSONSchema(qaSchema);
 endpoint('/api/qa/check','post','Run numeric QA on stored rig',{$ref:'#/components/schemas/QaCheckRequest'});
+endpoint('/api/modeling/observe','post','Read operation capabilities or inspect ArtMesh',toJSONSchema(observationSchema));
 endpoint('/api/modeling/transaction','post','Dry-run or QA-gated modeling commit',{$ref:'#/components/schemas/TransactionRequest'});
 endpoint('/api/assets/externalize','post','Externalize embedded images; dryRun:false writes rig and files',{type:'object',required:['rig'],properties:{rig:object,dryRun:{type:'boolean',default:true}}});
 for(const [route,method] of [['/api/screenshot','get'],['/api/reference/sheet','get'],['/api/qa/failure-image','post']]) {

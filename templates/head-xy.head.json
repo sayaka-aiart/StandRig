@@ -11,5 +11,10 @@
   "jaw": 0,
   "farLockSetback": 0.7,
   "lockCurve": 1,
-  "smoothLocks": true
+  "smoothLocks": true,
+  "capRoundness": 1,
+  "fringeTrim": 1,
+  "upperWrap": 1,
+  "crownPull": 1,
+  "rearVolume": 1
 }

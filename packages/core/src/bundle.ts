@@ -5,15 +5,29 @@ import { packRigDocument, unpackRigDocument, type PackedRig } from './packedRig.
 
 /**
  * Self-contained model bundle: rig (with data-URL assets) plus the tracking
- * profile in one JSON document. This is the handoff format for the future
- * standalone tracking/streaming runtime (TRACKING_ROADMAP.md Phase T3).
+ * profile in one JSON document for StandRig and Connect.
  */
 export const MODEL_BUNDLE_FORMAT = "standrig-bundle";
-export const MODEL_BUNDLE_VERSION = 1;
+export const MODEL_BUNDLE_VERSION = 2;
+export type ModelBundleVersion = 1 | typeof MODEL_BUNDLE_VERSION;
+export function isModelBundleVersion(value: unknown): value is ModelBundleVersion {
+  return value === 1 || value === MODEL_BUNDLE_VERSION;
+}
+
+// Older evaluators ignore these controls. Mark only affected models so that
+// old readers reject them at the envelope, before they can change a pose.
+export function modelBundleVersion(rig: RigDocument): ModelBundleVersion {
+  const constrained = rig.parts.some(({ artMesh }) =>
+    artMesh?.constraints?.some(rule => rule.enabled) ||
+    artMesh?.linkedBlend?.rules.some(rule => rule.enabled));
+  const stitched = rig.glue?.some(glue =>
+    glue.vertexPairs?.some(pair => pair.pin !== undefined || pair.influence !== undefined));
+  return constrained || stitched ? 2 : 1;
+}
 
 export interface ModelBundle {
   format: typeof MODEL_BUNDLE_FORMAT;
-  version: typeof MODEL_BUNDLE_VERSION;
+  version: ModelBundleVersion;
   name: string;
   exportedAt: string;
   rig: RigDocument;
@@ -32,7 +46,7 @@ export function createModelBundle(rig: RigDocument, trackingProfile?: TrackingPr
 function bundleFromOwnedRig(rig: RigDocument, trackingProfile?: TrackingProfile): ModelBundle {
   return {
     format: MODEL_BUNDLE_FORMAT,
-    version: MODEL_BUNDLE_VERSION,
+    version: modelBundleVersion(rig),
     name: rig.name || "model",
     exportedAt: new Date().toISOString(),
     rig,
@@ -54,7 +68,7 @@ export function parseModelBundle(value: unknown): { rig: RigDocument; trackingPr
     return undefined;
   }
   const record = value as Partial<ModelBundle>;
-  if (record.format !== MODEL_BUNDLE_FORMAT || record.version !== MODEL_BUNDLE_VERSION) {
+  if (record.format !== MODEL_BUNDLE_FORMAT || !isModelBundleVersion(record.version)) {
     return undefined;
   }
   const rig = unpackRigDocument(record.rig) as RigDocument | undefined;

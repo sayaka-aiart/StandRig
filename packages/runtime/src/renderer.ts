@@ -1,3 +1,4 @@
+import { coverageIndices } from '@standrig/core/refinementCoverage';
 import {sampleTone,SIDE as LIGHT_SIZE} from "@standrig/core/toneMap";
 import { buildWebGLPartGeometry } from "./webglGeometry.js";
 import { prepareLivePhysicsStep } from "./physicsStepping.js";
@@ -1830,11 +1831,8 @@ function drawArtMesh(
   const projectedVertices = new Map<number, { x: number; y: number }>();
   const warpActive = hasWarpEffect(warp);
   const overlap = localCoverageOverlap(ctx.getTransform());
-  for (let index = 0; index < mesh.triangles.length; index += 3) {
-    const source = [mesh.vertices[mesh.triangles[index]], mesh.vertices[mesh.triangles[index + 1]], mesh.vertices[mesh.triangles[index + 2]]];
-    if (source.some((vertex) => !vertex)) continue;
-    const target = source.map((vertex, corner) => {
-      const vertexIndex = mesh.triangles[index + corner];
+  const projectIndex = (vertexIndex: number) => {
+      const vertex = mesh.vertices[vertexIndex];
       const cached = projectedVertices.get(vertexIndex);
       if (cached) return cached;
       const x = left + vertex.x;
@@ -1846,7 +1844,12 @@ function drawArtMesh(
       const result = offset ? { x: projected.x + offset.dx, y: projected.y + offset.dy } : projected;
       projectedVertices.set(vertexIndex, result);
       return result;
-    });
+  };
+  const triangles = coverageIndices(mesh, projectIndex);
+  for (let index = 0; index < triangles.length; index += 3) {
+    const source = [mesh.vertices[triangles[index]], mesh.vertices[triangles[index + 1]], mesh.vertices[triangles[index + 2]]];
+    if (source.some((vertex) => !vertex)) continue;
+    const target = source.map((_,corner) => projectIndex(triangles[index+corner]));
     const matrix = affineTriangleMatrix(
       source.map((vertex) => ({ x: vertex.u * imageWidth, y: vertex.v * imageHeight })),
       target

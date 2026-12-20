@@ -1,3 +1,5 @@
+import { checkRules,validateLinks } from './blendRules.js';
+import { checkPaths } from './deformPath.js';
 import { independentSamples,validStrandChain } from "./strandPhysics.js";
 import { extendedBlendIssues } from './extendedBlendShape.js';
 import { partAffineIssues } from './partAffine.js';
@@ -188,6 +190,7 @@ export function validateRig(rig: RigDocument): RigValidationResult {
   }
 
   validateStage(rig, addIssue);
+  try {checkPaths(rig);}catch(error){addIssue({severity:'error',code:'invalid-deformation-path',message:String(error),path:'metadata.deformationPaths'});}
 
   const parts = Array.isArray(rig.parts) ? rig.parts : [];
   const assets = Array.isArray(rig.assets) ? rig.assets : [];
@@ -199,6 +202,10 @@ export function validateRig(rig: RigDocument): RigValidationResult {
   const assetIds = new Set(assets.map((asset) => asset.id));
   const parameterIds = new Set(parameters.map((parameter) => parameter.id));
   const deformerIds = new Set(deformers.map((deformer) => deformer.id));
+  try{validateLinks(parts,parameterIds);}catch(error){addIssue({severity:'error',code:'invalid-shared-blend',message:String(error),path:'parts'});}
+  for(const part of parts)if(part.artMesh?.constraints){
+    try{checkRules(part.artMesh,parameterIds);}catch(error){addIssue({severity:'error',code:'invalid-constraints',message:String(error),path:'parts.'+part.id+'.artMesh.constraints'});}
+  }
   for (const part of parts) for (const message of partAffineIssues(part, parameterIds)) addIssue({ severity: "error", code: "invalid-part-affine", message, partId: part.id, path: "parts." + part.id + ".affineBindings" });
 
   if (!Array.isArray(rig.assets)) {
@@ -912,7 +919,7 @@ function validateGlue(glues: RigGlue[], partIds: Set<string>, vertexIdsByPart: M
           seenB.add(pair.b);
           if (glue.mode === "stitch") {
             const total = glue.weightA + glue.weightB;
-            const weight = Number.isFinite(pair.weight) ? (pair.weight as number) : (total > 0 ? glue.weightB / total : 0.5);
+            const weight = pair.pin==="a"?0:pair.pin==="b"?1:Number.isFinite(pair.weight) ? (pair.weight as number) : (total > 0 ? glue.weightB / total : 0.5);
             const moved: Array<readonly [string, string]> = [];
             if (weight > 0) moved.push([glue.partAId, pair.a] as const);
             if (weight < 1) moved.push([glue.partBId, pair.b] as const);
@@ -925,6 +932,9 @@ function validateGlue(glues: RigGlue[], partIds: Set<string>, vertexIdsByPart: M
                 stitchOwner.set(key, glue.id);
               }
             }
+          }
+          if ((pair.pin!==undefined && pair.pin!=="a" && pair.pin!=="b") || (pair.influence!==undefined && (!finiteNumber(pair.influence)||pair.influence<0||pair.influence>1))) {
+            addIssue({severity:"error",code:"invalid-stitch-control",message:"Invalid stitch pin or influence",path:pairPath,glueId:glue.id});
           }
           if (pair.weight !== undefined && (!finiteNumber(pair.weight) || pair.weight < 0 || pair.weight > 1)) {
             addIssue({ severity: "error", code: "invalid-glue-vertex-weight", message: "Glue vertex pair weight must be between 0 and 1.", path: `${pairPath}.weight`, glueId: glue.id });

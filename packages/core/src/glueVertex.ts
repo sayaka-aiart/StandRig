@@ -120,12 +120,12 @@ export function collectGlueStitchPairs(rig: RigDocument, values: import("./types
     for (const pair of glue.vertexPairs ?? []) {
       pairs.push({
         glueId: glue.id,
-        strength: glueBlendStrength(glue,values),
+        strength: glueBlendStrength(glue,values)*(pair.influence??1),
         partAId: glue.partAId,
         partBId: glue.partBId,
         aVertexId: pair.a,
         bVertexId: pair.b,
-        weight: clamp01(pair.weight ?? weightFromGlue(glue)),
+        weight: pair.pin==="a"?0:pair.pin==="b"?1:clamp01(pair.weight ?? weightFromGlue(glue)),
         restDx: Number.isFinite(pair.restDx) ? (pair.restDx as number) : 0,
         restDy: Number.isFinite(pair.restDy) ? (pair.restDy as number) : 0
       });

@@ -1,6 +1,6 @@
 # StandRig
 
-[**Download the v0.3.1 source ZIP**](https://github.com/sayaka-aiart/StandRig/releases/tag/v0.3.1) · [日本語](README.md) | [English](README.en.md)
+[**Download the v0.3.2 source ZIP**](https://github.com/sayaka-aiart/StandRig/archive/refs/tags/v0.3.2.zip) · [日本語](README.md) | [English](README.en.md)
 
 **A 2D modeling core that AI can edit, with an embeddable playback runtime.**
 
@@ -143,6 +143,8 @@ Open `../work/result/Body-X.html` in a browser. Drag the slider through both ext
 2. Select the face base and hair layers, then click **「原画に合わせる」 (Fit to artwork)**. Under **「回転軸と顔の奥行き」**, use the preview-only neck to adjust the yaw axis forward or back, the height of the pitch axis, and the depth of the face. These settings are saved per model and in presets. After adjusting the chin or nose, click **「25姿勢のXYを生成」 (Generate 25 poses)**. Drag the face to compare the 3D projection on the left with the 2D mesh on the right. Check the outer corners of the eyes and the hairline at diagonal angles.
 3. Click **「.srig を書き出す」** to save the artwork and the yaw (`ParamAngleX`) and pitch (`ParamAngleY`) keyforms in one file. Open this file in Connect. To reuse the head and hair settings on another drawing, use **「設定を書き出す」** to save a `.head.json` preset.
 
+Under **「髪の立体感」 (Hair volume)**, adjust the curvature of the bangs, upward pitch, far-side wrap, pull toward the crown and rear volume on downward turns. Assign twin tails to **「結び髪・ツインテール」**. Older hair setups open with the new gains at zero. Use **「髪の標準値に戻す」** to try the new defaults without changing the facial fit. [Hair controls and preset keys](docs/HEAD-XY.md#髪の立体感)
+
 Previewing and exporting leave the current model unchanged. To continue editing the result in StandRig, choose **「StandRigに反映」**, review the changes and click **「保存して切り替える」**. See the [head fitting and export guide](docs/HEAD-XY.md).
 
 In the editor or after generating head turns, open **「頭部XY・表情を検査」 (Check head XY and expressions)**. Test blinks, mouth poses and saved expressions at straight and diagonal angles. Compare three consecutive poses around a sudden vertex movement or compare a distorted triangle against the neutral expression at the same angle. See the [QA API example](docs/API.md#head-xy-and-expressions).
@@ -200,6 +202,14 @@ Load the sample model, choose `examples/sample.standrig-motion.json` using **「
 
 The player accepts StandRig motion JSON. See [motion format and API](docs/MOTION.md).
 
+## Repair and check an existing model
+
+Use HTTP or MCP to split and merge meshes, insert vertices, copy or mirror keyforms, and deform parts along curves. Blend constraints can limit an ARKit blink to the remaining eyelid opening when two controls close the same eye. Each Glue stitch can have its own influence and pinned endpoint.
+
+**Use StandRig and Connect 0.3.2 or later for these playback settings.** Models with enabled blend constraints or per-pair influence or pins use bundle v2 to preserve those settings in an embedded-image `.srig`. Other models still export as v1. If an older export lost the original influence values, export again from the workspace that still has them.
+
+Use the modeling API or MCP to preview head motion and seam repairs or to register revised PSD layers. The optional `visual` checks detect holes, detached regions and abrupt changes in position or colour at intermediate poses. Use `visual.requiredPartIds` to check that specific parts contribute to the final image. Check dependent pixels before editing a mask source and compare the candidate with the original artwork before saving. See the [editing examples](docs/MODELING-EDIT.md) and [verification steps in Japanese](docs/MODELING-VERIFICATION.ja.md).
+
 ## Save, restore and share models
 
 - Imports and committed edits are saved on the server. Slider values and playback state are transient and do not edit the model.
@@ -232,7 +242,7 @@ The following setup is optional and requires separate applications.
 
 ### StandRig Connect: tracking and streaming
 
-[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect) is a separate Windows app that animates StandRig models with a camera and sends output to OBS. Download the [Connect v0.3.1 Windows ZIP](https://github.com/sayaka-aiart/standrig-connect/releases/tag/v0.3.1) and follow the [Connect setup and build instructions](https://github.com/sayaka-aiart/standrig-connect/blob/main/README.en.md).
+[**StandRig Connect**](https://github.com/sayaka-aiart/standrig-connect) is a separate Windows app that animates StandRig models with a camera and sends output to OBS. Download the [Connect Windows ZIP](https://github.com/sayaka-aiart/standrig-connect/releases) and follow the [Connect setup and build instructions](https://github.com/sayaka-aiart/standrig-connect/blob/main/README.en.md).
 
 - Head, eyelid, gaze and mouth tracking, adjustment and neutral calibration.
 - Local slots containing a model copy and tracking settings.

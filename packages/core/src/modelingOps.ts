@@ -1,3 +1,4 @@
+import { edit, isEdit } from './editOperations.js';
 import { blendColorIssues } from "./blendColors.js";
 import { independentSamples,validStrandChain } from "./strandPhysics.js";
 import { prepareExtension, validateExtension, type SourceArtwork } from "./artworkExtension.js";
@@ -180,7 +181,7 @@ function executeDeformerOrigin(rig: RigDocument, operation: ModelingOperation, d
 
 export interface ModelingOperation { id: string; name: string; enabled?: boolean; target: ModelingOperationTarget; action: ModelingOperationAction }
 export interface ModelingOperationChange { partId: string; path: string; before: unknown; after: unknown }
-export interface ModelingOperationResult { deformReports?: Array<Record<string, number|string|null>>; operationId: string; dryRun: boolean; matchedPartIds: string[]; changes: ModelingOperationChange[]; skipped: Array<{ partId: string; reason: string }> }
+export interface ModelingOperationResult { details?:Record<string,unknown>; deformReports?: Array<Record<string, number|string|null>>; operationId: string; dryRun: boolean; matchedPartIds: string[]; changes: ModelingOperationChange[]; skipped: Array<{ partId: string; reason: string }> }
 
 type InterpolationOptions = { interpolation?: ParameterInterpolation; curve?: ParameterCurve };
 function applyInterpolationOptions(binding: InterpolationOptions, options: InterpolationOptions) {
@@ -192,7 +193,7 @@ function applyInterpolationOptions(binding: InterpolationOptions, options: Inter
   }
 }
 
-export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler>; artwork?: ReadonlyMap<string, SourceArtwork> } = {}): ModelingOperationResult {
+export function executeModelingOperation(rig: RigDocument, operation: ModelingOperation, options: { repairScore?:Parameters<typeof edit>[5]; images?:Parameters<typeof edit>[4]; poses?:Record<string,number>[]; dryRun?: boolean; assetAlphaSamplers?: ReadonlyMap<string, ArtMeshAlphaSampler>; artwork?: ReadonlyMap<string, SourceArtwork> } = {}): ModelingOperationResult {
   validateOperation(operation);
   if (operation.action.type === "part-blend-colors" && operation.action.colors!==null) {
     const issues=blendColorIssues(operation.action.colors,new Set(parameterDefinitionsForRig(rig).map(p=>p.id)));
@@ -206,6 +207,7 @@ export function executeModelingOperation(rig: RigDocument, operation: ModelingOp
 
   const result: ModelingOperationResult = { operationId: operation.id, dryRun, matchedPartIds: [], changes: [], skipped: [] };
   if (operation.enabled === false) return result;
+  if(isEdit(operation.action))return edit(rig,operation,dryRun,options.poses,options.images,options.repairScore);
   if(operation.action.type==="strand-constraints"){
     const {chainId,constraints}=operation.action;
     const chain=rig.physics?.chains.find(c=>c.id===chainId);
@@ -473,7 +475,7 @@ function executeArtMeshBindingKey(part: RigDocument["parts"][number], action: Ex
   const offsets = normalizeArtMeshKeyOffsets(mesh, action.offsets, result, part.id);
   if (!offsets) return;
   mesh.bindings ??= [];
-  let binding = mesh.bindings.find((entry) => entry.parameter === action.parameter);
+  let binding = mesh.bindings.find((entry) => !entry.layerId && entry.parameter === action.parameter);
   if (!binding) {
     binding = { parameter: action.parameter, additive: action.additive ?? true, interpolation: action.interpolation ?? "smoothstep", curve: action.curve, keys: [] };
     mesh.bindings.push(binding);
@@ -494,7 +496,7 @@ function executeArtMeshBindingKey(part: RigDocument["parts"][number], action: Ex
 function executeArtMeshMirrorKey(part: RigDocument["parts"][number], action: Extract<ModelingOperationAction, { type: "artmesh-mirror-key" }>, dryRun: boolean, result: ModelingOperationResult) {
   const mesh = part.artMesh;
   if (!mesh?.enabled) { result.skipped.push({ partId: part.id, reason: "artmesh-required" }); return; }
-  const binding = mesh.bindings?.find((entry) => entry.parameter === action.parameter);
+  const binding = mesh.bindings?.find((entry) => !entry.layerId && entry.parameter === action.parameter);
   const source = binding?.keys.find((key) => Math.abs(key.input - action.sourceInput) < 0.0001);
   if (!binding || !source) { result.skipped.push({ partId: part.id, reason: "artmesh-source-key-not-found" }); return; }
   const axisU = action.axisU ?? 0.5;
@@ -523,7 +525,7 @@ function executeArtMeshMirrorKey(part: RigDocument["parts"][number], action: Ext
   }
   if (!mirrored.length) { result.skipped.push({ partId: part.id, reason: "artmesh-mirror-no-editable-targets" }); return; }
   mesh.bindings ??= [];
-  let targetBinding = mesh.bindings.find((entry) => entry.parameter === action.parameter);
+  let targetBinding = mesh.bindings.find((entry) => !entry.layerId && entry.parameter === action.parameter);
   if (!targetBinding) {
     targetBinding = { parameter: action.parameter, additive: action.additive ?? binding.additive ?? true, interpolation: action.interpolation ?? binding.interpolation ?? "smoothstep", curve: action.curve ?? binding.curve, keys: [] };
     mesh.bindings.push(targetBinding);
@@ -951,6 +953,7 @@ function validateSymmetryContract(contract: RigSymmetryContract) {
   }
 }function validateOperation(operation: ModelingOperation) {
   if (!operation?.id?.trim() || !operation.name?.trim()) throw new Error("Modeling operation requires id and name");
+  if(operation.action && isEdit(operation.action))return;
   if(operation.action?.type==="strand-constraints"){
     if(!operation.target || Object.keys(operation.target).length || !operation.action.chainId)
       throw Error("Select one physics chain with an empty part target");

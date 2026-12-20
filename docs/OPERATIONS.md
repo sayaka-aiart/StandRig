@@ -239,3 +239,210 @@ Each operation requires `id`, `name`, `target`, `action`; `enabled` is optional.
 ```ts
 { type: "symmetry-artmesh-bindings"; links: RigSymmetryLink[]; overwrite?: boolean }
 ```
+
+## artmesh-split
+
+```ts
+{ type: "artmesh-split"; sourceHash: string; faces: number[]; newPartId: string }
+```
+
+## artmesh-merge
+
+```ts
+{ type: "artmesh-merge"; sourceHash: string; otherHash: string; otherPartId: string; allowGlueIds?:string[]; allowPathIds?:string[] }
+```
+
+## artmesh-split-edge
+
+```ts
+{ type: "artmesh-split-edge"; expectedTopologyHash: string; edge: [number,number];
+    /** @exclusiveMinimum 0
+     * @exclusiveMaximum 1 */
+    t: number }
+```
+
+## artmesh-insert-vertex
+
+```ts
+{ type: "artmesh-insert-vertex"; expectedTopologyHash: string; face: number; barycentric: [number,number,number] }
+```
+
+## artmesh-subdivide
+
+```ts
+{ type: "artmesh-subdivide"; expectedTopologyHash: string; faces: number[] }
+```
+
+## artmesh-flip-edge
+
+```ts
+{ type: "artmesh-flip-edge"; expectedTopologyHash: string; edge: [number,number] }
+```
+
+## artmesh-connect
+
+```ts
+{ type: "artmesh-connect"; expectedTopologyHash: string; edge: [number,number]; faces: [number,number] }
+```
+
+## artmesh-dissolve
+
+```ts
+{ type: "artmesh-dissolve"; expectedTopologyHash: string; edge: [number,number] }
+```
+
+## artmesh-retriangulate
+
+```ts
+{ type: "artmesh-retriangulate"; expectedTopologyHash: string; faces: number[]; triangles: [number,number,number][]; requiredEdges: [number,number][] }
+```
+
+## artmesh-collapse-edge
+
+```ts
+{ type: "artmesh-collapse-edge"; expectedTopologyHash: string; vertex: number; keep: number; faces: number[] }
+```
+
+## artmesh-remove-vertex
+
+```ts
+{ type: "artmesh-remove-vertex"; expectedTopologyHash: string; vertex: number; keep: number; faces: number[] }
+```
+
+## form-copy
+
+```ts
+{ type: "form-copy"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef }
+```
+
+## form-mirror
+
+```ts
+{ type: "form-mirror"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; axisU?: number; angleSign?: -1 | 1; pairs?: Record<string,string> }
+```
+
+## form-blend
+
+```ts
+{ type: "form-blend"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; other: FormRef; amount: number }
+```
+
+## form-average
+
+```ts
+{ type: "form-average"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; other: FormRef; amount: number; axisU?: number; angleSign?: -1 | 1; pairs?: Record<string,string>; otherDestination: FormRef }
+```
+
+## form-subtract
+
+```ts
+{ type: "form-subtract"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; other: FormRef }
+```
+
+## form-scale
+
+```ts
+{ type: "form-scale"; destination: FormRef; space: "local"; overwrite?: boolean; source: FormRef; amount: number }
+```
+
+## form-reset
+
+```ts
+{ type: "form-reset"; destination: FormRef; space: "local"; overwrite?: boolean }
+```
+
+## deform-path-create
+
+```ts
+{ type: "deform-path-create"; pathId: string; rest: Bezier; segments?: Bezier[]; order?: number }
+```
+
+## deform-path-bind
+
+```ts
+{ type: "deform-path-bind"; pathId: string; vertexIds: string[]; radius: number; falloff?: number; fixEnds?: boolean; mask?: Record<string,number> }
+```
+
+## deform-path-update
+
+```ts
+{ type: "deform-path-update"; pathId: string; poseId: string; inputs: Record<string,number>; curve: Bezier; segments?: Bezier[] }
+```
+
+## deform-path-bake
+
+```ts
+{ type: "deform-path-bake"; pathId: string; poseId: string }
+```
+
+## deform-path-unbind
+
+```ts
+{ type: "deform-path-unbind"; pathId: string; keepGenerated: boolean }
+```
+
+## blend-constraint-set
+
+```ts
+{ type: "blend-constraint-set"; rule: BlendRule }
+```
+
+## blend-constraint-remove
+
+```ts
+{ type: "blend-constraint-remove"; ruleId: string }
+```
+
+## blend-constraint-inspect
+
+```ts
+{ type: "blend-constraint-inspect"; values: Record<string,number> }
+```
+
+## parameter-edit
+
+```ts
+{ type: "parameter-edit"; parameterId:string; newId?:string; label?:string; group?:string; range?:[number,number,number]; allowPartIds:string[]; allowDeformerIds:string[] }
+```
+
+## parameter-key-edit
+
+```ts
+{ type: "parameter-key-edit"; ownerId:string; ownerKind?:"part"|"deformer"; parameterId:string; property:TransformProperty; input:number; value:number|null; rebind?:string }
+```
+
+## deformer-subtree
+
+```ts
+{ type: "deformer-subtree"; deformerId:string; mode:"clone"|"reparent"|"merge"|"delete"; prefix?:string; parentId?:string|null; external:"preserve"|"reject"|"duplicate"; compensatorId?:string; correctionLayer?:string; pose?:Record<string,number> }
+```
+
+## glue-edit
+
+```ts
+{ type: "glue-edit"; glueId:string; pairs:{a:string;b:string;weight?:number;restDx?:number;restDy?:number;influence?:number;pin?:"a"|"b"|"release"}[]; remove?:[string,string][]; strength?:number; smoothing?:number; falloff?:number }
+```
+
+## arc-bake
+
+```ts
+{ type: "arc-bake"; ownerId:string; parameterId:string; center:[number,number]; radius:number; angles:[number,number]; direction:"cw"|"ccw"; midpoint?:number; periodic?:boolean; speedTolerance?:number; tolerance:number }
+```
+
+## artwork-diff
+
+```ts
+{ type: "artwork-diff"; source: ArtworkInput }
+```
+
+## artwork-remap
+
+```ts
+{ type: "artwork-remap"; source: ArtworkInput; diffHash:string; assignments:{incomingId:string; partId?:string; newPartId?:string; skip?:boolean; acceptContour?:boolean; fitAlpha?:boolean; preservePlacement?:boolean; surface?:{from:[number,number][];to:[number,number][];triangles:number[]}}[] }
+```
+
+## repair-local
+
+```ts
+{ type: "repair-local"; maskPolicy?:"verify-dependents"; issueType:"auto"|"inversion"|"interference"|"curve"|"coverage"|"jump"|"connection"; connection?:{peerPartId:string; vertexId:string; peerVertexId:string; maxDriftPx:number}; pose:Record<string,number>; parameter?:string; shapeId?:string; pathId?:string; poseId?:string; referencePng?:string; region?:{x:number;y:number;width:number;height:number}; candidates?:number; rounds?:number; timeMs?:number; memoryMiB?:number; autoCommit?:boolean }
+```

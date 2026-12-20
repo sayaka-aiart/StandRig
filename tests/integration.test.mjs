@@ -79,12 +79,12 @@ test('real stdio MCP, transaction rollback, transient input and SSE', async () =
     await client.connect(transport);
     assert.equal(client.getServerVersion()?.version,standRig.version);
     const tools=await client.listTools();
-    assert.equal(tools.tools.length,23);
+    assert.equal(tools.tools.length,24);
     const geometry=tools.tools.find(tool=>tool.name==='standrig_geometry_candidates');
     assert.equal(geometry.annotations.readOnlyHint,true);
     assert.ok(geometry.inputSchema.properties.proposal);
     const actionSchema=tools.tools.find(tool=>tool.name==='standrig_modeling_transaction').inputSchema.properties.operations.items.properties.action;
-    assert.equal(actionSchema.oneOf.length,39);
+    assert.equal(actionSchema.oneOf.length,73);
     assert.ok(actionSchema.oneOf.every(schema=>schema.additionalProperties===false));
     const invoke=(name,args={})=>client.callTool({name,arguments:args});
     assert.equal((await invoke('standrig_geometry_candidates',{proposal:{mode:'handles'},commit:true})).isError,true);
