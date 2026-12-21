@@ -14,6 +14,9 @@ import { anglesFor,bakeIllustrationHead,suggestHeadLayers,readHeadSetup,restoreH
 import type { HeadAttachment,HeadFit } from "@standrig/core/illustrationHead";
 import type { RigDocument } from "@standrig/core/types";
 import { captureDrawing,portrait,type Drawing } from "./capture";
+import { bakeJawNeck, bakeJawDetail } from "@standrig/core/headNeck";
+import { connectHead } from "./connectHead";
+import { suggestNeckParts } from "@standrig/core/neckProfile";
 import { drawNeck } from "./neck";
 import { renderGrid,renderProjection,renderProfile,markers,type Marker } from "./projection";
 import { loadCurrent,embedAssets,context,transfer } from "./service";
@@ -25,6 +28,9 @@ const ref=el<HTMLCanvasElement>("ref"),out=el<HTMLCanvasElement>("out"),skin=el<
 const kinds:Record<HeadAttachment,string>={skin:"顔ベース",outline:"輪郭・陰影",eye:"目・まつ毛",brow:"眉",nose:"鼻",mouth:"口・歯",face:"頬・化粧",ear:"耳",frontHair:"前髪",crownHair:"頭頂部",sideHair:"横髪",backHair:"後ろ髪",tiedHair:"結び髪・ツインテール",ornament:"帽子・髪飾り"};
 const placementControls=["yawPivotZ","pitchPivotY","faceDepth"] as const;
 const fitControls=[...placementControls,"depth","noseDepth","jaw","farLockSetback","lockCurve",...hairVolumeKeys] as const;
+const [jawSkin,jawInk,jawShade]=["jawSkin","jawInk","jawShade"].map(id=>el<HTMLSelectElement>(id));
+const jointNeck=el<HTMLSelectElement>("jointNeck"),jointShade=el<HTMLSelectElement>("jointShade");
+const neckPart=el<HTMLSelectElement>("neckPart");
 const mapping=new Map<string,HeadAttachment>();
 const scope=el<HTMLSelectElement>("scope");
 let assigned:HeadLayer[]=[];
@@ -48,6 +54,11 @@ function buttons(){
   for(const id of ["apply","save","head-qa"])btn(id).disabled=busy||!candidate;
   for(const v of document.querySelectorAll<HTMLSelectElement>("aside select"))v.disabled=busy;
   for(const x of [...fitControls,"all","light","hair","neck"])input(x).disabled=busy||!drawing;
+  btn("jointBake").disabled=busy||!drawing||!jointNeck.value;
+  input("hideReference").disabled=busy;
+  input("createShade").disabled=busy||!!jointShade.value;
+  btn("jawBake").disabled=busy||!drawing||!jawSkin.value;
+  btn("neckBake").disabled=busy||!drawing||!neckPart.value;
   el("volumeControls").hidden=!drawing?.surfaces.length;
   btn("volumeDefault").disabled=busy||!drawing?.surfaces.length;
   el("curveControl").hidden=el("smoothControl").hidden=el("setbackControl").hidden=!drawing?.fit.hair?.sides;
@@ -158,7 +169,7 @@ function draw(){
   view.render(out,params,options);
   if(showNeck2D()){
     const ctx=out.getContext("2d")!;
-    drawNeck(ctx,drawing);
+    drawNeck(ctx,drawing,angle,pitch);
     if(backView){
       ctx.save();ctx.resetTransform();ctx.globalCompositeOperation="destination-over";ctx.drawImage(behind,0,0);ctx.restore();
       if(input("wire").checked)renderGrid(out,backView.rig,drawing,angle,pitch);
@@ -188,6 +199,58 @@ async function show(rig:RigDocument){
   view?.dispose();backView?.dispose();backView=back;view=v;needRender=true;
 }
 const nextFrame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+function withNeck(rig:RigDocument){
+  if(!neckPart.value||!drawing)return rig;
+  if(mapping.has(neckPart.value))throw Error("頭部に割り当てていない首の肌を選んでください。");
+  const result=bakeJawNeck(rig,drawing.fit,neckPart.value);
+  if(result.failed.length)throw Error("首の変形を確認してください。歪みのある姿勢が "+result.failed.length+" 件あります。");
+  input("all").checked=true;
+  return result.rig;
+}
+for(const control of [jawSkin,jawInk,jawShade])control.onchange=()=>invalidate();
+btn("jawBake").onclick=()=>work(async()=>{
+  if(!drawing||!jawSkin.value)return;
+  invalidate();
+  const result=bakeJawDetail(source,drawing.fit,{skin:jawSkin.value,line:jawInk.value,shadow:jawShade.value});
+  if(result.failed.length)throw Error("顎下の変形に歪みのある姿勢が "+result.failed.length+" 件あります。");
+  input("all").checked=true;
+  await show(result.rig);
+  candidate=result.rig;
+  el("version").textContent="顎下を更新済み";
+  status("顎下のメッシュを81姿勢で確認しました。首と髪のキーは維持しています。");
+});
+neckPart.onchange=()=>invalidate();
+btn("neckBake").onclick=()=>work(async()=>{
+  if(!drawing||!neckPart.value)return;
+  invalidate();
+  const result=withNeck(source);
+  await show(result);
+  candidate=result;
+  el("version").textContent="首のみ生成済み";
+  status("首のメッシュを81姿勢で確認しました。元の顔と髪のキーは維持しています。");
+});
+for(const control of [jointNeck,jointShade,input("createShade"),input("hideReference")])control.onchange=()=>invalidate();
+btn("jointBake").onclick=()=>work(async()=>{
+  if(!drawing)return;
+  invalidate();status("首幅と耳・襟の位置を計測中…");await nextFrame();
+  const id=(kind:HeadAttachment)=>assigned.filter(l=>l.kind===kind).map(l=>l.id);
+  const line=id("outline").find(key=>/輪郭線|線画|outline|line/i.test(source.parts.find(p=>p.id===key)!.name));
+  const base=bakeIllustrationHead(source,assigned,drawing.fit,input("light").checked,currentScope());
+  if(base.failed.length)throw Error("頭部の歪みを確認してください　"+base.failed.length+" 姿勢");
+  let hidden=0;
+  if(input("hideReference").checked)base.rig.parts=base.rig.parts.map(p=>{
+    const a=base.rig.assets.find(a=>a.id===p.assetId);
+    if(!p.locked&&p.visible&&/^(見本|全身見本|参考画像|reference|sample)$/i.test(p.name.trim())&&a?.height&&a.height>base.rig.stage.height*.55){
+      hidden++;return {...p,visible:false};
+    }
+    return p;
+  });
+  const result=await connectHead(base.rig,drawing.fit,{neck:jointNeck.value,skin:id("skin")[0],line,shadow:jointShade.value,ears:id("ear")},input("createShade").checked);
+  drawing.fit.neck=result.profile;
+  input("all").checked=true;sliders();await show(result.rig);candidate=result.rig;
+  el("version").textContent="頭部と首を生成済み";
+  status("首幅 "+Math.round(result.profile.width)+" px ／ "+result.note+" ／ 81姿勢を確認"+(hidden?" ／ 見本を非表示":""));
+});
 async function bake(){
   if(!drawing)return;
   if(editing)edit(false);
@@ -195,6 +258,7 @@ async function bake(){
   status("3Dの輪郭と奥行きを25姿勢に投影し、補間を含む81姿勢を検査中…");
   await nextFrame();
   const result=bakeIllustrationHead(source,assigned,drawing.fit,input("light").checked,currentScope());
+  if(!result.failed.length)result.rig=withNeck(result.rig);
   await show(result.rig);
   if(result.failed.length){
     const first=result.failed[0];pose(first.yaw,first.pitch);
@@ -248,6 +312,21 @@ async function open(rig:RigDocument,rev?:string){
   const next=await embedAssets(rig);
   invalidate(true);
   source=next;revision=rev;
+  const suggested=suggestNeckParts(source);
+  for(const [control,label,id] of [[jointNeck,"首を選択",suggested.neck],[jointShade,"独立した影なし",suggested.shadow]] as const){
+    control.replaceChildren(new Option(label,""));
+    for(const p of source.parts)if(p.kind==="image"&&p.visible&&!p.locked&&p.artMesh?.enabled!==false)
+      control.add(new Option(p.name+" ("+p.id+")",p.id));
+    control.value=id??"";
+  }
+  neckPart.replaceChildren(new Option("首の転写なし",""));
+  const neckOptions=source.parts.filter(p=>p.kind==="image"&&p.visible&&!p.locked&&p.artMesh?.enabled);
+  neckOptions.sort((a,b)=>Number(b.role==="neck")-Number(a.role==="neck"));
+  for(const p of neckOptions)neckPart.add(new Option(p.name+" ("+p.id+")",p.id));
+  [jawSkin,jawInk,jawShade].forEach((control,i)=>{
+    control.replaceChildren(new Option(["顔の肌を選択","別の輪郭線なし","顎下の影なし"][i],""));
+    for(const p of neckOptions)control.add(new Option(p.name+" ("+p.id+")",p.id));
+  });
   input("search").value="";input("selected").checked=false;input("all").checked=false;
   el("model").textContent=source.name;
   const x=source.parameters.find(p=>p.id==="ParamAngleX"),warning=el("wide-warning");

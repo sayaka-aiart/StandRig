@@ -36,7 +36,7 @@ function bounds(points:Point[]):Box{
   const X=points.map(p=>p.x),Y=points.map(p=>p.y),x=Math.min(...X),y=Math.min(...Y);
   return {x,y,width:Math.max(...X)-x,height:Math.max(...Y)-y};
 }
-async function capture(rig:RigDocument,ids:string[],stageRect:Box){
+export async function capture(rig:RigDocument,ids:string[],stageRect:Box){
   const view=new RigRuntime(portrait(rig,new Set(ids)));
   const canvas=document.createElement("canvas");
   const size=Math.round(768/Math.min(3,Math.max(1,window.devicePixelRatio)));

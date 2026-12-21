@@ -59,7 +59,7 @@
    </div>
   </section>
   <section class="placement">
-   <div class="top"><h2>回転軸と顔の奥行き</h2><label class="neckToggle" title="確認用の首。書き出すモデルには含まれません。他のパーツを表示中は3Dだけに表示します。"><input type="checkbox" id="neck" checked> ダミーの首</label><button id="resetAxes" class="link">回転軸だけ標準に戻す</button></div>
+   <div class="top"><h2>回転軸と顔の奥行き</h2><label class="neckToggle" title="確認用の首。書き出すモデルには含まれません。他のパーツを表示中は3Dだけに表示します。"><input type="checkbox" id="neck" checked> 顎裏と首の3D表示</label><button id="resetAxes" class="link">回転軸だけ標準に戻す</button></div>
    <div class="axisFit">
     <svg id="profile" role="img" aria-label="右向きの頭部断面。縦線は左右回転の軸、点は上下回転の支点">
      <path id="profileNeck" fill="#ad8378" stroke="#edbeaa" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
@@ -73,7 +73,30 @@
      <label><span>顔の奥行き</span><small>浅</small><input type="range" id="faceDepth" min="70" max="160" value="130"><small>深</small><output></output></label>
     </div>
    </div>
-   <p class="help">前後は顔幅、高さは顔の上端が基準です。離すと2Dも更新します。ダミーの首は確認用です。<span id="realNeck" hidden>「他のパーツ」の表示中は3Dだけに出ます。</span></p>
+   <p class="help">前後は顔幅、高さは顔の上端が基準です。離すと2Dも更新します。首を転写する場合は、首の肌のメッシュを選択してください。<span id="realNeck" hidden>「他のパーツ」の表示中は3Dだけに出ます。</span></p>
+  </section>
+  <section>
+   <h2>顔・顎裏・首・影の一括生成</h2>
+   <label>首の肌<select id="jointNeck"></select></label>
+   <label>顎下の影<select id="jointShade"></select></label>
+   <label><input id="createShade" type="checkbox" checked>影がない場合は首に補助影を追加</label>
+   <label><input id="hideReference" type="checkbox" checked>全身の見本レイヤーを非表示</label>
+   <button id="jointBake">首を推定して頭部XYを一括生成</button>
+   <p class="help">顔ベースと輪郭線は上の割り当てを使用します。首幅・耳・襟の位置を計測し、既存の影のメッシュは保護します。</p>
+  </section>
+  <section>
+   <h2>顎裏から首への接続</h2>
+   <select id="neckPart" aria-label="転写する首のメッシュ"></select>
+   <button id="neckBake">元モデルの首だけを更新</button>
+   <p class="help">上向きの首に補正を追加します。顔や髪を含める場合は、首を選択して「25姿勢のXYを生成」を押してください。首だけの更新は読み込み時のモデルを基準にします。</p>
+  </section>
+  <section>
+   <h2>顎裏の輪郭と影</h2>
+   <select id="jawSkin" aria-label="顔の肌"></select>
+   <select id="jawInk" aria-label="顎の輪郭線"></select>
+   <select id="jawShade" aria-label="首に落ちる影"></select>
+   <button id="jawBake">元モデルの顎下を更新</button>
+   <p class="help">読み込んだモデルの首と髪を維持して、上向きの顔の下端・輪郭線・影を補正します。線が肌に含まれる場合は輪郭線を選択せずに使えます。</p>
   </section>
   <section class="adjust">
    <div class="top"><h2>立体の調整</h2><div class="row"><button id="points" aria-pressed="false">目・鼻・口の位置合わせ</button><button id="undo" class="link">初期値</button></div></div>

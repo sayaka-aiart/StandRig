@@ -2,7 +2,8 @@
 import { hairSurface } from "@standrig/core/headHair";
 import { contourTransfer,createIllustrationHead, type HeadFit, type Point, type Point3 } from "@standrig/core/illustrationHead";
 import { headAxes } from "@standrig/core/headPlacement";
-import { neckPixels } from "./neck";
+import { neckLight } from "./neck";
+import { jawNeckSurface } from "@standrig/core/headNeck";
 import { frameAt,projector } from "@standrig/core/depthProjection";
 import { anglesFor } from "@standrig/core/headTransfer";
 import { defaultParameterValues } from "@standrig/core/parameters";
@@ -46,9 +47,13 @@ export function renderProfile(svg:SVGSVGElement,fit:HeadFit){
   const right=Math.max(.3*fit.box.width,...edge.map(p=>p.z))+pad;
   svg.setAttribute("viewBox",[left,top-pad,right-left,bottom-top+2*pad].join(" "));
   svg.querySelector("path:not(#profileNeck)")!.setAttribute("d","M"+edge.map(p=>p.z+","+p.y).join("L")+"Z");
-  const r=fit.box.width*.16;
-  svg.querySelector("#profileNeck")!.setAttribute("d",
-    `M${-r},${top+h*.78} h${2*r} v${h*.40} l${r*.42},${h*.13} h${-r*2.84} l${r*.42},${-h*.13}Z`);
+  const neck=jawNeckSurface(fit,0,0);
+  const paths=[neck.points.slice(0,neck.neckStart),neck.points.slice(neck.neckStart)].map(points=>{
+    const near=points.filter((_,i)=>i%neck.sides===0);
+    const far=points.filter((_,i)=>i%neck.sides===neck.sides/2);
+    return "M"+near.concat(far.reverse()).map(p=>p.z+","+p.y).join("L")+"Z";
+  });
+  svg.querySelector("#profileNeck")!.setAttribute("d",paths.join(""));
   const line=svg.querySelector("line")!,dot=svg.querySelector("circle")!;
   line.setAttribute("x1",String(z));line.setAttribute("x2",String(z));
   line.setAttribute("y1",String(top));line.setAttribute("y2",String(bottom));
@@ -75,7 +80,7 @@ export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,p
   const size=canvas.width=canvas.height=Math.min(864,Math.max(320,round(canvas.clientWidth*Math.max(1.25,devicePixelRatio))));
   const ctx=canvas.getContext("2d")!,image=ctx.createImageData(size,size);
   const z=new Float32Array(size*size).fill(-Infinity),pixels=image.data;
-  if(neck)pixels.set(neckPixels(d,size));
+
   const {head:model,shell,contour}=headForDrawing(d),camera=model.camera(yaw,pitch);
   const {rows,box}=d.fit;
   const edge=Array.from({length:d.tex.height},(_,i)=>{
@@ -119,13 +124,22 @@ export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,p
         alpha*=f*f*(3-2*f)*row.fade;
       }
       if(ear&&alpha<.02)continue;
-      const light=shade?(ear?.93:la*w+lb*u+lc*v):1;
+      const light=shade||!texture&&!ear?(ear?.93:la*w+lb*u+lc*v):1;
       z[k]=Z;
       for(let j=0;j<3;j++){
         const base=ear?pixels[k*4+j]:d.color[j];
         pixels[k*4+j]=light*(texture?base+(texture.data[i+j]-base)*alpha:base);
       }
       pixels[k*4+3]=ear?max(pixels[k*4+3],255*alpha):255;
+    }
+  }
+  const bridge=neck?jawNeckSurface(d.fit,yaw,pitch):undefined;
+  const neckWorld=bridge?.points.map(screen);
+  if(bridge&&neckWorld){
+    for(let k=0;k<bridge.indices.length;k+=3){
+      const a=bridge.indices[k],b=bridge.indices[k+1],c=bridge.indices[k+2];
+      const A=neckWorld[a],B=neckWorld[b],C=neckWorld[c];
+      triangle(A,B,C,A,B,C,undefined,false,neckLight(a,bridge.sides),neckLight(b,bridge.sides),neckLight(c,bridge.sides));
     }
   }
   for(let k=0;k<shell.indices.length;k+=3){
@@ -157,7 +171,7 @@ export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,p
   // outer shell above the scalp. Never sample the native 2D keyforms here.
   const lines:Point[][]=[];
   if(hair&&d.surfaces.length){
-    const outline=contour(rotated),surface=hairSurface(d.fit,camera,outline,yaw,pitch);
+    const outline=contour(model.outlinePoints(rotated,yaw,pitch)),surface=hairSurface(d.fit,camera,outline,yaw,pitch);
     for(const {kind,area,texture,mount} of d.surfaces){
       if(kind==="sideHair"&&!sides)continue;
       const back=kind==="backHair"||kind==="tiedHair",n=kind==="sideHair"?(d.fit.smoothLocks===false?44:68):36,step=n+1;
@@ -213,6 +227,14 @@ export function renderProjection(canvas:HTMLCanvasElement,d:Drawing,yaw:number,p
   ctx.putImageData(image,0,0);
   if(wire){
     ctx.lineWidth=size/850;ctx.strokeStyle="#1d657e87";ctx.beginPath();
+    if(bridge&&neckWorld)for(let i=0;i<neckWorld.length;i++){
+      const p=neckWorld[i],k=floor(p.y)*size+floor(p.x);
+      if(p.z+3<z[k])continue;
+      const q=neckWorld[i%bridge.sides===bridge.sides-1?i+1-bridge.sides:i+1];
+      ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
+      const next=i<bridge.neckStart && i+bridge.sides>=bridge.neckStart ? undefined : neckWorld[i+bridge.sides];
+      if(next&&i%4===0){ctx.moveTo(p.x,p.y);ctx.lineTo(next.x,next.y);}
+    }
     for(let i=0;i<world.length-97;i++){
       const p=world[i],k=floor(p.y)*size+floor(p.x);
       if(p.z+3<z[k]||i===0)continue;

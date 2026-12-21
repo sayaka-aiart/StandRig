@@ -678,3 +678,35 @@ test("four fitted hair zones share the hairline, preserve neutral and remain edi
     assert.equal(get(r,id).artMesh,undefined);
   }
 });
+
+test("lower jaw tapers from the skull to the chin without crossing the front surface",()=>{
+  const fit=illustration(), n=48, m=80;
+  const {points}=createIllustrationHead(fit).mesh(n,m);
+  const ring=(i,j)=>points[1+(i-1)*n+j];
+  for(let i=1;i<m;i++){
+    for(let j=0;j<n/4;j++){
+      assert.ok(ring(i,j).z>=ring(i,n/2-j).z);
+    }
+  }
+  // Near the chin the underside stays close to the lateral rim. The
+  // cranium above the jaw still extends well behind the same rim.
+  const depthBehindRim=i=>ring(i,n/4).z-ring(i,n/2).z;
+  assert.ok(depthBehindRim(40)>fit.box.width*.25);
+  assert.ok(depthBehindRim(66)>0 && depthBehindRim(66)<fit.box.width*.04);
+});
+
+test("upward turns lift the underside contour on either side without moving the chin or camera mesh",()=>{
+  const head=createIllustrationHead(illustration()),mesh=head.mesh();
+  for(const yaw of [-40,0,40])for(const pitch of [-30,0,30]){
+    const pose=mesh.points.map(head.camera(yaw,pitch));
+    const original=pose.map(p=>({...p}));
+    const ink=head.outlinePoints(pose,yaw,pitch);
+    assert.deepEqual(pose,original);
+    assert.deepEqual(ink.at(-1),pose.at(-1));
+    if(!yaw||pitch<=0)assert.deepEqual(ink,pose);
+    else {
+      assert.ok(ink.some((p,i)=>p.y<pose[i].y-1));
+      assert.ok(ink.every((p,i)=>p.x===pose[i].x&&p.y<=pose[i].y));
+    }
+  }
+});
