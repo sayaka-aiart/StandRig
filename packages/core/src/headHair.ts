@@ -463,6 +463,42 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
       return offset/max(1,weight);
     };
   }
+  // Only restore overlap that existed in the neutral drawing. Measure the
+  // outer lock against the rotating skin, independently on each side.
+  function templeOverlap(sign:number){
+    const guide=cap.sides?.[sign<0?0:1];
+    if(!guide?.edge?.length||!fit.rows.length)return;
+    const samples=guide.edge.flatMap(p=>{
+      const t=(p.y-fit.box.y)/fit.box.height;
+      if(t<0||t>=1||p.y<eye-.31*fit.box.height)return [];
+      const rim=fit.rows[Math.floor(t*fit.rows.length)][sign<0?0:1];
+      const overlap=sign*(p.x-rim);
+      if(overlap<=0)return [];
+      const skin=outline({x:rim,y:p.y}),hair=strand(p,sign);
+      // A lock that still hangs below the temple needs no extra width.
+      const lift=smooth((skin.y-hair.y)/(.10*fit.box.height));
+      const dx=lift*(sign*(skin.x-hair.x)+min(overlap,.04*cap.radius));
+      return [{y:p.y,dx:clamp(dx/(.28*cap.radius))*.28*cap.radius,
+        dy:lift*min(.13*fit.box.height,max(0,skin.y-hair.y))}];
+    });
+    if(samples.length<4)return;
+    const end=min(guide.end,eye+.19*fit.box.height);
+    return (p:Point,q:Point3)=>{
+      const w=smooth(-turn*sign)*smooth((sign*(p.x-cap.x)/cap.radius-.65)/.34)
+        *smooth((p.y-eye+.38*fit.box.height)/(.24*fit.box.height))
+        *smooth((end-p.y)/(.30*fit.box.height));
+      if(!w)return q;
+      let sum=0,x=0,y=0;
+      for(const a of samples){
+        const d=abs(a.y-min(eye,p.y))/(.14*fit.box.height);
+        if(d>=1)continue;
+        const k=(1-d*d)**2;
+        sum+=k;x+=k*a.dx;y+=k*a.dy;
+      }
+      return {x:q.x+sign*.74*w*x/max(1,sum),y:q.y+.35*w*y/max(1,sum),z:q.z};
+    };
+  }
+  let overlap:ReturnType<typeof templeOverlap>|null;
   const curves=new Map<number,ReturnType<typeof templeCurve>>();
   // Carry a small clip at its mount. Project its local width and height
   // once, without bending the metal at the fringe's steepest gradients.
@@ -486,7 +522,10 @@ export function hairSurface(fit:HeadFit,project:(p:Point3)=>Point3,outline:(p:Po
     if(!turn||fit.smoothLocks===false)return crown?front(p):sidePoint(p,half);
     const q=crown?front(p):strand(p,half);
     const sign=Math.sign(p.x-cap.x);
-    if(!crown&&sign*turn<0)return q;
+    if(!crown&&sign*turn<0){
+      if(overlap===undefined)overlap=templeOverlap(sign)??null;
+      return overlap?overlap(p,q):q;
+    }
     const v=(p.y-cap.top)/span,u=sign*(p.x-cap.x)/cap.radius;
     if(u<=.45||v<=.30||v>=1)return q;
     if(!curves.has(sign))curves.set(sign,templeCurve(sign));

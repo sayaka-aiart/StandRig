@@ -138,3 +138,25 @@ test("saved XY reopens without accumulating offsets, legacy setup and face-only 
   assert.equal(readHeadSetup(malformed),undefined);
   assert.ok(!rig.parts.some(p=>p.artMesh));
 });
+
+test("near temple restores measured overlap without moving the tip or filling an open hairline",()=>{
+  const {fit}=fixture();
+  const eye=(fit.leftEye.y+fit.rightEye.y)/2,cap=fit.hair;
+  for(const sign of [-1,1]){
+    const x=cap.x+sign*cap.radius;
+    const edge=Array.from({length:16},(_,i)=>({x,y:eye-i*fit.box.height/55}));
+    const guide={temple:x,cheek:x,tip:x,end:eye+fit.box.height*.4,edge};
+    const withGuide=g=>({...fit,smoothLocks:true,hair:{...cap,sides:[g,g]}});
+    const bare=withGuide({...guide,edge:[]}),measured=withGuide(guide);
+    const pose=(f,yaw=-40*sign,pitch=30)=>projector(f,yaw,pitch);
+    const root={x,y:eye},tip={x,y:guide.end};
+    const sample=(f,p=root)=>pose(f)(p,"sideHair",sign);
+    const a=sample(bare),b=sample(measured);
+    assert.ok((b.x-a.x)*sign>0 && b.y>a.y);
+    assert.deepEqual(sample(bare,tip),sample(measured,tip));
+    const open=withGuide({...guide,edge:edge.map(p=>({...p,x:cap.x}))});
+    assert.deepEqual(sample(open),a);
+    assert.deepEqual(pose(measured,0,0)(root,"sideHair",sign),pose(bare,0,0)(root,"sideHair",sign));
+    assert.deepEqual(pose(measured)(root,"frontHair"),pose(bare)(root,"frontHair"));
+  }
+});
