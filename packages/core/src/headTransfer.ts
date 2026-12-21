@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { hairVolume, type HairVolume } from "./headHairVolume.js";
+import { JAW_DETAIL_LAYER } from "./headNeck.js";
 import { fitProjectedMesh } from "./headMeshFit.js";
 import {headPlacement,type HeadPlacement} from "./headPlacement.js";
 import {DEFAULT_FAR_LOCK_SETBACK,classifyHeadHair,hairSurface,isHeadHair} from "./headHair.js";
@@ -112,7 +113,7 @@ export function suggestHeadLayers(rig:RigDocument):HeadLayer[]{
       if(/鼻|nose/.test(s))return "nose";
       if(/耳|(?:^|[ _-])ear(?:l|r|left|right)?(?:$|[ _-])|auricle/.test(s))return "ear";
       if(/頬|ほほ|チーク|そばかす|blush|cheek|freckle/.test(s))return "face";
-      if(/輪郭線|顔線|顔.*影|skin-line|face.?line|顔.*光|顔.*赤|face.?tone/.test(s))return "outline";
+      if(/輪郭線|顔線|顔.*線画|face.?base.?line|顔.*影|skin-line|face.?line|顔.*光|顔.*赤|face.?tone/.test(s))return "outline";
     };
     const label=p.name.normalize("NFKC").toLowerCase();
     const folder=context.normalize("NFKC").toLowerCase();
@@ -162,7 +163,7 @@ function initialMesh(w:number,h:number,{kind,crop}:HeadLayer){
  * Keep authored silhouettes, edited UVs and additional deformation layers. */
 export function isPlainHeadGrid(m:RigArtMesh,w:number,h:number,layer:HeadLayer){
   if(!m.enabled||!layer.crop||m.skinning||m.bindings?.length||m.blendShapes?.length||
-     m.multiBindings?.length!==1||m.multiBindings[0].layerId!==HEAD_LAYER)return false;
+     !m.multiBindings?.length||m.multiBindings[0].layerId!==HEAD_LAYER||m.multiBindings.slice(1).some(b=>b.layerId!==JAW_DETAIL_LAYER))return false;
   const neutral=m.multiBindings[0].keyforms.find(k=>k.inputs.ParamAngleX===0&&k.inputs.ParamAngleY===0);
   if(!neutral||neutral.offsets.length)return false;
   const base=initialMesh(w,h,layer);
@@ -246,7 +247,8 @@ function prepare(original:RigDocument,layers:HeadLayer[]){
     if(!asset?.width||!asset.height||p.locked||p.artMesh?.enabled===false)throw Error("画像・ロック・メッシュを確認してください　"+p.name);
     if(!p.artMesh)p.artMesh=initialMesh(asset.width,asset.height,l);
     const m=p.artMesh;
-    m.multiBindings=(m.multiBindings??[]).filter(b=>b.layerId!==HEAD_LAYER);
+    // Project against the uncorrected skin. Restore the separate jaw pass after fitting.
+    m.multiBindings=(m.multiBindings??[]).filter(b=>b.layerId!==HEAD_LAYER&&b.layerId!==JAW_DETAIL_LAYER);
     if(m.bindings?.some(b=>b.composition==="surface")||m.blendShapes?.some(b=>b.additive===false))
       throw Error("合成済みの表面変形があります。保護するパーツを対象外にしてください　"+p.name);
   }
@@ -320,7 +322,7 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
   // correction back into the following pose, or into a subsequent re-fit.
   for(const {yaw,pitch} of HEAD_GRID){
     const inputs=anglesFor(rig,yaw,pitch),frame=frameAt(rig,{...df,...inputs});
-    const project=head.camera(yaw,pitch),outline=silhouette(shell.points.map(project));
+    const project=head.camera(yaw,pitch),outline=silhouette(head.outlinePoints(shell.points.map(project),yaw,pitch));
     const cap=hairSurface(fit,project,outline,yaw,pitch);
     let openFrame:ReturnType<typeof frameAt>|undefined;
     for(const {layer,part,mesh,points,grid,fixed,half,open} of plans){
@@ -353,6 +355,8 @@ export function bakeIllustrationHead(original:RigDocument,assigned:HeadLayer[],f
   const skin=layers.find(l=>l.kind==="skin")!;
   for(const {part,mesh,grid,layer} of plans){
     mesh.multiBindings!.push(grid);
+    const detail=original.parts.find(p=>p.id===part.id)?.artMesh?.multiBindings?.find(b=>b.layerId===JAW_DETAIL_LAYER);
+    if(detail)mesh.multiBindings!.push(structuredClone(detail));
     if(layer.kind==="skin")applyShade(part,shade);
     if(layer.kind==="ear"&&!part.drawOrderBinding){
       const avg=plans.find(p=>p.part===part)!.points;

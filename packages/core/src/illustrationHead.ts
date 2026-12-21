@@ -11,6 +11,7 @@ export interface Box extends Point { width:number; height:number }
 export interface HeadFit extends HeadPlacement, Partial<HairVolume> {
   box: Box;
   hair?: HairFit;
+  neck?: {center:number;width:number;collarY:number;earY:number};
   /** Fraction of the far side lock's turn towards the cheek (0 = original projection). */
   farLockSetback?: number;
   smoothLocks?: boolean;
@@ -106,7 +107,15 @@ export function createIllustrationHead(fit:HeadFit) {
       const at=mix(.505,socket,w),d=(u-ridge)*side;
       a=side*(d<at-ridge*side ? .505*d/(at-ridge*side):.505+.495*(u*side-at)/(1-at));
     }
-    const z=profile(v,a,rear);
+    let z=profile(v,a,rear);
+    // The back of the lower jaw should recede towards the chin, not
+    // continue the cranial dome. Blend towards the depth at the shared
+    // rim, retaining some curvature and leaving the front surface intact.
+    if(rear && v>.70){
+      const lower=bound((v-.70)/.22);
+      const weight=.82*lower*lower*(3-2*lower);
+      z=mix(z,profile(v,1,true),weight);
+    }
     const cheek=fit.jaw*gauss((v-.88)/.086)*(1-u*u);
     const relief=rear?0:(fit.noseDepth-1)*.118*gauss((v-.722)/.036)*gauss(a/.16);
     return R*fit.depth*(z+cheek+relief);
@@ -170,7 +179,26 @@ export function createIllustrationHead(fit:HeadFit) {
       return {x:c.x+(u*cd+k*sd+dx)*f,y:cy+(v+dy)*f,z:Z};
     };
   }
-  return {bind,mesh,camera,lashPlane,fit};
+  // At upward three-quarter angles the outer hull includes the underside
+  // of the jaw. Guide the ink towards the projected chin instead. Keep
+  // camera geometry intact for depth tests, texture UVs and facial features.
+  function outlinePoints(posed:Point3[],yaw:number,pitch:number){
+    const weight=.92*bound(abs(yaw)/35)*bound((pitch-10)/20);
+    if(!weight)return posed;
+    // mesh() closes its last ring with the single chin vertex.
+    const tip=posed[posed.length-1],radius=H*.035;
+    return posed.map(p=>{
+      const back=(tip.x-p.x)*Math.sign(yaw);
+      if(back<=0)return p;
+      const limit=tip.y+.027*H-.10*back;
+      const excess=p.y-limit;
+      if(excess<=-radius)return p;
+      // Quadratic transition avoids an abrupt corner at the cheek.
+      const lift=excess>=radius?excess:(excess+radius)**2/(4*radius);
+      return {...p,y:p.y-weight*lift*bound(back/radius)};
+    });
+  }
+  return {bind,mesh,camera,outlinePoints,lashPlane,fit};
 }
 
 // Re-sample the outline from the rotated, closed mesh. The original UV seam
