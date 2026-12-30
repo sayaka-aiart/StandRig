@@ -1,6 +1,6 @@
 # StandRig
 
-[**Download the v0.3.2 source ZIP**](https://github.com/sayaka-aiart/StandRig/archive/refs/tags/v0.3.2.zip) · [日本語](README.md) | [English](README.en.md)
+[**Download the v0.3.2 source ZIP**](https://github.com/sayaka-aiart/StandRig/archive/refs/tags/v0.3.2.zip) · [日本語](README.md) | [English](README.en.md) | [繁體中文](README.zh-TW.md)
 
 **A 2D modeling core that AI can edit, with an embeddable playback runtime.**
 

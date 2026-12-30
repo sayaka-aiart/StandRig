@@ -1,6 +1,6 @@
 # StandRig
 
-[**v0.3.2 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/archive/refs/tags/v0.3.2.zip) · [日本語](README.md) | [English](README.en.md)
+[**v0.3.2 ソースZIPを入手**](https://github.com/sayaka-aiart/StandRig/archive/refs/tags/v0.3.2.zip) · [日本語](README.md) | [English](README.en.md) | [繁體中文](README.zh-TW.md)
 
 **AIから編集できる2Dモデリングコアと、組み込み可能な再生ランタイム。**
 
